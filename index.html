@@ -93,7 +93,7 @@
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 12c-6 0-10 4-10 9 0 7 10 15 10 15s10-8 10-15c0-5-4-9-10-9z" fill="#1d3a00"/><circle cx="24" cy="21" r="3.5" fill="#ffd23f"/></svg></div>
             <h3>Загадать другу</h3>
-            <p>Сам выбираешь места на карте, игра подсказывает, подходят ли они под сложность. Отправь другу ссылку — и пусть угадывает.</p>
+            <p>Сам выбираешь места — по всему миру или внутри одного города, например своего. Игра подскажет, подходят ли они, а друг получит ссылку и будет угадывать.</p>
             <button class="btn yellow" data-mode="friend" type="button">Загадать</button>
           </article>
         </div>
@@ -164,7 +164,7 @@
     <div class="builder">
       <div class="b-map">
         <form class="search" id="searchForm">
-          <input id="searchInput" type="search" placeholder="Найти место: город, улица, достопримечательность" autocomplete="off" aria-label="Поиск места">
+          <input id="searchInput" type="search" placeholder="Найти: город, улица, достопримечательность" autocomplete="off" aria-label="Поиск места">
           <button class="btn green" type="submit">Найти</button>
         </form>
         <div id="bmap" class="map"></div>
@@ -173,17 +173,35 @@
       <aside class="b-side">
         <button class="back" data-go="setup" type="button">← Назад к настройкам</button>
         <h1 class="h2">Загадать другу</h1>
-        <div class="tip" id="diffTip"></div>
 
+        <h2 class="step"><i>1</i> Где загадываем?</h2>
+        <div class="seg" role="radiogroup" aria-label="Где загадывать">
+          <label><input type="radio" name="area" value="world" checked><span>По всему миру</span></label>
+          <label><input type="radio" name="area" value="city"><span>Внутри города</span></label>
+        </div>
+        <div class="city-box" id="cityBox" hidden>
+          <p id="cityInfo">Найди город через поиск над картой или просто кликни по нему.</p>
+          <div id="cityControls" hidden>
+            <label class="range"><span>Размер области: <b id="cityRadiusVal">10 км</b></span>
+              <input type="range" id="cityRadius" min="1" max="40" step="1" value="10" aria-label="Радиус области в километрах"></label>
+            <button class="link-btn" id="cityReset" type="button">Выбрать другой город</button>
+          </div>
+        </div>
+
+        <h2 class="step"><i>2</i> Выбери места</h2>
+        <details class="tip" id="tipWrap">
+          <summary id="tipTitle">Что загадывать</summary>
+          <ul id="tipList"></ul>
+        </details>
         <div class="preview" id="bprevWrap">
-          <div id="bprev" class="bprev"><p>Здесь появится панорама выбранного места</p></div>
+          <div id="bprev" class="bprev"><p>Кликни по карте — здесь появится панорама</p></div>
         </div>
         <div class="checks" id="checks"></div>
         <button class="btn green wide" id="addPlace" type="button" disabled>Добавить место</button>
-
-        <h2 class="h3 row-h"><span>Загаданные места</span><span class="count" id="placeCount">0 / 4</span></h2>
+        <h3 class="row-h"><span>Загаданные места</span><span class="count" id="placeCount">0 / 4</span></h3>
         <ol class="places" id="places"></ol>
 
+        <h2 class="step"><i>3</i> Отправь другу</h2>
         <label class="field">
           <span>Твоё имя (увидит друг)</span>
           <input id="creatorName" type="text" maxlength="30" placeholder="Например, Вика">
@@ -228,26 +246,24 @@
       <div class="hud-box">
         <div><small>Раунд</small><b id="hudRound">1 / 4</b></div>
         <div><small>Очки</small><b id="hudScore">0</b></div>
-        <div><small>Уровень</small><b id="hudDiff">Стандарт</b></div>
+        <div><small>Время</small><b id="timer">2:30</b></div>
       </div>
       <div class="hud-btns">
-        <button class="btn small" id="toStart" type="button">↺ В начало</button>
-        <button class="btn small ghost-dark" id="quitBtn" type="button">Выйти</button>
+        <button class="chip" id="toStart" type="button">↺ В начало</button>
+        <button class="chip dark" id="quitBtn" type="button">Выйти</button>
       </div>
     </div>
 
-    <div class="timer" id="timer" aria-live="off">2:30</div>
-
     <div class="hints">
-      <button class="btn small yellow" id="hintsToggle" type="button" aria-expanded="false">Подсказки <span id="hintsLeft">5</span></button>
+      <button class="chip yellow" id="hintsToggle" type="button" aria-expanded="false">Подсказки <span id="hintsLeft">5</span></button>
       <div class="hint-menu" id="hintMenu" hidden></div>
       <ul class="hint-log" id="hintLog"></ul>
     </div>
 
     <div class="guess" id="guessBox">
-      <div class="guess-tools">
-        <button class="icon-btn" id="mapGrow" type="button" aria-label="Увеличить карту">⤢</button>
-        <button class="icon-btn" id="mapPin" type="button" aria-label="Закрепить карту" aria-pressed="false">📌</button>
+      <div class="guess-head">
+        <span>Где это?</span>
+        <button class="icon-btn" id="mapGrow" type="button" aria-label="Увеличить карту" aria-pressed="false">⤢</button>
         <button class="icon-btn" id="mapClose" type="button" aria-label="Закрыть карту">✕</button>
       </div>
       <div id="gmap" class="map"></div>

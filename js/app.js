@@ -39,6 +39,8 @@ function destination(p, km, brg) {
 }
 const offsetKm = (p, km) => destination(p, Math.random() * km, Math.random() * 360);
 const scoreFor = km => Math.round(5000 * Math.exp(-km / 1492.7));
+// Внутри города счёт строже: шкала зависит от размера области
+const scoreCity = (km, r) => km < 0.025 ? 5000 : Math.round(5000 * Math.exp(-km / Math.max(.25, r / 4)));
 const fmtDist = km => km < 1 ? `${Math.round(km * 1000)} м` : km < 100 ? `${km.toFixed(1).replace('.', ',')} км` : `${fmtInt(km)} км`;
 const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -79,6 +81,19 @@ const HINTS = [
   { id: 'letter', t: 'Первая буква страны', d: 'С какой буквы начинается страна' },
 ];
 
+const HINTS_CITY = [
+  { id: 'ns', t: 'Север или юг города', d: 'Закрыть ненужную половину города' },
+  { id: 'ew', t: 'Запад или восток города', d: 'Закрыть западную или восточную половину' },
+  { id: 'cont', t: 'Район', d: 'Узнать название района' },
+  { id: 'circle', t: 'Зона поиска', d: 'Небольшой круг, где-то внутри — ответ' },
+  { id: 'letter', t: 'Расстояние от центра', d: 'Кольцо: на таком расстоянии от центра' },
+];
+const hintList = () => S.city ? HINTS_CITY : HINTS;
+const TIPS_CITY = [
+  'Загадывай улицы, дворы, парки и площади внутри выбранной области.',
+  'Полегче — центр и известные места, посложнее — спальные районы и окраины.',
+  'Точка должна быть на улице, где проезжала машина Google.',
+];
 const TIPS = {
   landmarks: ['Выбирай знаменитые места: башни, соборы, мосты, площади.', 'Пользуйся поиском: например, «Колизей» или «Тауэрский мост».', 'Ставь точку прямо у достопримечательности, чтобы её было видно с панорамы.'],
   easy: ['Большие известные города, центральные улицы.', 'Хорошо, когда видны вывески, флаги, узнаваемая архитектура.', 'Не загадывай пустыни, леса, поля и горные трассы — там нечего узнавать.'],
@@ -102,6 +117,7 @@ const S = {
   creator: '',
   challengeDiff: null,
   challengeTime: null,
+  city: null,            // {lat, lng, r, name} — задание внутри одного города
   rounds: [],
   total: 0,
   idx: -1,
@@ -325,6 +341,7 @@ function renderLevels() {
 function openSetup(mode) {
   S.mode = mode;
   S.preset = null;
+  S.city = null;
   $('#setupTitle').textContent = mode === 'friend' ? 'Загадать другу' : 'Стандартная игра';
   $('#setupSub').textContent = mode === 'friend'
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
@@ -357,6 +374,28 @@ function startGame() {
   nextRound();
 }
 
+let cityLayer;
+function cityBounds(c) {
+  const dLat = c.r / 111, dLng = c.r / (111 * Math.cos(c.lat * Math.PI / 180));
+  return L.latLngBounds([c.lat - dLat, c.lng - dLng], [c.lat + dLat, c.lng + dLng]);
+}
+function resetGuessView() {
+  if (!cityLayer) cityLayer = L.layerGroup().addTo(gmap);
+  cityLayer.clearLayers();
+  gmap.invalidateSize();
+  if (S.city) {
+    const b = cityBounds(S.city);
+    gmap.setMinZoom(Math.max(1, gmap.getBoundsZoom(b) - 2));
+    gmap.setMaxBounds(b.pad(1.5));
+    gmap.fitBounds(b);
+    L.circle([S.city.lat, S.city.lng], { radius: S.city.r * 1000, color: '#1d3a00', weight: 2, dashArray: '6 8', fill: false, interactive: false }).addTo(cityLayer);
+  } else {
+    gmap.setMaxBounds(null);
+    gmap.setMinZoom(1);
+    gmap.setView([25, 10], 1);
+  }
+}
+
 function placeGuess(ll) {
   S.guess = { lat: ll.lat, lng: ll.lng };
   if (!guessMarker) guessMarker = L.marker(ll, { icon: pinIcon() }).addTo(gmap);
@@ -372,22 +411,23 @@ async function nextRound() {
   if (S.idx >= limit) { S.busy = false; showFinal(); return; }
   show('game');
   $('#loading').hidden = false;
-  $('#loadingText').textContent = S.idx === 0 ? 'Ищем место на планете…' : 'Летим в новое место…';
+  $('#loadingText').textContent = S.city ? `Гуляем по городу ${S.city.name || ''}…`.replace(' …', '…') : S.idx === 0 ? 'Ищем место на планете…' : 'Летим в новое место…';
   // Сброс раунда
   S.guess = null; S.hintsUsed = [];
   if (guessMarker) { guessMarker.remove(); guessMarker = null; }
   hintLayer.clearLayers();
-  gmap.setView([25, 10], 1);
+  resetGuessView();
   $('#guessBtn').disabled = true; $('#guessBtn').textContent = 'Поставь точку на карте';
   $('#hintLog').innerHTML = ''; $('#hintMenu').hidden = true; $('#hintsToggle').setAttribute('aria-expanded', 'false');
   renderHints();
   $('#guessBox').classList.remove('open', 'big');
+  $('#mapGrow').setAttribute('aria-pressed', 'false');
 
   let loc;
   try {
     if (S.preset) {
       const p = S.preset[S.idx];
-      loc = { lat: p[0], lng: p[1], heading: p[2] || 0, cc: p[3] || null };
+      loc = { lat: p[0], lng: p[1], heading: p[2] || 0, cc: p[3] || null, name: p[4] || null, district: p[4] || null };
       await googleReady;
       if (useKey()) {
         try { const data = await findOfficialPano({ lat: loc.lat, lng: loc.lng }, 100); loc.pano = data.location.pano; } catch { /* покажем по координатам */ }
@@ -406,7 +446,6 @@ async function nextRound() {
   S.used.push(loc);
   $('#hudRound').textContent = `${S.idx + 1}${limit === Infinity ? '' : ' / ' + limit}`;
   $('#hudScore').textContent = fmtInt(S.total);
-  $('#hudDiff').textContent = diffName(curDiff());
   showPano(loc);
   setTimeout(() => { $('#loading').hidden = true; }, useKey() ? 300 : 1200);
   startTimer();
@@ -452,9 +491,9 @@ function startTimer() {
 
 /* ---------- Подсказки ---------- */
 function renderHints() {
-  const left = HINTS.length - S.hintsSpent.length;
+  const left = hintList().length - S.hintsSpent.length;
   $('#hintsLeft').textContent = left;
-  $('#hintMenu').innerHTML = HINTS.map(h => `
+  $('#hintMenu').innerHTML = hintList().map(h => `
     <button type="button" data-hint="${h.id}" ${S.hintsSpent.includes(h.id) ? 'disabled' : ''}>
       <b>${esc(h.t)}</b><small>${esc(h.d)}</small></button>`).join('');
 }
@@ -464,7 +503,8 @@ function useHint(id) {
   if (S.hintsSpent.includes(id) || !S.loc) return;
   const loc = S.loc;
   let text = '';
-  if (id === 'ns') {
+  if (S.city) text = cityHint(id, loc);
+  else if (id === 'ns') {
     const north = loc.lat >= 0;
     hintLayer.addLayer(L.rectangle(north ? [[-89, -1080], [0, 1080]] : [[0, -1080], [89, 1080]], SHADE));
     text = north ? 'Место в Северном полушарии' : 'Место в Южном полушарии';
@@ -503,6 +543,33 @@ function useHint(id) {
   if (window.matchMedia('(max-width:700px)').matches && id !== 'letter') openMobileMap(true);
 }
 
+function cityHint(id, loc) {
+  const c = S.city;
+  const ext = c.r * 3, dLat = ext / 111, dLng = ext / (111 * Math.cos(c.lat * Math.PI / 180));
+  if (id === 'ns') {
+    const north = loc.lat >= c.lat;
+    hintLayer.addLayer(L.rectangle(north ? [[c.lat - dLat, c.lng - dLng], [c.lat, c.lng + dLng]] : [[c.lat, c.lng - dLng], [c.lat + dLat, c.lng + dLng]], SHADE));
+    return north ? 'Место в северной половине города' : 'Место в южной половине города';
+  }
+  if (id === 'ew') {
+    const east = loc.lng >= c.lng;
+    hintLayer.addLayer(L.rectangle(east ? [[c.lat - dLat, c.lng - dLng], [c.lat + dLat, c.lng]] : [[c.lat - dLat, c.lng], [c.lat + dLat, c.lng + dLng]], SHADE));
+    return east ? 'Место в восточной половине города' : 'Место в западной половине города';
+  }
+  if (id === 'cont') return loc.district ? `Район: ${loc.district}` : 'Название района неизвестно';
+  if (id === 'circle') {
+    const R = Math.max(.3, c.r / 4);
+    const center = destination(loc, Math.random() * R * .6, Math.random() * 360);
+    const circ = L.circle(center, { radius: R * 1000, color: '#ffd23f', weight: 3, fillColor: '#8cd317', fillOpacity: .15, interactive: false });
+    hintLayer.addLayer(circ);
+    gmap.fitBounds(circ.getBounds());
+    return `Ответ внутри жёлтого круга (${fmtDist(R)})`;
+  }
+  const d = haversine(c, loc);
+  hintLayer.addLayer(L.circle([c.lat, c.lng], { radius: Math.max(50, d * 1000), color: '#ffd23f', weight: 4, dashArray: '10 8', fill: false, interactive: false }));
+  return `Примерно ${fmtDist(d)} от центра города — где-то на жёлтом кольце`;
+}
+
 /* ---------- Ответ ---------- */
 function submitGuess(timeout = false) {
   if (!S.loc || $('#game').hidden) return;
@@ -510,7 +577,7 @@ function submitGuess(timeout = false) {
   const loc = S.loc;
   const g = S.guess;
   const dist = g ? haversine(g, loc) : null;
-  const score = g ? scoreFor(dist) : 0;
+  const score = g ? (S.city ? scoreCity(dist, S.city.r) : scoreFor(dist)) : 0;
   const r = { loc, guess: g, dist, score, hints: S.hintsUsed.length, timeout: timeout && !g };
   S.rounds.push(r);
   S.total += score;
@@ -534,9 +601,9 @@ function showResult(r) {
     const g = [r.guess.lat, gl];
     L.marker(g, { icon: pinIcon() }).addTo(rLayer);
     L.polyline([g, a], { color: '#1d3a00', weight: 4, dashArray: '10 10' }).addTo(rLayer);
-    setTimeout(() => { rmap.invalidateSize(); rmap.fitBounds([g, a], { padding: [60, 60], maxZoom: 14 }); }, 60);
+    setTimeout(() => { rmap.invalidateSize(); rmap.fitBounds([g, a], { padding: [60, 60], maxZoom: S.city ? 17 : 14 }); }, 60);
   } else {
-    setTimeout(() => { rmap.invalidateSize(); rmap.setView(a, 4); }, 60);
+    setTimeout(() => { rmap.invalidateSize(); rmap.setView(a, S.city ? 14 : 4); }, 60);
   }
   const limit = roundLimit();
   $('#rRound').textContent = `Раунд ${S.idx + 1}${limit === Infinity ? '' : ' из ' + limit}`;
@@ -568,7 +635,7 @@ function showFinal() {
   const max = n * 5000;
   $('#fScore').textContent = fmtInt(S.total);
   $('#fMax').textContent = fmtInt(max);
-  $('#fSub').textContent = `Итоги · ${diffName(curDiff())} · ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`;
+  $('#fSub').textContent = `Итоги · ${S.city ? 'город ' + (S.city.name || '') : diffName(curDiff())} · ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`;
   $('#fVerdict').textContent = n ? verdict(S.total / max) : 'Ни одного раунда не сыграно.';
   $('#roundList').innerHTML = S.rounds.map((r, i) => `
     <li><span class="n">${i + 1}</span>
@@ -589,7 +656,7 @@ function showFinal() {
       L.polyline([g, a], { color: '#1d3a00', weight: 3, dashArray: '8 8' }).addTo(fLayer);
     }
   });
-  setTimeout(() => { fmap.invalidateSize(); if (pts.length) fmap.fitBounds(pts, { padding: [40, 40], maxZoom: 6 }); }, 60);
+  setTimeout(() => { fmap.invalidateSize(); if (pts.length) fmap.fitBounds(pts, { padding: [40, 40], maxZoom: S.city ? 16 : 6 }); }, 60);
   $('#againBtn').textContent = S.preset ? 'Сыграть задание ещё раз' : 'Играть ещё';
 }
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) ? b : c; };
@@ -601,21 +668,81 @@ function openMobileMap(open) {
 
 /* ================== Загадать другу ================== */
 let bmap, bLayer, candMarker, cand = null, places = [], checkSeq = 0;
+let area = 'world', bCity = null, bCityLayer;
 
 function openBuilder() {
   show('builder');
   if (!bmap) {
     bmap = makeMap('bmap');
     bLayer = L.layerGroup().addTo(bmap);
-    bmap.on('click', e => pickCandidate(e.latlng.wrap()));
+    bCityLayer = L.layerGroup().addTo(bmap);
+    bmap.on('click', e => onBuilderClick(e.latlng.wrap()));
   }
-  const d = curDiffBuilder();
-  $('#diffTip').innerHTML = `<b>${esc(diffName(d))}: что загадывать</b><ul>${TIPS[d].map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  renderArea();
   $('#creatorName').value = LS.get('name', '');
   renderPlaces();
   setTimeout(() => bmap.invalidateSize(), 60);
 }
 const curDiffBuilder = () => cfg.diff;
+
+function renderArea() {
+  const city = area === 'city';
+  $('#cityBox').hidden = !city;
+  $('#cityControls').hidden = !bCity;
+  $('#cityInfo').innerHTML = bCity
+    ? `Город: <b>${esc(bCity.name || 'выбран')}</b>. Загадывай места внутри пунктирного круга — друг будет угадывать на карте этого города.`
+    : 'Найди город через поиск над картой или просто кликни по нему.';
+  $('#searchInput').placeholder = city && !bCity ? 'Найди город, например «Казань»' : 'Найти: город, улица, достопримечательность';
+  const d = curDiffBuilder();
+  $('#tipTitle').textContent = city ? 'Что загадывать в городе' : `${diffName(d)}: что загадывать`;
+  $('#tipList').innerHTML = (city ? TIPS_CITY : TIPS[d]).map(t => `<li>${esc(t)}</li>`).join('');
+  $('#bHint').textContent = city && !bCity ? 'Сначала выбери город: поиск или клик по карте' : 'Кликни по карте, чтобы выбрать место';
+  bCityLayer.clearLayers();
+  if (city && bCity) {
+    $('#cityRadius').value = bCity.r;
+    $('#cityRadiusVal').textContent = `${bCity.r} км`;
+    L.circle([bCity.lat, bCity.lng], { radius: bCity.r * 1000, color: '#1d3a00', weight: 2, dashArray: '6 8', fillColor: '#8cd317', fillOpacity: .08, interactive: false }).addTo(bCityLayer);
+  }
+}
+
+function setCity(r) {
+  const bb = (r.boundingbox || []).map(Number);
+  let rad = 10;
+  if (bb.length === 4) rad = haversine({ lat: bb[0], lng: bb[2] }, { lat: bb[1], lng: bb[3] }) / 2;
+  rad = Math.min(40, Math.max(2, Math.round(rad)));
+  const a = r.address || {};
+  bCity = { lat: +r.lat, lng: +r.lon, r: rad, name: a.city || a.town || a.village || r.name || '' };
+  renderArea();
+  bmap.fitBounds(cityBounds(bCity));
+}
+
+function dropCandidate() {
+  if (candMarker) { bmap.removeLayer(candMarker); candMarker = null; }
+  cand = null;
+  $('#addPlace').disabled = true;
+  $('#checks').innerHTML = '';
+}
+
+function clearPlaces(msg) {
+  if (!places.length) return;
+  places = [];
+  renderPlaces();
+  if (msg) toast(msg);
+}
+
+async function onBuilderClick(ll) {
+  if (area === 'city' && !bCity) {
+    $('#bHint').textContent = 'Определяем город…';
+    try {
+      const r = await reverse(ll.lat, ll.lng, 10);
+      if (!r || r.error) throw new Error('no city');
+      setCity(r);
+    } catch { toast('Не удалось определить город — попробуй поиск'); renderArea(); }
+    return;
+  }
+  if (area === 'city' && haversine(bCity, ll) > bCity.r) { toast('Это за пределами выбранного города'); return; }
+  pickCandidate(ll);
+}
 const placeLimit = () => cfg.unlimR ? Infinity : 4;
 
 function setCheck(list) {
@@ -639,7 +766,7 @@ async function pickCandidate(ll) {
   let hasPano = true;
   if (useKey()) {
     try {
-      const data = await findOfficialPano(ll, d === 'landmarks' ? 200 : 1000);
+      const data = await findOfficialPano(ll, area === 'city' ? 150 : d === 'landmarks' ? 200 : 1000);
       if (seq !== checkSeq) return;
       const p = data.location.latLng;
       cand.lat = p.lat(); cand.lng = p.lng();
@@ -659,6 +786,24 @@ async function pickCandidate(ll) {
   }
 
   // 2. Что вокруг — по данным OpenStreetMap
+  if (area === 'city') {
+    try {
+      const r = await reverse(cand.lat, cand.lng, 16);
+      if (seq !== checkSeq) return;
+      const a = r?.address || {};
+      cand.cc = a.country_code || null;
+      cand.district = a.suburb || a.city_district || a.neighbourhood || a.quarter || a.residential || '';
+      cand.label = [a.road, cand.district].filter(Boolean).join(', ') || `${cand.lat.toFixed(4)}, ${cand.lng.toFixed(4)}`;
+      checks.push(['ok', cand.district ? `Район: ${cand.district}` : 'Место внутри города']);
+    } catch {
+      if (seq !== checkSeq) return;
+      cand.label = `${cand.lat.toFixed(4)}, ${cand.lng.toFixed(4)}`;
+    }
+    setCheck(checks);
+    $('#bHint').textContent = hasPano ? 'Нравится? Нажми «Добавить место»' : 'Кликни ближе к дороге';
+    $('#addPlace').disabled = !hasPano;
+    return;
+  }
   try {
     const r = await reverse(cand.lat, cand.lng, d === 'landmarks' ? 18 : 14);
     if (seq !== checkSeq) return;
@@ -767,8 +912,9 @@ function makeLink() {
   LS.set('name', name);
   const ch = {
     v: 1, d: cfg.diff, t: cfg.unlimT ? 0 : 150, n: name,
-    l: places.map(p => [+p.lat.toFixed(5), +p.lng.toFixed(5), Math.round(p.heading || 0), p.cc || '']),
+    l: places.map(p => [+p.lat.toFixed(5), +p.lng.toFixed(5), Math.round(p.heading || 0), p.cc || '', p.district || '']),
   };
+  if (area === 'city' && bCity) ch.z = [+bCity.lat.toFixed(5), +bCity.lng.toFixed(5), bCity.r, bCity.name];
   lastChallenge = ch;
   const url = (panoBlocked ? ARTIFACT_URL : location.href.split('#')[0]) + '#c-' + encode(ch);
   $('#shareLink').value = url;
@@ -781,13 +927,16 @@ function loadChallenge(ch) {
   S.creator = ch.n || '';
   S.challengeDiff = DIFFS.some(d => d.id === ch.d) ? ch.d : 'standard';
   S.challengeTime = +ch.t || 0;
+  S.city = Array.isArray(ch.z) ? { lat: +ch.z[0], lng: +ch.z[1], r: +ch.z[2] || 10, name: ch.z[3] || '' } : null;
 }
 
 function openInvite(ch) {
   loadChallenge(ch);
   const n = ch.l.length;
   $('#inviteTitle').textContent = ch.n ? `${ch.n} загадывает тебе места!` : 'Тебе загадали места!';
-  $('#inviteSub').textContent = `${n} ${plural(n, 'место', 'места', 'мест')} · уровень «${diffName(S.challengeDiff)}» · ${S.challengeTime ? fmtTime(S.challengeTime) + ' на раунд' : 'без лимита времени'}. Найди их на карте мира!`;
+  const where = S.city ? `в городе ${S.city.name || ''}`.trim() : `уровень «${diffName(S.challengeDiff)}»`;
+  const goal = S.city ? 'Найди их на карте города!' : 'Найди их на карте мира!';
+  $('#inviteSub').textContent = `${n} ${plural(n, 'место', 'места', 'мест')} · ${where} · ${S.challengeTime ? fmtTime(S.challengeTime) + ' на раунд' : 'без лимита времени'}. ${goal}`;
   show('invite');
 }
 
@@ -810,10 +959,10 @@ document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
   if (!go) return;
   const id = go.dataset.go;
-  if (id === 'home') { S.preset = null; history.replaceState(null, '', location.pathname + location.search); }
+  if (id === 'home') { S.preset = null; S.city = null; history.replaceState(null, '', location.pathname + location.search); }
   show(id);
 });
-$('#logoLink').addEventListener('click', e => { e.preventDefault(); S.preset = null; show('home'); });
+$('#logoLink').addEventListener('click', e => { e.preventDefault(); S.preset = null; S.city = null; show('home'); });
 
 $('#diffGrid').addEventListener('change', e => { if (e.target.name === 'diff') { cfg.diff = e.target.value; LS.set('diff', cfg.diff); } });
 $('#unlimR').addEventListener('change', e => { cfg.unlimR = e.target.checked; LS.set('unlimR', cfg.unlimR); });
@@ -834,11 +983,11 @@ $('#quitBtn').addEventListener('click', () => {
   S.loc = null;
   if (pano) pano.setVisible(false);
   $('#panoFrame').src = 'about:blank';
-  if (S.rounds.length) showFinal(); else { S.preset = null; show('home'); }
+  if (S.rounds.length) showFinal(); else { S.preset = null; S.city = null; show('home'); }
 });
 $('#hintsToggle').addEventListener('click', () => {
   const m = $('#hintMenu');
-  if (S.hintsSpent.length >= HINTS.length) { toast('Все подсказки в этой игре уже потрачены'); return; }
+  if (S.hintsSpent.length >= hintList().length) { toast('Все подсказки в этой игре уже потрачены'); return; }
   m.hidden = !m.hidden;
   $('#hintsToggle').setAttribute('aria-expanded', String(!m.hidden));
 });
@@ -846,13 +995,13 @@ $('#hintMenu').addEventListener('click', e => {
   const b = e.target.closest('[data-hint]');
   if (b && !b.disabled) useHint(b.dataset.hint);
 });
-$('#mapGrow').addEventListener('click', () => { $('#guessBox').classList.toggle('big'); setTimeout(() => gmap.invalidateSize(), 220); });
-$('#mapPin').addEventListener('click', e => {
-  const on = $('#guessBox').classList.toggle('pinned');
+$('#mapGrow').addEventListener('click', e => {
+  const on = $('#guessBox').classList.toggle('big');
   e.currentTarget.setAttribute('aria-pressed', String(on));
-  setTimeout(() => gmap.invalidateSize(), 220);
+  e.currentTarget.setAttribute('aria-label', on ? 'Уменьшить карту' : 'Увеличить карту');
+  const c = gmap.getCenter();
+  requestAnimationFrame(() => { gmap.invalidateSize(); gmap.panTo(c, { animate: false }); });
 });
-$('#guessBox').addEventListener('transitionend', e => { if (e.propertyName === 'height' && gmap) gmap.invalidateSize(); });
 $('#mapFab').addEventListener('click', () => openMobileMap(true));
 $('#mapClose').addEventListener('click', () => openMobileMap(false));
 document.addEventListener('keydown', e => {
@@ -882,6 +1031,25 @@ $('#places').addEventListener('click', e => {
   renderPlaces();
 });
 $('#makeLink').addEventListener('click', makeLink);
+$$('input[name=area]').forEach(r => r.addEventListener('change', () => {
+  area = r.value;
+  clearPlaces('Список мест очищен — режим поменялся');
+  dropCandidate();
+  renderArea();
+  if (area === 'city' && bCity) bmap.fitBounds(cityBounds(bCity));
+  if (area === 'world') bmap.setView([25, 10], 1);
+}));
+$('#cityRadius').addEventListener('input', e => {
+  if (!bCity) return;
+  bCity.r = +e.target.value;
+  renderArea();
+});
+$('#cityReset').addEventListener('click', () => {
+  bCity = null;
+  clearPlaces('Список мест очищен — выбери новый город');
+  dropCandidate();
+  renderArea();
+});
 $('#copyLink').addEventListener('click', () => copyText($('#shareLink').value, 'Ссылка скопирована — отправь её другу'));
 $('#playHere').addEventListener('click', () => { if (lastChallenge) { loadChallenge(lastChallenge); startGame(); } });
 $('#searchForm').addEventListener('submit', async e => {
@@ -889,12 +1057,23 @@ $('#searchForm').addEventListener('submit', async e => {
   const q = $('#searchInput').value.trim();
   if (!q) return;
   try {
-    const res = await nominatim(`search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`);
-    if (!res.length) { toast('Ничего не нашлось'); return; }
+    if (area === 'city' && !bCity) {
+      const found = await nominatim(`search?format=jsonv2&limit=1&addressdetails=1&q=${encodeURIComponent(q)}`);
+      if (!found.length) { toast('Город не найден'); return; }
+      setCity(found[0]);
+      return;
+    }
+    let extra = '';
+    if (area === 'city') {
+      const b = cityBounds(bCity);
+      extra = `&viewbox=${b.getWest()},${b.getNorth()},${b.getEast()},${b.getSouth()}&bounded=1`;
+    }
+    const res = await nominatim(`search?format=jsonv2&limit=1${extra}&q=${encodeURIComponent(q)}`);
+    if (!res.length) { toast(area === 'city' ? 'В этом городе такого не нашлось' : 'Ничего не нашлось'); return; }
     const r = res[0];
     const ll = L.latLng(+r.lat, +r.lon);
-    bmap.setView(ll, cfg.diff === 'landmarks' ? 17 : 13);
-    pickCandidate(ll);
+    bmap.setView(ll, area === 'city' || cfg.diff === 'landmarks' ? 17 : 13);
+    onBuilderClick(ll);
   } catch { toast('Поиск недоступен — проверь интернет'); }
 });
 
