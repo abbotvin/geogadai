@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ГеоГадай — угадай место на карте мира</title>
+<meta name="claude:search" content="Браузерная игра в стиле GeoGuessr: игрок оказывается на панораме улицы и ставит точку на карте мира, где, по его мнению, находится. Пять уровней сложности, таймер, подсказки и режим, где можно загадать места другу и отправить ссылку. Салатово-жёлтое оформление с иллюстрированным глобусом.">
+<meta name="description" content="Игра в стиле GeoGuessr: вы оказываетесь в случайном месте на панорамах улиц и угадываете, где это на карте мира. Пять уровней сложности, подсказки и режим «Загадать другу».">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="top" id="top">
+  <a class="logo" href="#" id="logoLink" aria-label="ГеоГадай — на главную">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#8cd317"/><path d="M6 17c5-4 9 1 13-2s7-6 13-2M7 26c6-2 10 2 15 0s7-4 11-1" stroke="#ffd23f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M20 4c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#ffd23f" stroke="#1d3a00" stroke-width="2"/><circle cx="20" cy="12" r="3" fill="#1d3a00"/></svg>
+    <span>ГеоГадай</span>
+  </a>
+  <div class="top-right">
+    <span class="badge" id="modeBadge">Без ключа</span>
+    <button class="btn ghost" id="openSettings" type="button">Настройки</button>
+  </div>
+</header>
+
+<main>
+  <!-- ГЛАВНАЯ -->
+  <section class="screen" id="home">
+    <div class="hero">
+      <div class="hero-in">
+        <div class="hero-text">
+          <h1>Где ты оказался?</h1>
+          <p class="lead">Тебя забрасывает на случайную улицу где-то на Земле. Гуляй по панораме, ищи подсказки — вывески, знаки, природу — и ставь точку на карте мира. Чем ближе, тем больше очков.</p>
+          <div class="hero-btns">
+            <button class="btn big yellow" data-mode="standard" type="button">Стандартная игра</button>
+            <button class="btn big outline" data-mode="friend" type="button">Загадать другу</button>
+          </div>
+          <ul class="facts">
+            <li><b>4</b> раунда</li>
+            <li><b>2:30</b> на раунд</li>
+            <li><b>5</b> подсказок на игру</li>
+            <li><b>5000</b> очков максимум</li>
+          </ul>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 400 400">
+            <defs>
+              <clipPath id="gl"><circle cx="200" cy="210" r="150"/></clipPath>
+            </defs>
+            <circle cx="200" cy="210" r="168" fill="#1d3a00" opacity=".12"/>
+            <circle cx="200" cy="210" r="150" fill="#4c8c00"/>
+            <g clip-path="url(#gl)" fill="#8cd317">
+              <path d="M70 120c30-20 70-15 90 5s10 40-10 55-25 35-50 40-50-10-55-40 5-45 25-60z"/>
+              <path d="M180 90c40-15 95-5 130 20s45 60 25 75-60 5-80 25-50 15-60-10 5-35-10-55 -25-45-5-55z"/>
+              <path d="M210 230c25-5 50 10 55 35s-10 60-30 75-40 0-45-25-10-35-5-55 5-28 25-30z"/>
+              <path d="M300 250c20 0 40 15 35 35s-30 25-45 15-10-50 10-50z"/>
+              <path d="M95 250c20-5 35 10 30 30s-25 50-40 45-15-35-10-50 5-23 20-25z"/>
+            </g>
+            <g clip-path="url(#gl)" fill="none" stroke="#ffd23f" stroke-opacity=".35" stroke-width="2">
+              <ellipse cx="200" cy="210" rx="150" ry="55"/>
+              <ellipse cx="200" cy="210" rx="150" ry="110"/>
+              <ellipse cx="200" cy="210" rx="60" ry="150"/>
+              <ellipse cx="200" cy="210" rx="115" ry="150"/>
+              <path d="M50 210h300M200 60v300"/>
+            </g>
+            <path d="M120 175 C 160 110, 230 100, 262 150" fill="none" stroke="#ffd23f" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round"/>
+            <circle cx="120" cy="178" r="9" fill="#ffd23f" stroke="#1d3a00" stroke-width="3"/>
+            <g transform="translate(262 155)">
+              <path d="M0 0c-26-30-40-48-40-66a40 40 0 0 1 80 0c0 18-14 36-40 66z" fill="#ffd23f" stroke="#1d3a00" stroke-width="5"/>
+              <circle cx="0" cy="-66" r="15" fill="#1d3a00"/>
+            </g>
+            <g fill="#1d3a00" font-family="Unbounded, sans-serif" font-weight="700" font-size="18">
+              <rect x="40" y="300" width="128" height="40" rx="20" fill="#ffd23f" stroke="#1d3a00" stroke-width="3"/>
+              <text x="104" y="326" text-anchor="middle">+4 872</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="modes">
+      <div class="wrap">
+        <h2>Два способа играть</h2>
+        <div class="mode-grid">
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 10v14l9 6" stroke="#1d3a00" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
+            <h3>Стандартная игра</h3>
+            <p>Места выбирает сама игра — с панорам Google Street View по всему миру. Выбери сложность, и вперёд.</p>
+            <button class="btn yellow" data-mode="standard" type="button">Играть</button>
+          </article>
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 12c-6 0-10 4-10 9 0 7 10 15 10 15s10-8 10-15c0-5-4-9-10-9z" fill="#1d3a00"/><circle cx="24" cy="21" r="3.5" fill="#ffd23f"/></svg></div>
+            <h3>Загадать другу</h3>
+            <p>Сам выбираешь места на карте, игра подсказывает, подходят ли они под сложность. Отправь другу ссылку — и пусть угадывает.</p>
+            <button class="btn yellow" data-mode="friend" type="button">Загадать</button>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="levels">
+      <div class="wrap">
+        <h2>Пять уровней сложности</h2>
+        <div class="level-list" id="levelList"></div>
+      </div>
+    </div>
+
+    <div class="rules">
+      <div class="wrap rules-grid">
+        <div>
+          <h3>Ходи по локации</h3>
+          <p>Кликай по стрелкам на дороге, крути головой, приближай вывески. Кнопка «В начало» вернёт на стартовую точку.</p>
+        </div>
+        <div>
+          <h3>Без названий улиц</h3>
+          <p>Названия дорог и адрес на панораме скрыты — только то, что видно глазами.</p>
+        </div>
+        <div>
+          <h3>5 подсказок на всю игру</h3>
+          <p>Закрыть ненужное полушарие, узнать часть света, сузить круг поиска или первую букву страны. Каждая — один раз за игру, так что береги их для трудного раунда.</p>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <div class="wrap">
+        <span>ГеоГадай · панорамы © Google · карта © участники OpenStreetMap</span>
+      </div>
+    </footer>
+  </section>
+
+  <!-- НАСТРОЙКА ИГРЫ -->
+  <section class="screen" id="setup" hidden>
+    <div class="wrap narrow">
+      <button class="back" data-go="home" type="button">← Назад</button>
+      <h1 id="setupTitle">Стандартная игра</h1>
+      <p class="sub" id="setupSub">Выбери сложность и правила.</p>
+
+      <h2 class="h3">Сложность</h2>
+      <div class="diff-grid" id="diffGrid" role="radiogroup" aria-label="Сложность"></div>
+
+      <h2 class="h3">Правила</h2>
+      <div class="toggles">
+        <label class="toggle">
+          <input type="checkbox" id="unlimR">
+          <span class="sw" aria-hidden="true"></span>
+          <span><b>Безлимит раундов</b><small id="unlimRHint">Обычно — 4 раунда</small></span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="unlimT">
+          <span class="sw" aria-hidden="true"></span>
+          <span><b>Безлимит времени</b><small>Обычно — 2:30 на раунд</small></span>
+        </label>
+      </div>
+
+      <button class="btn big green" id="startBtn" type="button">Начать игру</button>
+    </div>
+  </section>
+
+  <!-- КОНСТРУКТОР ДЛЯ ДРУГА -->
+  <section class="screen" id="builder" hidden>
+    <div class="builder">
+      <div class="b-map">
+        <form class="search" id="searchForm">
+          <input id="searchInput" type="search" placeholder="Найти место: город, улица, достопримечательность" autocomplete="off" aria-label="Поиск места">
+          <button class="btn green" type="submit">Найти</button>
+        </form>
+        <div id="bmap" class="map"></div>
+        <div class="b-hint" id="bHint">Кликни по карте, чтобы выбрать место</div>
+      </div>
+      <aside class="b-side">
+        <button class="back" data-go="setup" type="button">← Назад к настройкам</button>
+        <h1 class="h2">Загадать другу</h1>
+        <div class="tip" id="diffTip"></div>
+
+        <div class="preview" id="bprevWrap">
+          <div id="bprev" class="bprev"><p>Здесь появится панорама выбранного места</p></div>
+        </div>
+        <div class="checks" id="checks"></div>
+        <button class="btn green wide" id="addPlace" type="button" disabled>Добавить место</button>
+
+        <h2 class="h3 row-h"><span>Загаданные места</span><span class="count" id="placeCount">0 / 4</span></h2>
+        <ol class="places" id="places"></ol>
+
+        <label class="field">
+          <span>Твоё имя (увидит друг)</span>
+          <input id="creatorName" type="text" maxlength="30" placeholder="Например, Вика">
+        </label>
+        <button class="btn big yellow wide" id="makeLink" type="button" disabled>Получить ссылку</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ССЫЛКА ДЛЯ ДРУГА -->
+  <section class="screen" id="share" hidden>
+    <div class="wrap narrow center">
+      <h1>Задание готово!</h1>
+      <p class="sub">Отправь эту ссылку другу. Координаты зашифрованы — подсмотреть не получится.</p>
+      <div class="linkbox">
+        <input id="shareLink" type="text" readonly aria-label="Ссылка для друга">
+        <button class="btn green" id="copyLink" type="button">Скопировать</button>
+      </div>
+      <div class="hero-btns center">
+        <button class="btn yellow" id="playHere" type="button">Играть на этом устройстве</button>
+        <button class="btn outline-dark" data-go="home" type="button">На главную</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ПРИГЛАШЕНИЕ ОТ ДРУГА -->
+  <section class="screen" id="invite" hidden>
+    <div class="wrap narrow center">
+      <div class="invite-pin" aria-hidden="true"><svg viewBox="0 0 80 100"><path d="M40 96C16 66 4 50 4 36a36 36 0 0 1 72 0c0 14-12 30-36 60z" fill="#ffd23f" stroke="#1d3a00" stroke-width="5"/><circle cx="40" cy="36" r="13" fill="#1d3a00"/></svg></div>
+      <h1 id="inviteTitle">Тебе загадали места!</h1>
+      <p class="sub" id="inviteSub"></p>
+      <button class="btn big green" id="inviteStart" type="button">Начать</button>
+    </div>
+  </section>
+
+  <!-- ИГРА -->
+  <section class="screen game" id="game" hidden>
+    <div id="pano" class="pano"></div>
+    <iframe id="panoFrame" class="pano" title="Панорама" allowfullscreen referrerpolicy="no-referrer-when-downgrade" hidden></iframe>
+
+    <div class="hud">
+      <div class="hud-box">
+        <div><small>Раунд</small><b id="hudRound">1 / 4</b></div>
+        <div><small>Очки</small><b id="hudScore">0</b></div>
+        <div><small>Уровень</small><b id="hudDiff">Стандарт</b></div>
+      </div>
+      <div class="hud-btns">
+        <button class="btn small" id="toStart" type="button">↺ В начало</button>
+        <button class="btn small ghost-dark" id="quitBtn" type="button">Выйти</button>
+      </div>
+    </div>
+
+    <div class="timer" id="timer" aria-live="off">2:30</div>
+
+    <div class="hints">
+      <button class="btn small yellow" id="hintsToggle" type="button" aria-expanded="false">Подсказки <span id="hintsLeft">5</span></button>
+      <div class="hint-menu" id="hintMenu" hidden></div>
+      <ul class="hint-log" id="hintLog"></ul>
+    </div>
+
+    <div class="guess" id="guessBox">
+      <div class="guess-tools">
+        <button class="icon-btn" id="mapGrow" type="button" aria-label="Увеличить карту">⤢</button>
+        <button class="icon-btn" id="mapPin" type="button" aria-label="Закрепить карту" aria-pressed="false">📌</button>
+        <button class="icon-btn" id="mapClose" type="button" aria-label="Закрыть карту">✕</button>
+      </div>
+      <div id="gmap" class="map"></div>
+      <button class="btn green wide" id="guessBtn" type="button" disabled>Поставь точку на карте</button>
+    </div>
+    <button class="btn yellow map-fab" id="mapFab" type="button">Карта</button>
+
+    <div class="loading" id="loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loadingText">Ищем место на планете…</p>
+    </div>
+  </section>
+
+  <!-- РЕЗУЛЬТАТ РАУНДА -->
+  <section class="screen result" id="result" hidden>
+    <div id="rmap" class="map rmap"></div>
+    <div class="r-panel">
+      <div class="r-in">
+        <p class="r-round" id="rRound">Раунд 1</p>
+        <p class="r-score"><b id="rScore">0</b> очков</p>
+        <div class="bar"><span id="rBar"></span></div>
+        <p class="r-dist" id="rDist"></p>
+        <p class="r-place" id="rPlace"></p>
+        <div class="r-btns">
+          <button class="btn big yellow" id="nextBtn" type="button">Следующий раунд</button>
+          <button class="btn outline" id="endBtn" type="button" hidden>Завершить игру</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ИТОГИ -->
+  <section class="screen final" id="final" hidden>
+    <div class="final-top">
+      <div class="wrap">
+        <p class="r-round" id="fSub">Итоги игры</p>
+        <h1><span id="fScore">0</span> <small>из <span id="fMax">20 000</span></small></h1>
+        <p class="lead" id="fVerdict"></p>
+      </div>
+    </div>
+    <div class="wrap final-grid">
+      <div id="fmap" class="map fmap"></div>
+      <div>
+        <ol class="round-list" id="roundList"></ol>
+        <div class="hero-btns">
+          <button class="btn yellow" id="againBtn" type="button">Играть ещё</button>
+          <button class="btn green" id="copyResult" type="button">Скопировать результат</button>
+          <button class="btn outline-dark" data-go="home" type="button">Меню</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- НАСТРОЙКИ -->
+<dialog id="settings">
+  <form method="dialog" class="dlg" id="settingsForm">
+    <h2>Настройки</h2>
+    <p>Чтобы игра брала <b>случайные места со всего мира</b> из Google Street View и полностью прятала названия улиц, нужен бесплатный ключ Google Maps JavaScript API. Его можно получить в Google Cloud Console (раздел «APIs &amp; Services → Credentials»), включив <i>Maps JavaScript API</i>.</p>
+    <p>Без ключа игра работает на встроенном наборе из ~180 мест через встраиваемый плеер Google.</p>
+    <label class="field">
+      <span>Ключ Google Maps API</span>
+      <input id="apiKey" type="text" autocomplete="off" spellcheck="false" placeholder="AIza…">
+    </label>
+    <p class="small" id="keyStatus"></p>
+    <div class="dlg-btns">
+      <button class="btn outline-dark" value="cancel" type="submit">Отмена</button>
+      <button class="btn green" id="saveKey" value="save" type="submit">Сохранить</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

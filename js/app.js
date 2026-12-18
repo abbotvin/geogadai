@@ -1,0 +1,904 @@
+{
+'use strict';
+
+/* ================== Утилиты ================== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const wrnd = a => { let t = a.reduce((s, b) => s + b[5], 0) * Math.random(); for (const b of a) { if ((t -= b[5]) <= 0) return b; } return a[a.length - 1]; };
+const fmtInt = n => Math.round(n).toLocaleString('ru-RU');
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('gg_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('gg_' + k, JSON.stringify(v)); } catch { /* нет хранилища */ } },
+};
+const regionName = (() => {
+  try { const dn = new Intl.DisplayNames(['ru'], { type: 'region' }); return cc => { try { return cc ? dn.of(cc.toUpperCase()) : ''; } catch { return ''; } }; }
+  catch { return () => ''; }
+})();
+
+let toastT;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function haversine(a, b) {
+  const R = 6371, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+// Точка на расстоянии km в направлении brg (градусы)
+function destination(p, km, brg) {
+  const R = 6371, r = Math.PI / 180, d = km / R, t = brg * r;
+  const la = p.lat * r, lo = p.lng * r;
+  const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(t));
+  const lo2 = lo + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+  return { lat: la2 / r, lng: ((lo2 / r + 540) % 360) - 180 };
+}
+const offsetKm = (p, km) => destination(p, Math.random() * km, Math.random() * 360);
+const scoreFor = km => Math.round(5000 * Math.exp(-km / 1492.7));
+const fmtDist = km => km < 1 ? `${Math.round(km * 1000)} м` : km < 100 ? `${km.toFixed(1).replace('.', ',')} км` : `${fmtInt(km)} км`;
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/* ================== Данные ================== */
+const G = window.GEO;
+const DIFFS = [
+  { id: 'landmarks', name: 'Достопримечательности', lvl: 1, desc: 'Знаменитые места мира: башни, соборы, площади. Узнать можно с одного взгляда.' },
+  { id: 'easy', name: 'Легко', lvl: 2, desc: 'Центры крупных известных городов с вывесками и узнаваемыми улицами.' },
+  { id: 'medium', name: 'Средне', lvl: 3.5, desc: 'Небольшие города, пригороды и трассы. Придётся читать знаки и язык.' },
+  { id: 'geographer', name: 'Географ', lvl: 5, desc: 'Степи, пустыни, леса и далёкие деревни. Для настоящих знатоков.' },
+  { id: 'standard', name: 'Стандарт', lvl: 3, desc: 'Смесь лёгкого и среднего — классическая игра.' },
+];
+const diffName = id => DIFFS.find(d => d.id === id)?.name || id;
+const CONT = {};
+for (const [name, list] of Object.entries(G.continents)) list.split(' ').forEach(cc => { CONT[cc] = name; });
+
+function continentOf(loc) {
+  const cc = (loc.cc || '').toLowerCase();
+  if (cc === 'ru') return loc.lng < 60 ? 'Европа' : 'Азия';
+  if (cc === 'tr') return (loc.lng < 29.5 && loc.lat > 40.5) ? 'Европа' : 'Азия';
+  if (cc === 'eg' && loc.lng > 32.5 && loc.lat > 28) return 'Африка';
+  if (CONT[cc]) return CONT[cc];
+  // Грубая оценка по координатам
+  const { lat, lng } = loc;
+  if (lat < -60) return 'Антарктида';
+  if (lng < -30) return (lat > 12 || (lat > 7 && lng < -77)) ? 'Северная Америка' : 'Южная Америка';
+  if (lng > 110 && lat < 0) return 'Океания';
+  if (lat > 36 && lng < 45) return 'Европа';
+  if (lng < 52 && lat < 36 && !(lng > 34 && lat > 12)) return 'Африка';
+  return 'Азия';
+}
+
+const HINTS = [
+  { id: 'ns', t: 'Север или юг', d: 'Закрыть неверное полушарие' },
+  { id: 'ew', t: 'Запад или восток', d: 'Закрыть западное или восточное полушарие' },
+  { id: 'cont', t: 'Часть света', d: 'Узнать материк и приблизить карту' },
+  { id: 'circle', t: 'Зона поиска', d: 'Круг радиусом 1500 км, где-то внутри — ответ' },
+  { id: 'letter', t: 'Первая буква страны', d: 'С какой буквы начинается страна' },
+];
+
+const TIPS = {
+  landmarks: ['Выбирай знаменитые места: башни, соборы, мосты, площади.', 'Пользуйся поиском: например, «Колизей» или «Тауэрский мост».', 'Ставь точку прямо у достопримечательности, чтобы её было видно с панорамы.'],
+  easy: ['Большие известные города, центральные улицы.', 'Хорошо, когда видны вывески, флаги, узнаваемая архитектура.', 'Не загадывай пустыни, леса, поля и горные трассы — там нечего узнавать.'],
+  medium: ['Небольшие города, пригороды, трассы между городами.', 'Деревня или поле — можно, если видны дорожные знаки и столбы.', 'Избегай совсем пустых мест без единой подсказки.'],
+  geographer: ['Глушь: степи, пустыни, леса, далёкие деревни.', 'Чем меньше вывесок, тем лучше.', 'Не загадывай столицы и туристические места — слишком просто.'],
+  standard: ['Смесь лёгкого и среднего: города, пригороды, трассы у деревень.', 'Можно и центр небольшого города.', 'Без глухих лесов, пустынь и бескрайних полей.'],
+};
+
+/* ================== Состояние ================== */
+const cfg = {
+  diff: LS.get('diff', 'standard'),
+  unlimR: LS.get('unlimR', false),
+  unlimT: LS.get('unlimT', false),
+  key: LS.get('key', ''),
+};
+if (!DIFFS.some(d => d.id === cfg.diff)) cfg.diff = 'standard';
+
+const S = {
+  mode: 'standard',      // standard | friend
+  preset: null,          // места, загаданные другом
+  creator: '',
+  challengeDiff: null,
+  challengeTime: null,
+  rounds: [],
+  total: 0,
+  idx: -1,
+  loc: null,
+  guess: null,
+  deadline: 0,
+  timer: 0,
+  hintsUsed: [],         // подсказки этого раунда (для статистики)
+  hintsSpent: [],        // подсказки, потраченные за всю игру
+  used: [],
+  busy: false,
+};
+const roundLimit = () => S.preset ? S.preset.length : (cfg.unlimR ? Infinity : 4);
+const timeLimit = () => S.preset ? S.challengeTime : (cfg.unlimT ? 0 : 150);
+const curDiff = () => S.preset ? S.challengeDiff : cfg.diff;
+
+/* ================== Экраны ================== */
+const maps = {};
+function show(id) {
+  $$('.screen').forEach(s => { s.hidden = s.id !== id; });
+  document.body.classList.toggle('in-game', ['game', 'result'].includes(id));
+  window.scrollTo(0, 0);
+  requestAnimationFrame(() => Object.values(maps).forEach(m => m.invalidateSize()));
+}
+
+/* ================== Google Maps ================== */
+let gm = null, googleBroken = false, sv = null, pano = null, prevPano = null;
+const useKey = () => !!gm && !googleBroken;
+
+function updateBadge() {
+  const b = $('#modeBadge');
+  if (panoBlocked) { b.textContent = 'Артефакт: без панорам'; b.classList.remove('on'); }
+  else if (useKey()) { b.textContent = 'Google Street View'; b.classList.add('on'); }
+  else { b.textContent = cfg.key && !googleBroken ? 'Подключаем Google…' : 'Без ключа'; b.classList.remove('on'); }
+}
+
+const googleReady = new Promise(res => {
+  if (!cfg.key) { res(false); return; }
+  window.__ggReady = () => { gm = google.maps; sv = new gm.StreetViewService(); updateBadge(); res(true); };
+  window.gm_authFailure = () => {
+    googleBroken = true; updateBadge(); res(false);
+    toast('Ключ Google не принят — играем без ключа');
+    if (!$('#game').hidden && S.loc) showPano(S.loc);
+  };
+  const s = document.createElement('script');
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(cfg.key)}&libraries=geometry&language=ru&loading=async&callback=__ggReady`;
+  s.async = true;
+  s.onerror = () => { googleBroken = true; updateBadge(); res(false); };
+  document.head.appendChild(s);
+  setTimeout(() => res(!!gm), 9000);
+});
+
+const PANO_OPTS = () => ({
+  addressControl: false, showRoadLabels: false, linksControl: true, panControl: true, zoomControl: true,
+  fullscreenControl: false, motionTracking: false, motionTrackingControl: false, enableCloseButton: false,
+  clickToGo: true, imageDateControl: false, disableDefaultUI: false,
+});
+
+// Проверка: можно ли вообще загрузить Google (внутри артефакта Claude — нельзя)
+let panoBlocked = false;
+const googleReachable = Promise.race([
+  fetch('https://maps.google.com/favicon.ico', { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false),
+  new Promise(r => setTimeout(() => r(true), 4000)),
+]).then(ok => { panoBlocked = !ok; if (panoBlocked) { dropTiles(); updateBadge(); } return ok; });
+const BLOCK_MSG = `<div class="blocked"><b>Панорамы здесь не открываются</b>
+  <p>Внутри артефакта Claude браузер блокирует Google Street View — так устроена защита артефактов. Карта, подсказки и очки работают, но чтобы видеть улицы, откройте сайт по обычной ссылке (например, на GitHub Pages).</p></div>`;
+
+const embedUrl = (lat, lng, h = 0) =>
+  `https://maps.google.com/maps?layer=c&cbll=${lat},${lng}&cbp=12,${Math.round(h)},0,0,0&source=embed&output=svembed&hl=ru`;
+
+/* ================== OpenStreetMap Nominatim ================== */
+let nomLast = 0;
+async function nominatim(path) {
+  const wait = Math.max(0, nomLast + 1100 - Date.now());
+  nomLast = Date.now() + wait;
+  if (wait) await new Promise(r => setTimeout(r, wait));
+  const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 6000);
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/${path}&accept-language=ru`, { signal: ac.signal });
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+const reverse = (lat, lng, zoom) => nominatim(`reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=${zoom}&addressdetails=1`);
+
+async function ensureInfo(loc) {
+  if (loc.country && loc.cc) return loc;
+  try {
+    const r = await reverse(loc.lat, loc.lng, 10);
+    const a = r?.address || {};
+    if (a.country_code) loc.cc = a.country_code;
+    loc.country = a.country || regionName(loc.cc);
+    if (!loc.name) loc.name = a.city || a.town || a.village || a.municipality || a.county || a.state || '';
+  } catch { loc.country = loc.country || regionName(loc.cc); }
+  return loc;
+}
+
+/* ================== Генерация мест ================== */
+function poolFor(diff) {
+  if (diff === 'standard') return [...G.easy, ...G.medium];
+  return G[diff] || G.easy;
+}
+function tooClose(loc, used) { return used.some(u => haversine(u, loc) < 50); }
+
+function pickCurated(diff, used) {
+  const pool = poolFor(diff);
+  let free = pool.filter(p => !used.some(u => haversine(u, { lat: p[0], lng: p[1] }) < 5));
+  if (!free.length) free = pool;
+  const p = rnd(free);
+  return { lat: p[0], lng: p[1], cc: p[2], name: p[3], country: regionName(p[2]), heading: Math.random() * 360, landmark: diff === 'landmarks' };
+}
+
+async function genKeyOnce(diff) {
+  const kind = diff === 'standard' ? (Math.random() < .5 ? 'easy' : 'medium') : diff;
+  let target, radius, cc = null, name = null, lm = false;
+  if (kind === 'landmarks') {
+    const c = rnd(G.landmarks); target = { lat: c[0], lng: c[1] }; radius = 250; cc = c[2]; name = c[3]; lm = true;
+  } else if (kind === 'easy') {
+    const c = rnd(G.easy); target = offsetKm({ lat: c[0], lng: c[1] }, 2.5); radius = 800; cc = c[2];
+  } else if (kind === 'medium') {
+    if (Math.random() < .4) { const c = rnd(G.medium); target = offsetKm({ lat: c[0], lng: c[1] }, 8); radius = 3000; cc = c[2]; }
+    else { const b = wrnd(G.boxMedium); target = { lat: b[1] + Math.random() * (b[3] - b[1]), lng: b[2] + Math.random() * (b[4] - b[2]) }; radius = 15000; cc = b[0]; }
+  } else {
+    if (Math.random() < .3) { const c = rnd(G.geographer); target = offsetKm({ lat: c[0], lng: c[1] }, 25); radius = 10000; cc = c[2]; }
+    else { const b = wrnd(G.boxGeographer); target = { lat: b[1] + Math.random() * (b[3] - b[1]), lng: b[2] + Math.random() * (b[4] - b[2]) }; radius = 50000; cc = b[0]; }
+  }
+  const { data } = await sv.getPanorama({
+    location: target, radius,
+    source: gm.StreetViewSource.OUTDOOR,
+    preference: gm.StreetViewPreference.NEAREST,
+  });
+  // Отсекаем любительские сферы — нужны «машинные» панорамы Google
+  if (!lm && !/google/i.test(data.copyright || '')) throw new Error('not google');
+  const ll = data.location.latLng;
+  const heading = lm ? gm.geometry.spherical.computeHeading(ll, new gm.LatLng(target.lat, target.lng)) : Math.random() * 360;
+  return { lat: ll.lat(), lng: ll.lng(), pano: data.location.pano, heading, cc, name: lm ? name : null, landmark: lm, country: lm ? regionName(cc) : null };
+}
+
+async function genLocation(diff, used) {
+  await googleReady;
+  if (useKey()) {
+    for (let i = 0; i < 25; i++) {
+      try { const loc = await genKeyOnce(diff); if (!tooClose(loc, used)) return loc; } catch { /* пробуем снова */ }
+    }
+  }
+  return pickCurated(diff, used);
+}
+
+/* ================== Карты Leaflet ================== */
+const TILE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+// Векторная карта стран — запасной фон, если тайлы OpenStreetMap недоступны (например, в артефакте Claude)
+let tilesBroken = false;
+const tileLayers = [];
+// Склеиваем контуры, пересекающие 180-й меридиан (Россия, Фиджи), чтобы не было линий через всю карту
+const unwrapRing = ring => { let off = 0; return ring.map((c, i) => { if (i) { const d = c[0] - ring[i - 1][0]; if (d > 180) off -= 360; else if (d < -180) off += 360; } return [c[0] + off, c[1]]; }); };
+const worldData = fetch('data/world.json').then(r => r.json()).then(t => {
+  const g = topojson.feature(t, t.objects.countries);
+  g.features = g.features.filter(f => f.geometry && f.id !== '010'); // без Антарктиды — она рисуется с артефактами в Меркаторе
+  g.features.forEach(f => {
+    const geo = f.geometry;
+    if (geo.type === 'Polygon') geo.coordinates = geo.coordinates.map(unwrapRing);
+    else if (geo.type === 'MultiPolygon') geo.coordinates = geo.coordinates.map(p => p.map(unwrapRing));
+  });
+  return g;
+}).catch(() => null);
+const WORLD_STYLE = { color: '#4c8c00', weight: 1, fillColor: '#e9f7c8', fillOpacity: 1, interactive: false };
+function dropTiles() {
+  if (tilesBroken) return;
+  tilesBroken = true;
+  tileLayers.forEach(t => t.remove());
+}
+function makeMap(id, opts = {}) {
+  const m = L.map(id, { worldCopyJump: true, minZoom: 1, zoomControl: true, ...opts }).setView([25, 10], 1);
+  m.createPane('world').style.zIndex = 150;
+  worldData.then(g => {
+    if (!g) return;
+    for (const dx of [-360, 0, 360]) {
+      L.geoJSON(g, { pane: 'world', style: WORLD_STYLE, coordsToLatLng: c => L.latLng(c[1], c[0] + dx) }).addTo(m);
+    }
+  });
+  if (!tilesBroken) {
+    const t = L.tileLayer(TILE, { maxZoom: 19, attribution: ATTR });
+    t.on('tileerror', dropTiles);
+    t.addTo(m);
+    tileLayers.push(t);
+  }
+  maps[id] = m;
+  return m;
+}
+const pinIcon = (cls = '', txt = '') => L.divIcon({
+  className: 'pin ' + cls, html: `<span>${txt ? `<i>${esc(txt)}</i>` : ''}</span>`, iconSize: [30, 40], iconAnchor: [15, 38],
+});
+
+/* ================== Главная и настройки ================== */
+function renderLevels() {
+  $('#levelList').innerHTML = DIFFS.map(d => `
+    <div class="lvl"><b>${esc(d.name)}</b><p>${esc(d.desc)}</p><div class="meter" aria-label="Сложность ${d.lvl} из 5"><span style="width:${d.lvl * 20}%"></span></div></div>`).join('');
+  $('#diffGrid').innerHTML = DIFFS.map(d => `
+    <label class="diff"><input type="radio" name="diff" value="${d.id}" ${d.id === cfg.diff ? 'checked' : ''}>
+      <span class="stars" aria-hidden="true">${'●'.repeat(Math.round(d.lvl))}${'○'.repeat(5 - Math.round(d.lvl))}</span>
+      <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
+}
+
+function openSetup(mode) {
+  S.mode = mode;
+  S.preset = null;
+  $('#setupTitle').textContent = mode === 'friend' ? 'Загадать другу' : 'Стандартная игра';
+  $('#setupSub').textContent = mode === 'friend'
+    ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
+    : 'Выбери сложность и правила. Места игра подберёт сама.';
+  $('#unlimRHint').textContent = mode === 'friend' ? 'Обычно — 4 места. С безлимитом — сколько захочешь' : 'Обычно — 4 раунда';
+  $('#startBtn').textContent = mode === 'friend' ? 'Выбрать места' : 'Начать игру';
+  $('#unlimR').checked = cfg.unlimR;
+  $('#unlimT').checked = cfg.unlimT;
+  show('setup');
+}
+
+/* ================== Игра ================== */
+let gmap, guessMarker, hintLayer;
+
+function startGame() {
+  S.rounds = []; S.total = 0; S.idx = -1; S.used = []; S.hintsSpent = [];
+  show('game');
+  if (!gmap) {
+    gmap = makeMap('gmap');
+    hintLayer = L.layerGroup().addTo(gmap);
+    gmap.on('click', e => placeGuess(e.latlng.wrap()));
+  }
+  nextRound();
+}
+
+function placeGuess(ll) {
+  S.guess = { lat: ll.lat, lng: ll.lng };
+  if (!guessMarker) guessMarker = L.marker(ll, { icon: pinIcon() }).addTo(gmap);
+  else guessMarker.setLatLng(ll);
+  const b = $('#guessBtn'); b.disabled = false; b.textContent = 'Угадать!';
+}
+
+async function nextRound() {
+  if (S.busy) return;
+  S.busy = true;
+  S.idx++;
+  const limit = roundLimit();
+  if (S.idx >= limit) { S.busy = false; showFinal(); return; }
+  show('game');
+  $('#loading').hidden = false;
+  $('#loadingText').textContent = S.idx === 0 ? 'Ищем место на планете…' : 'Летим в новое место…';
+  // Сброс раунда
+  S.guess = null; S.hintsUsed = [];
+  if (guessMarker) { guessMarker.remove(); guessMarker = null; }
+  hintLayer.clearLayers();
+  gmap.setView([25, 10], 1);
+  $('#guessBtn').disabled = true; $('#guessBtn').textContent = 'Поставь точку на карте';
+  $('#hintLog').innerHTML = ''; $('#hintMenu').hidden = true; $('#hintsToggle').setAttribute('aria-expanded', 'false');
+  renderHints();
+  $('#guessBox').classList.remove('open', 'big');
+
+  let loc;
+  try {
+    if (S.preset) {
+      const p = S.preset[S.idx];
+      loc = { lat: p[0], lng: p[1], heading: p[2] || 0, cc: p[3] || null };
+      await googleReady;
+      await googleReachable;
+    } else {
+      await googleReachable;
+      loc = await genLocation(curDiff(), S.used);
+    }
+    await Promise.race([ensureInfo(loc), new Promise(r => setTimeout(r, 3500))]);
+  } catch (e) {
+    console.error(e);
+    loc = pickCurated(curDiff(), S.used);
+  }
+  S.loc = loc;
+  S.used.push(loc);
+  $('#hudRound').textContent = `${S.idx + 1}${limit === Infinity ? '' : ' / ' + limit}`;
+  $('#hudScore').textContent = fmtInt(S.total);
+  $('#hudDiff').textContent = diffName(curDiff());
+  showPano(loc);
+  setTimeout(() => { $('#loading').hidden = true; }, useKey() ? 300 : 1200);
+  startTimer();
+  S.busy = false;
+}
+
+function showPano(loc) {
+  const div = $('#pano'), fr = $('#panoFrame');
+  if (useKey()) {
+    fr.hidden = true; fr.src = 'about:blank'; div.hidden = false;
+    div.querySelector('.blocked')?.remove();
+    if (!pano) pano = new gm.StreetViewPanorama(div, PANO_OPTS());
+    if (loc.pano) pano.setPano(loc.pano); else pano.setPosition({ lat: loc.lat, lng: loc.lng });
+    pano.setPov({ heading: loc.heading || 0, pitch: 0 });
+    pano.setZoom(0);
+    pano.setVisible(true);
+  } else if (panoBlocked) {
+    fr.hidden = true; div.hidden = false;
+    div.innerHTML = BLOCK_MSG;
+  } else {
+    div.hidden = true; fr.hidden = false;
+    fr.src = embedUrl(loc.lat, loc.lng, loc.heading);
+  }
+}
+
+function startTimer() {
+  clearInterval(S.timer);
+  const lim = timeLimit();
+  const el = $('#timer');
+  el.classList.remove('low');
+  if (!lim) { el.textContent = '∞ без лимита'; el.classList.add('inf'); return; }
+  el.classList.remove('inf');
+  S.deadline = Date.now() + lim * 1000;
+  const tick = () => {
+    const left = Math.max(0, (S.deadline - Date.now()) / 1000);
+    el.textContent = fmtTime(Math.ceil(left));
+    el.classList.toggle('low', left <= 15);
+    if (left <= 0) { clearInterval(S.timer); submitGuess(true); }
+  };
+  tick();
+  S.timer = setInterval(tick, 250);
+}
+
+/* ---------- Подсказки ---------- */
+function renderHints() {
+  const left = HINTS.length - S.hintsSpent.length;
+  $('#hintsLeft').textContent = left;
+  $('#hintMenu').innerHTML = HINTS.map(h => `
+    <button type="button" data-hint="${h.id}" ${S.hintsSpent.includes(h.id) ? 'disabled' : ''}>
+      <b>${esc(h.t)}</b><small>${esc(h.d)}</small></button>`).join('');
+}
+
+const SHADE = { color: '#1d3a00', weight: 0, fillColor: '#1d3a00', fillOpacity: .6, interactive: false };
+function useHint(id) {
+  if (S.hintsSpent.includes(id) || !S.loc) return;
+  const loc = S.loc;
+  let text = '';
+  if (id === 'ns') {
+    const north = loc.lat >= 0;
+    hintLayer.addLayer(L.rectangle(north ? [[-89, -1080], [0, 1080]] : [[0, -1080], [89, 1080]], SHADE));
+    text = north ? 'Место в Северном полушарии' : 'Место в Южном полушарии';
+  } else if (id === 'ew') {
+    const east = loc.lng >= 0;
+    for (let k = -3; k <= 3; k++) {
+      const w = east ? -180 + 360 * k : 360 * k;
+      hintLayer.addLayer(L.rectangle([[-89, w], [89, w + 180]], SHADE));
+    }
+    text = east ? 'Место в Восточном полушарии' : 'Место в Западном полушарии';
+  } else if (id === 'cont') {
+    const c = continentOf(loc);
+    text = `Часть света: ${c}`;
+    const b = G.continentBounds[c];
+    if (b) {
+      hintLayer.addLayer(L.rectangle(b, { color: '#ffd23f', weight: 3, dashArray: '8 8', fill: false, interactive: false }));
+      gmap.fitBounds(b);
+    }
+  } else if (id === 'circle') {
+    const R = 1500;
+    const center = destination(loc, Math.random() * R * .6, Math.random() * 360);
+    const c = L.circle(center, { radius: R * 1000, color: '#ffd23f', weight: 3, fillColor: '#8cd317', fillOpacity: .15, interactive: false });
+    hintLayer.addLayer(c);
+    gmap.fitBounds(c.getBounds());
+    text = 'Ответ где-то внутри жёлтого круга (1500 км)';
+  } else if (id === 'letter') {
+    const name = loc.country || regionName(loc.cc);
+    text = name ? `Страна начинается на «${name[0].toUpperCase()}»` : 'Страну определить не удалось';
+  }
+  S.hintsUsed.push(id);
+  S.hintsSpent.push(id);
+  const li = document.createElement('li'); li.textContent = text; $('#hintLog').appendChild(li);
+  renderHints();
+  $('#hintMenu').hidden = true;
+  $('#hintsToggle').setAttribute('aria-expanded', 'false');
+  if (window.matchMedia('(max-width:700px)').matches && id !== 'letter') openMobileMap(true);
+}
+
+/* ---------- Ответ ---------- */
+function submitGuess(timeout = false) {
+  if (!S.loc || $('#game').hidden) return;
+  clearInterval(S.timer);
+  const loc = S.loc;
+  const g = S.guess;
+  const dist = g ? haversine(g, loc) : null;
+  const score = g ? scoreFor(dist) : 0;
+  const r = { loc, guess: g, dist, score, hints: S.hintsUsed.length, timeout: timeout && !g };
+  S.rounds.push(r);
+  S.total += score;
+  S.loc = null;
+  if (pano) pano.setVisible(false);
+  $('#panoFrame').src = 'about:blank';
+  showResult(r);
+}
+
+let rmap, rLayer;
+function showResult(r) {
+  show('result');
+  if (!rmap) { rmap = makeMap('rmap'); rLayer = L.layerGroup().addTo(rmap); }
+  rLayer.clearLayers();
+  const a = [r.loc.lat, r.loc.lng];
+  L.marker(a, { icon: pinIcon('actual') }).addTo(rLayer);
+  if (r.guess) {
+    // Рисуем линию по кратчайшему пути через линию перемены дат
+    let gl = r.guess.lng;
+    if (gl - r.loc.lng > 180) gl -= 360; else if (r.loc.lng - gl > 180) gl += 360;
+    const g = [r.guess.lat, gl];
+    L.marker(g, { icon: pinIcon() }).addTo(rLayer);
+    L.polyline([g, a], { color: '#1d3a00', weight: 4, dashArray: '10 10' }).addTo(rLayer);
+    setTimeout(() => { rmap.invalidateSize(); rmap.fitBounds([g, a], { padding: [60, 60], maxZoom: 14 }); }, 60);
+  } else {
+    setTimeout(() => { rmap.invalidateSize(); rmap.setView(a, 4); }, 60);
+  }
+  const limit = roundLimit();
+  $('#rRound').textContent = `Раунд ${S.idx + 1}${limit === Infinity ? '' : ' из ' + limit}`;
+  $('#rScore').textContent = fmtInt(r.score);
+  $('#rBar').style.width = '0';
+  setTimeout(() => { $('#rBar').style.width = (r.score / 50) + '%'; }, 80);
+  $('#rDist').textContent = r.guess
+    ? `Твоя точка в ${fmtDist(r.dist)} от правильного места`
+    : (r.timeout ? 'Время вышло, точка не поставлена' : 'Точка не поставлена');
+  const place = [r.loc.name, r.loc.country].filter(Boolean).join(', ');
+  $('#rPlace').textContent = place ? `Это было: ${place}` : '';
+  const last = S.idx + 1 >= limit;
+  $('#nextBtn').textContent = last ? 'Итоги игры' : 'Следующий раунд';
+  $('#endBtn').hidden = !(limit === Infinity);
+}
+
+let fmap, fLayer;
+function verdict(p) {
+  if (p >= .9) return 'Легенда географии! Ты будто живёшь на всех континентах сразу.';
+  if (p >= .7) return 'Отличный результат — настоящий путешественник.';
+  if (p >= .5) return 'Хорошо! Ещё пара игр — и будешь узнавать страны по столбам.';
+  if (p >= .25) return 'Неплохо для начала. Присматривайся к знакам и сторонам движения.';
+  return 'Планета большая! Попробуй подсказки — они здорово помогают.';
+}
+function showFinal() {
+  clearInterval(S.timer);
+  show('final');
+  const n = S.rounds.length;
+  const max = n * 5000;
+  $('#fScore').textContent = fmtInt(S.total);
+  $('#fMax').textContent = fmtInt(max);
+  $('#fSub').textContent = `Итоги · ${diffName(curDiff())} · ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`;
+  $('#fVerdict').textContent = n ? verdict(S.total / max) : 'Ни одного раунда не сыграно.';
+  $('#roundList').innerHTML = S.rounds.map((r, i) => `
+    <li><span class="n">${i + 1}</span>
+      <span>${esc([r.loc.name, r.loc.country].filter(Boolean).join(', ') || 'Место ' + (i + 1))}
+      <small>${r.guess ? fmtDist(r.dist) : 'без ответа'}${r.hints ? ` · подсказок: ${r.hints}` : ''}</small></span>
+      <span class="pts">${fmtInt(r.score)}</span></li>`).join('');
+  if (!fmap) { fmap = makeMap('fmap'); fLayer = L.layerGroup().addTo(fmap); }
+  fLayer.clearLayers();
+  const pts = [];
+  S.rounds.forEach((r, i) => {
+    const a = [r.loc.lat, r.loc.lng]; pts.push(a);
+    L.marker(a, { icon: pinIcon('actual pin-num', String(i + 1)) }).addTo(fLayer);
+    if (r.guess) {
+      let gl = r.guess.lng;
+      if (gl - r.loc.lng > 180) gl -= 360; else if (r.loc.lng - gl > 180) gl += 360;
+      const g = [r.guess.lat, gl]; pts.push(g);
+      L.marker(g, { icon: pinIcon('pin-num', String(i + 1)) }).addTo(fLayer);
+      L.polyline([g, a], { color: '#1d3a00', weight: 3, dashArray: '8 8' }).addTo(fLayer);
+    }
+  });
+  setTimeout(() => { fmap.invalidateSize(); if (pts.length) fmap.fitBounds(pts, { padding: [40, 40], maxZoom: 6 }); }, 60);
+  $('#againBtn').textContent = S.preset ? 'Сыграть задание ещё раз' : 'Играть ещё';
+}
+const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) ? b : c; };
+
+function openMobileMap(open) {
+  $('#guessBox').classList.toggle('open', open);
+  if (open) setTimeout(() => gmap.invalidateSize(), 50);
+}
+
+/* ================== Загадать другу ================== */
+let bmap, bLayer, candMarker, cand = null, places = [], checkSeq = 0;
+
+function openBuilder() {
+  show('builder');
+  if (!bmap) {
+    bmap = makeMap('bmap');
+    bLayer = L.layerGroup().addTo(bmap);
+    bmap.on('click', e => pickCandidate(e.latlng.wrap()));
+  }
+  const d = curDiffBuilder();
+  $('#diffTip').innerHTML = `<b>${esc(diffName(d))}: что загадывать</b><ul>${TIPS[d].map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  $('#creatorName').value = LS.get('name', '');
+  renderPlaces();
+  setTimeout(() => bmap.invalidateSize(), 60);
+}
+const curDiffBuilder = () => cfg.diff;
+const placeLimit = () => cfg.unlimR ? Infinity : 4;
+
+function setCheck(list) {
+  $('#checks').innerHTML = list.map(c => `<div class="check ${c[0]}">${esc(c[1])}</div>`).join('');
+}
+
+async function pickCandidate(ll) {
+  if (places.length >= placeLimit()) { toast('Все 4 места уже выбраны. Удали одно или включи безлимит.'); return; }
+  const seq = ++checkSeq;
+  const d = curDiffBuilder();
+  cand = { lat: ll.lat, lng: ll.lng, heading: 0, cc: null, label: '' };
+  if (!candMarker) candMarker = L.marker(ll, { icon: pinIcon('cand') }).addTo(bmap);
+  else candMarker.setLatLng(ll);
+  $('#bHint').textContent = 'Проверяем место…';
+  $('#addPlace').disabled = true;
+  setCheck([['', 'Проверяем панорамы и окрестности…']]);
+  const checks = [];
+
+  // 1. Панорама
+  await googleReady;
+  let hasPano = true;
+  if (useKey()) {
+    try {
+      const { data } = await sv.getPanorama({ location: ll, radius: d === 'landmarks' ? 200 : 1000, source: gm.StreetViewSource.OUTDOOR, preference: gm.StreetViewPreference.NEAREST });
+      if (seq !== checkSeq) return;
+      const p = data.location.latLng;
+      cand.lat = p.lat(); cand.lng = p.lng();
+      cand.heading = d === 'landmarks' ? gm.geometry.spherical.computeHeading(p, new gm.LatLng(ll.lat, ll.lng)) : 0;
+      candMarker.setLatLng([cand.lat, cand.lng]);
+      showPreview(cand, data.location.pano);
+      checks.push(['ok', 'Панорама Google найдена — точку передвинули на дорогу']);
+    } catch {
+      if (seq !== checkSeq) return;
+      hasPano = false;
+      $('#bprev').innerHTML = '<p>Здесь нет панорам Google</p>';
+      checks.push(['bad', 'Рядом нет панорам Google Street View. Кликни ближе к дороге — на карте это обычно населённые пункты и трассы.']);
+    }
+  } else {
+    showPreview(cand);
+    checks.push(['warn', 'Без ключа Google игра не может проверить, есть ли тут панорама. Посмотри превью: если оно пустое — выбери точку на дороге.']);
+  }
+
+  // 2. Что вокруг — по данным OpenStreetMap
+  try {
+    const r = await reverse(cand.lat, cand.lng, d === 'landmarks' ? 18 : 14);
+    if (seq !== checkSeq) return;
+    const a = r?.address || {};
+    cand.cc = a.country_code || null;
+    const big = !!a.city;
+    const small = !!(a.town || a.village || a.hamlet || a.suburb || a.neighbourhood || a.quarter || a.city_district);
+    const none = !big && !small;
+    const settlement = a.city || a.town || a.village || a.hamlet || '';
+    cand.label = [settlement || a.county || a.state, a.country].filter(Boolean).join(', ') || `${cand.lat.toFixed(3)}, ${cand.lng.toFixed(3)}`;
+    if (d === 'landmarks') {
+      const cls = r?.category || r?.class || '';
+      const good = ['tourism', 'historic', 'leisure', 'man_made'].includes(cls) || /place_of_worship|monument|attraction|museum|castle|cathedral|church|bridge|tower|palace/.test(r?.type || '');
+      checks.push(good
+        ? ['ok', `Рядом достопримечательность: ${r.name || r.display_name?.split(',')[0] || 'есть'}`]
+        : ['warn', 'Поблизости не нашлось известной достопримечательности. Для этого уровня лучше выбрать что-то знаменитое — воспользуйся поиском.']);
+    } else if (d === 'easy') {
+      if (none) checks.push(['bad', 'Вокруг нет населённых пунктов — похоже на пустыню, лес или поля. Для уровня «Легко» так лучше не загадывать.']);
+      else if (!big) checks.push(['warn', `Это небольшой населённый пункт (${settlement || 'деревня'}). Для «Легко» лучше центр крупного города.`]);
+      else checks.push(['ok', `Крупный город: ${a.city}. Отлично подходит для «Легко».`]);
+    } else if (d === 'standard') {
+      if (none) checks.push(['bad', 'Вокруг глушь — лес, пустыня или поля. Для «Стандарта» лучше город или пригород.']);
+      else checks.push(['ok', `Населённый пункт: ${settlement || 'есть'}. Подходит для «Стандарта».`]);
+    } else if (d === 'medium') {
+      if (big && (a.city_district || a.suburb) && !a.town) checks.push(['ok', `Город ${a.city} — подойдёт, если это не самый туристический центр.`]);
+      else if (none) checks.push(['warn', 'Совсем пустое место — для «Средне» может оказаться слишком сложно. Хорошо, если видны знаки или столбы.']);
+      else checks.push(['ok', `${settlement || 'Населённый пункт'} — хороший вариант для «Средне».`]);
+    } else if (d === 'geographer') {
+      if (big) checks.push(['warn', `Крупный город (${a.city}) — для «Географа» слишком легко. Попробуй глушь подальше.`]);
+      else checks.push(['ok', none ? 'Настоящая глушь — то, что нужно Географу.' : `${settlement || 'Глубинка'} — отлично для «Географа».`]);
+    }
+  } catch {
+    if (seq !== checkSeq) return;
+    cand.label = `${cand.lat.toFixed(3)}, ${cand.lng.toFixed(3)}`;
+    checks.push(['warn', 'Не удалось проверить окрестности (нет связи с OpenStreetMap).']);
+  }
+
+  setCheck(checks);
+  $('#bHint').textContent = hasPano ? 'Нравится? Нажми «Добавить место»' : 'Кликни ближе к дороге';
+  $('#addPlace').disabled = !hasPano;
+}
+
+function showPreview(c, panoId) {
+  const box = $('#bprev');
+  if (useKey()) {
+    box.innerHTML = '';
+    prevPano = new gm.StreetViewPanorama(box, { ...PANO_OPTS(), zoomControl: false, panControl: false });
+    if (panoId) prevPano.setPano(panoId); else prevPano.setPosition(c);
+    prevPano.setPov({ heading: c.heading || 0, pitch: 0 });
+  } else if (panoBlocked) {
+    prevPano = null;
+    box.innerHTML = BLOCK_MSG;
+  } else {
+    prevPano = null;
+    box.innerHTML = `<iframe title="Превью панорамы" src="${esc(embedUrl(c.lat, c.lng, 0))}" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+  }
+}
+
+function renderPlaces() {
+  const lim = placeLimit();
+  $('#placeCount').textContent = lim === Infinity ? `${places.length}` : `${places.length} / ${lim}`;
+  let html = places.map((p, i) => `<li><span>${esc(p.label)}</span><button type="button" data-del="${i}" aria-label="Удалить место ${i + 1}">✕</button></li>`).join('');
+  if (lim !== Infinity) for (let i = places.length; i < lim; i++) html += '<li class="empty"><span>— пусто —</span></li>';
+  $('#places').innerHTML = html;
+  bLayer.clearLayers();
+  places.forEach((p, i) => L.marker([p.lat, p.lng], { icon: pinIcon('pin-num', String(i + 1)) }).addTo(bLayer));
+  $('#makeLink').disabled = lim === Infinity ? places.length < 1 : places.length !== lim;
+}
+
+function addCandidate() {
+  if (!cand) return;
+  if (places.length >= placeLimit()) return;
+  if (prevPano) { try { cand.heading = prevPano.getPov().heading; } catch { /* ignore */ } }
+  places.push({ ...cand });
+  cand = null;
+  if (candMarker) { candMarker.remove(); candMarker = null; }
+  $('#addPlace').disabled = true;
+  $('#checks').innerHTML = '';
+  $('#bprev').innerHTML = '<p>Место добавлено! Выбери следующее.</p>';
+  prevPano = null;
+  $('#bHint').textContent = places.length >= placeLimit() ? 'Все места выбраны — получай ссылку' : 'Кликни по карте, чтобы выбрать ещё место';
+  renderPlaces();
+}
+
+/* ---------- Кодирование задания ---------- */
+const XK = 'geogadai-zelen-zholt';
+// Адрес сайта для ссылок-заданий. Внутри артефакта Claude — его ссылка на claude.ai.
+const ARTIFACT_URL = 'https://claude.ai/artifact/7nn57WYWjsZ4uF9xnF2KAR';
+function encode(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let s = '';
+  bytes.forEach((v, i) => { s += String.fromCharCode(v ^ XK.charCodeAt(i % XK.length)); });
+  return [...s].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+}
+function decode(str) {
+  const bin = /^[0-9a-f]+$/.test(str) && str.length % 2 === 0
+    ? str.match(/../g).map(h => String.fromCharCode(parseInt(h, 16))).join('')
+    : atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+  const bytes = Uint8Array.from(bin, (c, i) => c.charCodeAt(0) ^ XK.charCodeAt(i % XK.length));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+let lastChallenge = null;
+function makeLink() {
+  const name = $('#creatorName').value.trim().slice(0, 30);
+  LS.set('name', name);
+  const ch = {
+    v: 1, d: cfg.diff, t: cfg.unlimT ? 0 : 150, n: name,
+    l: places.map(p => [+p.lat.toFixed(5), +p.lng.toFixed(5), Math.round(p.heading || 0), p.cc || '']),
+  };
+  lastChallenge = ch;
+  const url = (panoBlocked ? ARTIFACT_URL : location.href.split('#')[0]) + '#c-' + encode(ch);
+  $('#shareLink').value = url;
+  show('share');
+}
+
+function loadChallenge(ch) {
+  S.mode = 'friend';
+  S.preset = ch.l;
+  S.creator = ch.n || '';
+  S.challengeDiff = DIFFS.some(d => d.id === ch.d) ? ch.d : 'standard';
+  S.challengeTime = +ch.t || 0;
+}
+
+function openInvite(ch) {
+  loadChallenge(ch);
+  const n = ch.l.length;
+  $('#inviteTitle').textContent = ch.n ? `${ch.n} загадывает тебе места!` : 'Тебе загадали места!';
+  $('#inviteSub').textContent = `${n} ${plural(n, 'место', 'места', 'мест')} · уровень «${diffName(S.challengeDiff)}» · ${S.challengeTime ? fmtTime(S.challengeTime) + ' на раунд' : 'без лимита времени'}. Найди их на карте мира!`;
+  show('invite');
+}
+
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast(okMsg); } catch { toast('Не удалось скопировать — выдели текст вручную'); }
+    ta.remove();
+  }
+}
+
+/* ================== События ================== */
+renderLevels();
+updateBadge();
+googleReady.then(updateBadge);
+
+$$('[data-mode]').forEach(b => b.addEventListener('click', () => openSetup(b.dataset.mode)));
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (!go) return;
+  const id = go.dataset.go;
+  if (id === 'home') { S.preset = null; history.replaceState(null, '', location.pathname + location.search); }
+  show(id);
+});
+$('#logoLink').addEventListener('click', e => { e.preventDefault(); S.preset = null; show('home'); });
+
+$('#diffGrid').addEventListener('change', e => { if (e.target.name === 'diff') { cfg.diff = e.target.value; LS.set('diff', cfg.diff); } });
+$('#unlimR').addEventListener('change', e => { cfg.unlimR = e.target.checked; LS.set('unlimR', cfg.unlimR); });
+$('#unlimT').addEventListener('change', e => { cfg.unlimT = e.target.checked; LS.set('unlimT', cfg.unlimT); });
+
+$('#startBtn').addEventListener('click', () => {
+  if (S.mode === 'friend') {
+    if (places.length > placeLimit()) places = places.slice(0, placeLimit());
+    openBuilder();
+  } else { S.preset = null; startGame(); }
+});
+
+// Игра
+$('#guessBtn').addEventListener('click', () => submitGuess(false));
+$('#toStart').addEventListener('click', () => { if (S.loc) showPano(S.loc); });
+$('#quitBtn').addEventListener('click', () => {
+  clearInterval(S.timer);
+  S.loc = null;
+  if (pano) pano.setVisible(false);
+  $('#panoFrame').src = 'about:blank';
+  if (S.rounds.length) showFinal(); else { S.preset = null; show('home'); }
+});
+$('#hintsToggle').addEventListener('click', () => {
+  const m = $('#hintMenu');
+  if (S.hintsSpent.length >= HINTS.length) { toast('Все подсказки в этой игре уже потрачены'); return; }
+  m.hidden = !m.hidden;
+  $('#hintsToggle').setAttribute('aria-expanded', String(!m.hidden));
+});
+$('#hintMenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-hint]');
+  if (b && !b.disabled) useHint(b.dataset.hint);
+});
+$('#mapGrow').addEventListener('click', () => { $('#guessBox').classList.toggle('big'); setTimeout(() => gmap.invalidateSize(), 220); });
+$('#mapPin').addEventListener('click', e => {
+  const on = $('#guessBox').classList.toggle('pinned');
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+  setTimeout(() => gmap.invalidateSize(), 220);
+});
+$('#guessBox').addEventListener('transitionend', e => { if (e.propertyName === 'height' && gmap) gmap.invalidateSize(); });
+$('#mapFab').addEventListener('click', () => openMobileMap(true));
+$('#mapClose').addEventListener('click', () => openMobileMap(false));
+document.addEventListener('keydown', e => {
+  if ($('#game').hidden) return;
+  if ((e.key === ' ' || e.key === 'Enter') && S.guess && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement?.tagName)) {
+    e.preventDefault(); submitGuess(false);
+  }
+});
+
+// Результат
+$('#nextBtn').addEventListener('click', () => nextRound());
+$('#endBtn').addEventListener('click', () => showFinal());
+$('#againBtn').addEventListener('click', () => startGame());
+$('#copyResult').addEventListener('click', () => {
+  const n = S.rounds.length;
+  const head = S.preset ? `ГеоГадай: задание${S.creator ? ' от ' + S.creator : ''}` : `ГеоГадай · ${diffName(curDiff())}`;
+  const lines = S.rounds.map((r, i) => `${i + 1}) ${fmtInt(r.score)} — ${r.guess ? fmtDist(r.dist) : 'без ответа'}`);
+  copyText(`${head}\nМой результат: ${fmtInt(S.total)} из ${fmtInt(n * 5000)}\n${lines.join('\n')}`, 'Результат скопирован');
+});
+
+// Конструктор
+$('#addPlace').addEventListener('click', addCandidate);
+$('#places').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]');
+  if (!b) return;
+  places.splice(+b.dataset.del, 1);
+  renderPlaces();
+});
+$('#makeLink').addEventListener('click', makeLink);
+$('#copyLink').addEventListener('click', () => copyText($('#shareLink').value, 'Ссылка скопирована — отправь её другу'));
+$('#playHere').addEventListener('click', () => { if (lastChallenge) { loadChallenge(lastChallenge); startGame(); } });
+$('#searchForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#searchInput').value.trim();
+  if (!q) return;
+  try {
+    const res = await nominatim(`search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`);
+    if (!res.length) { toast('Ничего не нашлось'); return; }
+    const r = res[0];
+    const ll = L.latLng(+r.lat, +r.lon);
+    bmap.setView(ll, cfg.diff === 'landmarks' ? 17 : 13);
+    pickCandidate(ll);
+  } catch { toast('Поиск недоступен — проверь интернет'); }
+});
+
+// Приглашение
+$('#inviteStart').addEventListener('click', () => startGame());
+
+// Настройки
+$('#openSettings').addEventListener('click', () => {
+  $('#apiKey').value = cfg.key;
+  $('#keyStatus').textContent = cfg.key
+    ? (useKey() ? 'Ключ работает: места берутся со всего мира.' : googleBroken ? 'Ключ не принят Google. Проверь его и ограничения по доменам.' : 'Ключ сохранён, подключаемся…')
+    : 'Ключ не задан.';
+  $('#settings').showModal();
+});
+$('#settings').addEventListener('close', () => {
+  if ($('#settings').returnValue !== 'save') return;
+  const k = $('#apiKey').value.trim();
+  if (k === cfg.key) return;
+  LS.set('key', k);
+  toast('Сохранено — перезагружаем…');
+  setTimeout(() => location.reload(), 600);
+});
+
+// Ссылка-задание в адресе
+function routeHash() {
+  const m = location.hash.match(/^#c[=-]([\w-]+)$/);
+  if (!m) return false;
+  try { const ch = decode(m[1]); if (!Array.isArray(ch.l) || !ch.l.length) throw 0; openInvite(ch); return true; }
+  catch { toast('Ссылка-задание повреждена'); return false; }
+}
+if (!routeHash()) show('home');
+window.addEventListener('hashchange', routeHash);
+}
