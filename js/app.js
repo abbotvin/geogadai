@@ -1550,19 +1550,50 @@ const mqLimit = () => cfg.unlimR ? Infinity : 10;
 const mqImgCache = {};
 function mqImage(title) {
   if (!mqImgCache[title]) {
-    mqImgCache[title] = wikiGet('https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiPath(title)).then(d => {
-      let src = d && (d.thumbnail?.source || d.originalimage?.source);
-      if (!src || /flag|map|locat|coat|emblem|\.svg|\.png/i.test(decodeURIComponent(src))) {
-        return wikiGet('https://en.wikipedia.org/api/rest_v1/page/media-list/' + wikiPath(title)).then(m => {
-          const it = (m?.items || []).find(i => i.type === 'image' && /\.jpe?g$/i.test(i.title || '') && !PHOTO_BAD.test(i.title) && !/flag|map/i.test(i.title));
-          const u = it?.srcset?.[0]?.src || src;
-          return u ? (u.startsWith('//') ? 'https:' + u : u) : null;
-        });
-      }
-      return /\/\d+px-/.test(src) ? src.replace(/\/\d+px-/, '/800px-') : src;
+    // pageimages сам отдаёт готовую уменьшенную копию (или оригинал, если он меньше)
+    mqImgCache[title] = wikiGet('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=960&titles=' + encodeURIComponent(title)).then(async d => {
+      let src = d?.query?.pages?.[0]?.thumbnail?.source;
+      if (src && !/flag|map|locat|coat|emblem|\.svg|\.png/i.test(decodeURIComponent(src))) return src;
+      const sum = await wikiGet('https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiPath(title));
+      src = sum?.thumbnail?.source;
+      if (src && !/flag|map|locat|coat|emblem|\.svg/i.test(decodeURIComponent(src))) return src;
+      const m = await wikiGet('https://en.wikipedia.org/api/rest_v1/page/media-list/' + wikiPath(title));
+      const it = (m?.items || []).find(i => i.type === 'image' && /\.jpe?g$/i.test(i.title || '') && !PHOTO_BAD.test(i.title) && !/flag|map/i.test(i.title));
+      const u = it?.srcset?.[0]?.src || src;
+      return u ? (u.startsWith('//') ? 'https:' + u : u) : null;
     });
   }
   return mqImgCache[title];
+}
+// Современное фото человека из народа с Wikimedia Commons
+const PEOPLE_BAD = /painting|drawing|engraving|lithograph|illustration|postcard|statue|sculpture|doll|museum|stamp|coin|banknote|map|flag|icon|logo|cartoon|anime|game|\b1[5-9]\d\d\b/i;
+function commonsPhoto(q) {
+  const key = 'c:' + q;
+  if (!mqImgCache[key]) {
+    mqImgCache[key] = wikiGet('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=25&prop=imageinfo&iiprop=url|extmetadata&iiextmetadatafilter=DateTimeOriginal|Categories&iiurlwidth=500&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap')).then(d => {
+      const pages = (d?.query?.pages || []).sort((a, b) => (a.index || 0) - (b.index || 0));
+      const ok = pages.filter(p => {
+        const ii = p.imageinfo?.[0];
+        if (!ii || !/\.jpe?g$/i.test(p.title)) return false;
+        if (PEOPLE_BAD.test(p.title) || PEOPLE_BAD.test(ii.extmetadata?.Categories?.value || '')) return false;
+        const y = +(String(ii.extmetadata?.DateTimeOriginal?.value || '').match(/(19|20)\d\d/) || [0])[0];
+        return !y || y >= 1995;
+      });
+      // берём случайное из первых удачных — чтобы фото менялись
+      const pick = ok.slice(0, 4)[Math.floor(Math.random() * Math.min(4, ok.length))];
+      return pick ? pick.imageinfo[0].thumburl : null;
+    });
+  }
+  return mqImgCache[key];
+}
+async function mqPhotos(item) {
+  if (MQ.kind === 'people') {
+    const [m, w] = await Promise.all([commonsPhoto(`"${item.adj} man"`), commonsPhoto(`"${item.adj} woman"`)]);
+    const got = [m, w].filter(Boolean);
+    if (got.length) return got;
+  }
+  const u = await mqImage(mqK().photo(item));
+  return u ? [u] : [];
 }
 // Описание режимов
 const MQ_KINDS = {
@@ -1654,20 +1685,27 @@ function nextMQ() {
   $('#mqHint').disabled = false;
   $('#mqHintText').hidden = true;
   // фото
-  const img = $('#mqPhoto');
-  img.removeAttribute('src'); img.style.visibility = 'hidden';
+  const imgs = [$('#mqPhoto'), $('#mqPhoto2')];
+  imgs.forEach(im => { im.removeAttribute('src'); im.style.visibility = 'hidden'; im.hidden = true; });
+  imgs[0].hidden = false;
+  $('#mq .mq-photo').classList.remove('two');
   $('#mqPhotoNote').hidden = true;
   const want = item.id;
-  mqImage(k.photo(item)).then(src => {
+  mqPhotos(item).then(list => {
     if (MQ.cur?.id !== want) return;
-    if (!src) { $('#mqPhotoNote').hidden = false; return; }
-    img.onload = () => { img.style.visibility = ''; };
-    img.onerror = () => { $('#mqPhotoNote').hidden = false; };
-    img.src = src;
+    if (!list.length) { $('#mqPhotoNote').hidden = false; return; }
+    list.forEach((src, i) => {
+      const im = imgs[i];
+      im.hidden = false;
+      im.onload = () => { im.style.visibility = ''; };
+      im.onerror = () => { if (i === 0) $('#mqPhotoNote').hidden = false; im.hidden = i > 0; };
+      im.src = src;
+    });
+    $('#mq .mq-photo').classList.toggle('two', list.length > 1);
   });
   // заранее грузим следующее фото
   const nx = MQ.list[(MQ.idx + 1) % MQ.list.length];
-  if (nx) mqImage(k.photo(nx)).then(u => { if (u) new Image().src = u; });
+  if (nx) mqPhotos(nx).then(us => us.forEach(u => { new Image().src = u; }));
   $('#mqGo').disabled = true;
   $('#mqAsk').hidden = false; $('#mqRes').hidden = true; $('#mqEnd').hidden = true;
   const el = $('#mqTimer');
