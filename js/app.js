@@ -421,9 +421,11 @@ function refreshSetup() {
   const lang = quiz && cfg.kind === 'lang';
   const fruit = quiz && cfg.kind === 'fruit';
   const car = quiz && cfg.kind === 'car';
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  const people = quiz && cfg.kind === 'people';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
+    : people ? 'Тебе покажут фото народа — по одежде, лицам и обстановке отметь на карте, где он живёт. После ответа узнаешь, что это за народ и на каком языке он говорит. Идея — по мотивам игры EthnoGuessr; названия и фото — из Википедии.'
     : car ? 'Тебе покажут машину и её марку. Отметь на карте страну, где эту марку основали. После ответа — год основания, город и интересный факт.'
     : fruit ? 'Тебе покажут фото необычного фрукта. Отметь на карте, где он растёт. Если хочешь, напиши его название или кому он родственник — получишь бонус.'
     : lang ? 'Тебе покажут слово на одном из языков мира. Отметь на карте, где живут люди, которые на нём говорят. После ответа узнаешь, что это за язык и как переводится слово.'
@@ -435,15 +437,16 @@ function refreshSetup() {
   if (quiz) renderQDiffs();
   $('#qTimeRow').hidden = !quiz || cfg.unlimT;
   $('#qTime').value = qSeconds();
-  $('#regionBlock').hidden = friend || lang || fruit || car;
+  $('#regionBlock').hidden = friend || lang || fruit || car || people;
   $('#moveBlock').hidden = quiz;
   $('#regionPills').innerHTML = REGIONS.filter(r => !(quiz && r[0] === 'ru')).map(r => `
     <label><input type="radio" name="region" value="${esc(r[0])}" ${r[0] === cfg.region ? 'checked' : ''}><span>${esc(r[1])}</span></label>`).join('');
   $('#moveNote').textContent = MOVES[cfg.move].note + (cfg.move === 'nm' && !useKey() ? ' Без ключа Google работает как «Застывший кадр».' : '');
   $('#unlimRTitle').textContent = friend ? 'Безлимит мест' : quiz ? 'Безлимит вопросов' : 'Безлимит раундов';
-  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : people ? 'Обычно — 10 народов' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
   if (lang) $('#unlimRTitle').textContent = 'Безлимит слов';
   if (fruit) $('#unlimRTitle').textContent = 'Безлимит фруктов';
+  if (people) $('#unlimRTitle').textContent = 'Безлимит народов';
   if (car) $('#unlimRTitle').textContent = 'Безлимит марок';
   $('#unlimTHint').textContent = quiz ? 'Иначе — сколько секунд выберешь ниже' : 'Обычно — 2:30 на раунд';
   $('#startBtn').textContent = friend ? 'Выбрать места' : quiz ? 'Начать викторину' : 'Начать игру';
@@ -795,15 +798,16 @@ const QDIFFS = [
 const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world', diff: 'normal', seq: 0 };
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const flagSrc = cc => `flags/${cc}.svg`;
-const mapKind = () => ['lang', 'fruit', 'car'].includes(cfg.kind);
+const mapKind = () => ['lang', 'fruit', 'car', 'people'].includes(cfg.kind);
 const timeKey = () => mapKind() ? 'lTime' : 'qTime';
 const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || (mapKind() ? 45 : 20)));
 
 function renderQDiffs() {
   const LD = { kids: 'Самые известные языки: английский, китайский, японский…', easy: 'Известные языки разных стран', normal: 'Языки поменьше: от эстонского до зулу', hard: 'Языки народов без своих стран: баскский, маори, кечуа…', extreme: 'Редкие языки: айнский, ненецкий, чаморро…' };
+  const PD = { kids: 'Японцы, масаи, инуиты, маори…', easy: 'Известные народы: казахи, тибетцы, зулусы…', normal: 'Грузины, якуты, сомалийцы, баски, кечуа…', hard: 'Буряты, навахо, йоруба, тувинцы…', extreme: 'Ненцы, айны, нивхи, лакота, гагаузы…' };
   const CD = { kids: 'Самые известные: Toyota, BMW, Ferrari, Лада…', easy: 'Известные марки: Audi, Honda, Volvo, УАЗ…', normal: 'Citroën, Subaru, Aston Martin, BYD, Dacia…', hard: 'Редкие: Koenigsegg, Tatra, Proton, Togg…', extreme: 'Самые редкие: Rimac, VinFast, Laraki, Spyker…' };
   const FD = { kids: 'Знакомые фрукты: манго, ананас, киви, кокос…', easy: 'Знакомые и не очень: личи, маракуйя, фейхоа', normal: 'Личи, папайя, рамбутан, дуриан, джекфрут…', hard: 'Тропические диковинки: мангостин, кивано, черимойя…', extreme: 'Совсем редкие: купуасу, акки, нони, чудо-ягода…' };
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : d.desc })).map(d => `
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -1547,8 +1551,14 @@ const mqImgCache = {};
 function mqImage(title) {
   if (!mqImgCache[title]) {
     mqImgCache[title] = wikiGet('https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiPath(title)).then(d => {
-      const src = d && (d.thumbnail?.source || d.originalimage?.source);
-      if (!src) return null;
+      let src = d && (d.thumbnail?.source || d.originalimage?.source);
+      if (!src || /flag|map|locat|coat|emblem|\.svg|\.png/i.test(decodeURIComponent(src))) {
+        return wikiGet('https://en.wikipedia.org/api/rest_v1/page/media-list/' + wikiPath(title)).then(m => {
+          const it = (m?.items || []).find(i => i.type === 'image' && /\.jpe?g$/i.test(i.title || '') && !PHOTO_BAD.test(i.title) && !/flag|map/i.test(i.title));
+          const u = it?.srcset?.[0]?.src || src;
+          return u ? (u.startsWith('//') ? 'https:' + u : u) : null;
+        });
+      }
       return /\/\d+px-/.test(src) ? src.replace(/\/\d+px-/, '/800px-') : src;
     });
   }
@@ -1576,6 +1586,16 @@ const MQ_KINDS = {
     photo: c => c.wiki,
     cap: c => c.name,
   },
+};
+MQ_KINDS.people = {
+  data: () => (window.PEOPLES || []).filter(p => (window.LANGS || []).some(l => l.id === p.lang)),
+  progLbl: 'Народ',
+  ask: 'Где живёт этот народ?',
+  help: 'Посмотри на одежду, лица и место на фото и нажми на карту там, где, по-твоему, живёт этот народ.',
+  placeholder: '',
+  zone: p => langZones(window.LANGS.find(l => l.id === p.lang)),
+  photo: p => p.wiki,
+  cap: () => '',
 };
 const mqK = () => MQ_KINDS[MQ.kind];
 
@@ -1748,7 +1768,19 @@ async function answerMQ(timeUp) {
       : `✍️ «${esc(typed)}» — не угадал ни название, ни родство.`;
   }
   $('#mqGuess').innerHTML = typedHtml; $('#mqGuess').hidden = !typedHtml;
-  if (MQ.kind === 'car') {
+  if (MQ.kind === 'people') {
+    const lang = window.LANGS.find(l => l.id === item.lang), inf = langInfo(item.lang);
+    let near = '';
+    if (g && km > 0) {
+      const ds = MQ_KINDS.people.data().filter(p => p !== item).map(p => [p, langDistance(D, g, MQ_KINDS.people.zone(p)).km]).sort((a, b) => a[1] - b[1]);
+      const inside = ds.filter(x => x[1] === 0).slice(0, 3);
+      near = inside.length ? `📍 Там, где ты поставил метку, живут: <b>${inside.map(x => esc(x[0].name)).join(', ')}</b>.`
+        : ds[0] && ds[0][1] < 1500 ? `📍 Ближе всего к твоей метке живут <b>${esc(ds[0][0].name)}</b> (≈${Math.round(ds[0][1])} км).` : '📍 Рядом с твоей меткой нет народов из игры.';
+    }
+    $('#mqGuess').innerHTML = near; $('#mqGuess').hidden = !near;
+    $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(item.name)}<br><b>Язык:</b> ${esc(lang.name)}. ${esc(lang.about)}${inf ? `<br><b>Семья:</b> ${esc(inf[0])}.` : ''}`;
+    $('#mqFact').textContent = inf ? '💡 ' + inf[2] : '';
+  } else if (MQ.kind === 'car') {
     let clicked = '';
     if (g && km > 0) {
       const poly = D.polys.find(p => pc(p) && K.inPoly(K.normLng(g.lng), g.lat, p));
@@ -1786,7 +1818,8 @@ function endMQ() {
   $('#mqEndScore').textContent = MQ.score.toLocaleString('ru-RU');
   const names = MQ.results.filter(r => r.tr === 'name').length, rels = MQ.results.filter(r => r.tr === 'rel').length;
   const total = (window.FRUITS || []).length;
-  if (MQ.kind === 'car') $('#mqSum').innerHTML = `🚗 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
+  if (MQ.kind === 'people') $('#mqSum').innerHTML = `🧭 Угадано народов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Идея — по мотивам игры EthnoGuessr. Названия и фото — из Википедии.</small>`;
+  else if (MQ.kind === 'car') $('#mqSum').innerHTML = `🚗 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else $('#mqSum').innerHTML = `🍍 Угадано мест: <b>${MQ.results.filter(r => r.km === 0).length}</b> · названий: <b>${names}</b> · родства: <b>${rels}</b><br>Всего найдено фруктов: <b>${LS.get('fruitSeen', []).length}</b> из ${total}`;
   $('#mqList').innerHTML = MQ.results.map(r => `<li class="${r.km === 0 ? 'ok' : 'bad'}"><span>${esc(r.item.name)}</span><b>${r.pts.toLocaleString('ru-RU')}</b></li>`).join('')
     || '<li><span>Ни одного ответа.</span></li>';

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=1797626522">
+<link rel="stylesheet" href="css/style.css?v=1797626781">
 </head>
 <body>
 
@@ -41,9 +41,10 @@
             <button class="btn big outline" data-mode="standard" data-kind="lang" type="button">Место по языку</button>
             <button class="btn big outline" data-mode="standard" data-kind="fruit" type="button">Экзотический фрукт</button>
             <button class="btn big outline" data-mode="standard" data-kind="car" type="button">Страна марки</button>
+            <button class="btn big outline" data-mode="standard" data-kind="people" type="button">Народы мира</button>
           </div>
           <ul class="facts">
-            <li><b>7</b> режимов</li>
+            <li><b>8</b> режимов</li>
             <li><b>2:30</b> на раунд</li>
             <li><b>5</b> подсказок на игру</li>
             <li><b>5000</b> очков максимум</li>
@@ -87,7 +88,7 @@
 
     <div class="modes">
       <div class="wrap">
-        <h2>Семь способов играть</h2>
+        <h2>Восемь способов играть</h2>
         <div class="mode-grid four">
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 10v14l9 6" stroke="#1d3a00" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
@@ -130,6 +131,12 @@
             <h3>Страна марки</h3>
             <p>Фото машины и её марка — от Toyota до Koenigsegg. Отметь на карте страну, где марку основали.</p>
             <button class="btn yellow" data-mode="standard" data-kind="car" type="button">Угадать</button>
+          </article>
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><circle cx="24" cy="18" r="6" fill="#1d3a00"/><path d="M13 36c1-7 5-10 11-10s10 3 11 10z" fill="#1d3a00"/></svg></div>
+            <h3>Народы мира</h3>
+            <p>По фото народа — одежде, лицам, обстановке — отметь на карте, где он живёт. По мотивам игры EthnoGuessr.</p>
+            <button class="btn yellow" data-mode="standard" data-kind="people" type="button">Угадать</button>
           </article>
         </div>
       </div>
@@ -175,13 +182,14 @@
 
       <div id="kindBlock">
         <h2 class="h3">Что угадываем</h2>
-        <div class="seg six" role="radiogroup" aria-label="Что угадываем">
+        <div class="seg seven" role="radiogroup" aria-label="Что угадываем">
           <label><input type="radio" name="kind" value="pano"><span>Место по панораме</span></label>
           <label><input type="radio" name="kind" value="flag"><span>Страну по флагу</span></label>
           <label><input type="radio" name="kind" value="capital"><span>Столицу страны</span></label>
           <label><input type="radio" name="kind" value="lang"><span>Место по языку</span></label>
           <label><input type="radio" name="kind" value="fruit"><span>Экзотический фрукт</span></label>
           <label><input type="radio" name="kind" value="car"><span>Страна марки</span></label>
+          <label><input type="radio" name="kind" value="people"><span>Народы мира</span></label>
         </div>
       </div>
 
@@ -600,16 +608,17 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=1797626522"></script>
-<script src="js/data.js?v=1797626522"></script>
-<script src="js/countries.js?v=1797626522"></script>
-  <script src="js/circles.js?v=1797626522"></script>
-  <script src="js/langs.js?v=1797626522"></script>
-  <script src="js/langmore.js?v=1797626522"></script>
-  <script src="js/cars.js?v=1797626522"></script>
-  <script src="js/fruits.js?v=1797626522"></script>
-  <script src="js/langwords.js?v=1797626522"></script>
-  <script src="js/trivia.js?v=1797626522"></script>
-<script src="js/app.js?v=1797626522"></script>
+<script src="js/config.js?v=1797626781"></script>
+<script src="js/data.js?v=1797626781"></script>
+<script src="js/countries.js?v=1797626781"></script>
+  <script src="js/circles.js?v=1797626781"></script>
+  <script src="js/langs.js?v=1797626781"></script>
+  <script src="js/langmore.js?v=1797626781"></script>
+  <script src="js/peoples.js?v=1797626781"></script>
+  <script src="js/cars.js?v=1797626781"></script>
+  <script src="js/fruits.js?v=1797626781"></script>
+  <script src="js/langwords.js?v=1797626781"></script>
+  <script src="js/trivia.js?v=1797626781"></script>
+<script src="js/app.js?v=1797626781"></script>
 </body>
 </html>
