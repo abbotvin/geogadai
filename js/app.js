@@ -1186,6 +1186,7 @@ function startLang() {
     });
   }
   setTimeout(() => lmap.invalidateSize(), 50);
+  loadCircData().catch(() => {});
   nextLang();
 }
 
@@ -1210,6 +1211,7 @@ function nextLang() {
   $('#lTr').hidden = !exotic;
   $('#lGo').disabled = true;
   $('#lAsk').hidden = false; $('#lRes').hidden = true; $('#lEnd').hidden = true;
+  $('#lLegend').hidden = true;
   const el = $('#lTimer');
   el.classList.remove('low');
   if (cfg.unlimT) { el.textContent = '∞'; return; }
@@ -1225,46 +1227,108 @@ function nextLang() {
   LG.timer = setInterval(tick, 250);
 }
 
-function answerLang(timeUp) {
+// Где говорят на языке: целые страны (если язык там государственный) и отдельные области
+function langZones(lang) {
+  const st = (window.LANG_STATES || {})[lang.id];
+  const states = {};
+  if (st) st[0].split(' ').forEach(x => { const [cc, sh] = x.split(':'); states[cc] = sh ? +sh : 1; });
+  const areas = !st || st[1] ? lang.pts : [];
+  return { states, areas };
+}
+// Расстояние (км) от точки до зоны языка: 0 — внутри
+function langDistance(D, g, z) {
+  let best = Infinity, near = null;
+  const lng = K.normLng(g.lng);
+  for (const [lat, lo, r] of z.areas) {
+    const d = Math.max(0, haversine(g, { lat, lng: lo }) - r);
+    if (d < best) { best = d; near = L.latLng(lat, lo); }
+  }
+  const polys = D.polys.filter(p => p.cc && z.states[p.cc] !== undefined);
+  for (const p of polys) {
+    if (K.inPoly(lng, g.lat, p)) return { km: 0, near: null };
+  }
+  if (best > 0) {
+    for (const p of polys) {
+      const ring = p.rings[0];
+      const step = Math.max(1, Math.floor(ring.length / 400));
+      for (let i = 0; i < ring.length; i += step) {
+        const d = K.dist(g.lat, lng, ring[i][1], ring[i][0]);
+        if (d < best) { best = d; near = L.latLng(ring[i][1], ring[i][0]); }
+      }
+    }
+  }
+  return { km: best, near };
+}
+// Красивые слои: страны закрашены по доле говорящих, поверх — тепловая карта по городам
+const shareColor = sh => sh >= .7 ? '#ff7a45' : sh >= .4 ? '#ffa552' : sh >= .2 ? '#ffc76b' : '#ffe39a';
+function drawLangLayers(D, z) {
+  const bb = L.latLngBounds([]);
+  const polys = D.polys.filter(p => p.cc && z.states[p.cc] !== undefined);
+  for (const p of polys) {
+    const sh = z.states[p.cc];
+    const latlngs = p.rings.map(r => r.map(([x, y]) => [y, x]));
+    const poly = L.polygon(latlngs, { color: '#c2410c', weight: 1, opacity: .7, fillColor: shareColor(sh), fillOpacity: .25 + sh * .35, interactive: false }).addTo(lLayer);
+    // для огромных стран с островами (США, Франция) берём только крупные куски
+    if (Math.abs(p.bbox[2] - p.bbox[0]) * Math.abs(p.bbox[3] - p.bbox[1]) > 0.5) bb.extend(poly.getBounds());
+  }
+  const heat = [];
+  // Области малых народов — мягкое пятно, к центру краснее
+  for (const [lat, lng, r] of z.areas) {
+    [1, .8, .6, .4, .22].forEach((f, i) => {
+      L.circle([lat, lng], { radius: r * f * 1000, stroke: false, fillColor: ['#ffe39a', '#ffc76b', '#ffa552', '#ff7a45', '#e2483d'][i], fillOpacity: .28, interactive: false }).addTo(lLayer);
+    });
+    bb.extend(L.latLng(lat, lng).toBounds(r * 2000));
+    for (let k = 0; k < 24; k++) {
+      const a = Math.random() * 2 * Math.PI, d = Math.sqrt(Math.random()) * r * .8;
+      const [la, lo] = K.dest(lat, lng, d, a * 180 / Math.PI);
+      heat.push([la, lo, .25 * (1 - d / r)]);
+    }
+  }
+  // Города: чем больше людей говорит на языке, тем краснее
+  for (const c of D.cities) {
+    let w = 0;
+    if (z.states[c.cc] !== undefined) w = z.states[c.cc];
+    else if (z.areas.some(([lat, lng, r]) => K.dist(lat, lng, c.lat, c.lng) <= r)) w = .8;
+    if (w) heat.push([c.lat, c.lng, w * Math.min(1, Math.sqrt(c.pop / 3e6))]);
+  }
+  if (L.heatLayer && heat.length) {
+    L.heatLayer(heat, { radius: 22, blur: 18, minOpacity: .25, max: .6, maxZoom: 7,
+      gradient: { .2: '#ffe680', .45: '#ffb347', .7: '#ff6a3d', 1: '#c0121c' } }).addTo(lLayer);
+  }
+  return bb;
+}
+
+async function answerLang(timeUp) {
   if (LG.locked) return;
   LG.locked = true;
   clearInterval(LG.timer);
+  $('#lGo').disabled = true;
+  let D;
+  try { D = await loadCircData(); } catch (e) { LG.locked = false; $('#lGo').disabled = !LG.guess; toast('Карта стран не загрузилась. Попробуй ещё раз.'); return; }
   const { lang, word } = LG.cur;
   const g = LG.guess;
-  // Расстояние до ближайшей зоны, где говорят на языке (внутри зоны — 0)
-  let best = null;
-  for (const [lat, lng, r] of lang.pts) {
-    const d = g ? haversine(g, { lat, lng }) : Infinity;
-    const out = Math.max(0, d - r);
-    if (!best || out < best.out) best = { out, lat, lng, r };
-  }
-  const km = best.out;
+  const z = langZones(lang);
+  const res = g ? langDistance(D, g, z) : { km: Infinity, near: null };
+  const km = res.km;
   const pts = g ? Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 900)) : 0;
   LG.score += pts;
   LG.results.push({ lang, word, pts, km: g ? km : null });
-  lang.pts.forEach(([lat, lng, r]) => {
-    L.circle([lat, lng], { radius: r * 1000, color: '#4c8c00', weight: 2, fillColor: '#8cd317', fillOpacity: .35, interactive: false }).addTo(lLayer);
-  });
-  if (g) {
-    const near = L.latLng(best.lat, best.lng);
-    if (km > 0) L.polyline([g, near], { color: '#1d3a00', weight: 2, dashArray: '6 6' }).addTo(lLayer);
-    const bb = L.latLngBounds([g]);
-    lang.pts.forEach(([lat, lng, r]) => bb.extend(L.latLng(lat, lng).toBounds(r * 2000)));
-    lmap.flyToBounds(bb.pad(.2), { ...langPad(), duration: .6, maxZoom: 6 });
-  } else {
-    const bb = L.latLngBounds([]);
-    lang.pts.forEach(([lat, lng, r]) => bb.extend(L.latLng(lat, lng).toBounds(r * 2000)));
-    lmap.flyToBounds(bb.pad(.2), { ...langPad(), duration: .6, maxZoom: 6 });
-  }
+  const bb = drawLangLayers(D, z);
+  if (g && res.near && km > 0) L.polyline([g, res.near], { color: '#1d3a00', weight: 2, dashArray: '6 6', interactive: false }).addTo(lLayer);
+  if (g) bb.extend(g);
+  if (bb.isValid()) lmap.flyToBounds(bb.pad(.15), { ...langPad(), duration: .6, maxZoom: 6 });
   const verdict = !g ? (timeUp ? 'Время вышло' : 'Без ответа') : km === 0 ? 'Верно!' : km < 800 ? 'Близко!' : 'Не верно';
   $('#lResTitle').textContent = verdict;
-  $('#lResTitle').className = 'c-res-title ' + (km === 0 && g ? 'ok' : km < 800 && g ? 'near' : 'bad');
-  $('#lInfo').innerHTML = `<b>Язык:</b> ${esc(lang.name)}. ${esc(lang.about)}<br><b>Слово:</b> «${esc(word[0])}»${word[1] && word[1] !== word[0] ? ` (${esc(word[1])})` : ''} — ${esc(word[2])}.`;
+  $('#lResTitle').className = 'c-res-title ' + (g && km === 0 ? 'ok' : g && km < 800 ? 'near' : 'bad');
+  const stNames = Object.entries(z.states).filter(([, sh]) => sh >= .5).map(([cc]) => countryName(cc));
+  const where = stNames.length ? `<br><b>Государственный язык:</b> ${esc(stNames.slice(0, 12).join(', '))}${stNames.length > 12 ? ` и ещё ${stNames.length - 12}` : ''}.` : '';
+  $('#lInfo').innerHTML = `<b>Язык:</b> ${esc(lang.name)}. ${esc(lang.about)}${where}<br><b>Слово:</b> «${esc(word[0])}»${word[1] && word[1] !== word[0] ? ` (${esc(word[1])})` : ''} — ${esc(word[2])}.`;
   $('#lPts').textContent = pts.toLocaleString('ru-RU');
   $('#lDist').textContent = !g ? '' : km === 0 ? '— ты попал в зону языка' : `— до зоны языка ${Math.round(km).toLocaleString('ru-RU')} км`;
   $('#lScore').textContent = LG.score;
   $('#lNext').textContent = LG.idx + 1 >= lLimit() ? 'Итоги' : 'Следующее слово';
   $('#lAsk').hidden = true; $('#lRes').hidden = false;
+  $('#lLegend').hidden = false;
   $('#lNext').focus({ preventScroll: true });
 }
 function langPad() {

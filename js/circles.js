@@ -240,7 +240,7 @@
     text: `Нарисуй ${word(n)} радиусом до ${r} км${/^чтобы/.test(what) ? ',' : ''} ${what}${what.endsWith('.') ? '' : '.'}`,
   }));
 
-  const api = { dist, dest, prepare, measure, check, landInfo, tasks, normLng };
+  const api = { dist, dest, prepare, measure, check, landInfo, tasks, normLng, inPoly };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CIRCLES = api;
 })(typeof window !== 'undefined' ? window : globalThis);

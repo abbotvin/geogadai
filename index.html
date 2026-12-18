@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=202612181932">
+<link rel="stylesheet" href="css/style.css?v=202612181953">
 </head>
 <body>
 
@@ -386,6 +386,7 @@
   <!-- МЕСТО ПО ЯЗЫКУ -->
   <section class="screen circles lang" id="lang" hidden>
     <div id="lmap" class="c-map"></div>
+    <div class="l-legend" id="lLegend" hidden><span>реже</span><i></i><span>чаще говорят</span></div>
     <div class="c-panel">
       <div class="q-top c-top">
         <div><small>Слово</small><b id="lProg">1 / 10</b></div>
@@ -525,13 +526,14 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=202612181932"></script>
-<script src="js/data.js?v=202612181932"></script>
-<script src="js/countries.js?v=202612181932"></script>
-  <script src="js/circles.js?v=202612181932"></script>
-  <script src="js/langs.js?v=202612181932"></script>
-  <script src="js/trivia.js?v=202612181932"></script>
-<script src="js/app.js?v=202612181932"></script>
+<script src="js/config.js?v=202612181953"></script>
+<script src="js/data.js?v=202612181953"></script>
+<script src="js/countries.js?v=202612181953"></script>
+  <script src="js/circles.js?v=202612181953"></script>
+  <script src="js/langs.js?v=202612181953"></script>
+  <script src="js/trivia.js?v=202612181953"></script>
+<script src="js/app.js?v=202612181953"></script>
 </body>
 </html>

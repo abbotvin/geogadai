@@ -397,3 +397,31 @@ window.LANGS = [
     about: 'Четвёртый государственный язык Швейцарии — на нём говорят в горном кантоне Граубюнден.',
     words: [['Allegra', 'аллегра', 'привет'], ['Grazia', 'грация', 'спасибо']] },
 ];
+
+// Где язык государственный — там зона языка = вся страна.
+// Формат: 'код_страны[:доля]' — доля жителей, говорящих на языке (для цвета слоя, по умолчанию 1).
+// keep: true — оставить и отдельные области из pts (например, Каталония или Западная Бенгалия).
+window.LANG_STATES = {
+  en: ['gb us au ca:0.75 nz ie jm bs bb tt ag dm gd kn lc vc bz gy in:0.15 pk:0.1 ng:0.3 gh:0.3 ke:0.2 ug:0.2 tz:0.1 zm:0.3 zw:0.3 bw:0.3 na:0.3 za:0.3 sl:0.3 lr:0.3 gm:0.3 ph:0.4 sg:0.7 mt:0.6 fj:0.3 pg:0.2 sb:0.2 vu:0.2 ws:0.2 to:0.2 ki:0.2 tv:0.2 mh:0.3 fm:0.3 pw:0.3 ss:0.2 mw:0.2 ls:0.2 sz:0.2 cm:0.2'],
+  es: ['es mx ar co pe ve cl ec gt cu bo:0.8 do hn py:0.7 sv ni cr pa uy gq:0.6'],
+  fr: ['fr be:0.45 ch:0.25 lu:0.5 mc ca:0.25 sn:0.3 ci:0.4 ml:0.2 bf:0.2 ne:0.15 td:0.15 gn:0.25 cm:0.5 cd:0.3 cg:0.4 ga:0.6 cf:0.2 bj:0.3 tg:0.3 mg:0.2 km:0.2 dj:0.3 bi:0.1 ht:0.4 sc:0.2 vu:0.2'],
+  de: ['de at ch:0.65 li lu:0.4'],
+  it: ['it sm va ch:0.1'],
+  zh: ['cn tw sg:0.5'],
+  ja: ['jp'],
+  ar: ['sa ae om ye qa bh kw iq:0.8 sy jo lb eg ly tn dz:0.8 ma:0.8 sd mr:0.8 so:0.2 dj:0.2 km:0.2 td:0.2 er:0.2 il:0.2'],
+  pt: ['pt br ao:0.7 mz:0.4 gw:0.3 cv st tl:0.2 gq:0.1'],
+  hi: ['in:0.45'],
+  ko: ['kr kp'],
+  tr: ['tr cy:0.2'],
+  el: ['gr cy:0.8'],
+  uk: ['ua'], pl: ['pl'], nl: ['nl be:0.55 sr'], sv: ['se fi:0.06'], fi: ['fi'], cs: ['cz'], he: ['il'],
+  fa: ['ir af:0.5'], th: ['th'], vi: ['vn'], id: ['id my bn sg:0.15'], sw: ['tz ke ug:0.3 rw:0.2 cd:0.3'],
+  hu: ['hu'], ka: ['ge'], hy: ['am'], kk: ['kz:0.8'], ro: ['ro md'], no: ['no'], bn: ['bd', true], tl: ['ph'], da: ['dk'],
+  et: ['ee'], lv: ['lv'], lt: ['lt'], is: ['is'], sq: ['al xk mk:0.25'], sr: ['rs ba:0.3 me:0.4'], bg: ['bg'], sk: ['sk'], sl: ['si'],
+  mt: ['mt'], az: ['az', true], uz: ['uz'], ky: ['kg'], tg: ['tj'], tk: ['tm'], mn: ['mn'], si: ['lk:0.75'], ta: ['lk:0.2 sg:0.05', true],
+  my: ['mm'], km: ['kh'], lo: ['la'], am: ['et:0.3'], so: ['so'], af: ['za:0.15 na:0.1'], ur: ['pk'], mg: ['mg'], ps: ['af:0.5', true],
+  ku: ['iq:0.2', true], ht: ['ht'], ca: ['ad', true], ga: ['ie:0.1'], qu: ['pe:0.15 bo:0.2', true], gn: ['py:0.8'], mi: ['nz:0.05', true],
+  sm: ['ws'], fj: ['fj:0.5'], xh: ['za:0.15'], zu: ['za:0.25'], rw: ['rw'], ber: ['ma:0.3 dz:0.25', true], lb: ['lu'], sn: ['zw:0.7'],
+  to: ['to'], ti: ['er:0.5', true], dv: ['mv'], ay: ['bo:0.15', true],
+};
