@@ -469,3 +469,13 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 .l-tools .chip { min-height: 34px; padding: 6px 12px; font-size: 13px; }
 #lNext { position: sticky; bottom: 0; box-shadow: 0 -8px 16px #fff; }
 @media (max-width: 700px) { #lRes { max-height: 55vh; } }
+#setup .seg.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 760px) { #setup .seg.five { grid-template-columns: 1fr 1fr; } }
+.mq-photo img { aspect-ratio: 4 / 3; max-height: 34vh; object-fit: contain; background: #f3f8ea; }
+.mq-photo figcaption { position: static; display: block; text-align: center; background: none; color: var(--g7); }
+.mq-cap { margin: 8px 0 4px; }
+.mq-input { width: 100%; font: 600 15px var(--ff); padding: 10px 12px; border: 2px solid #dfeccb; border-radius: 12px; margin: 8px 0 2px; }
+.mq-input:focus { outline: none; border-color: #8fd400; }
+#mqRes { max-height: calc(100vh - 160px); overflow: auto; }
+#mqNext { position: sticky; bottom: 0; box-shadow: 0 -8px 16px #fff; }
+@media (max-width: 700px) { #mqRes { max-height: 55vh; } .mq-photo img { max-height: 22vh; } }

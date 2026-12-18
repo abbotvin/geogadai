@@ -143,6 +143,14 @@
     ay: 'pe:0.02',
     nah: 'mx:0.013',
     ru: 'us:0.003',
+    // территории (не отдельные страны)
+    ar: 'ss:0.1 ps eh',
+    zh: 'my:0.23 th:0.1 hk mo',
+    es: 'us:0.13 bz:0.5 ad:0.4 pr',
+    fr: 'dz:0.3 ma:0.3 tn:0.3 lb:0.2 mu:0.3 ad:0.1 pf nc',
+    en: 'mu:0.1 my:0.2 lk:0.1 cy:0.1 il:0.1 pr:0.2 gu im fk bm vi mp as:0.3 hk:0.3',
+    kl: 'gl:0.85', da: 'gl:0.15 fo:0.2', fo: 'fo', pap: 'aw cw', sm: 'as', ch: 'gu:0.2 mp:0.2', ty: 'pf:0.3', gv: 'im:0.05',
+    sv: 'ax', pt: 'lu:0.15 mo:0.02', nl: 'aw:0.3 cw:0.3 sx:0.3', ber: 'eh:0.2', he: 'ps:0.1',
   };
   for (const [id, s] of Object.entries(EXTRA)) {
     if (!L.some(l => l.id === id)) continue;

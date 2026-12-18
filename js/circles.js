@@ -30,7 +30,7 @@
       for (const rings of list) {
         let w = 180, e = -180, s = 90, n = -90;
         for (const [x, y] of rings[0]) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
-        polys.push({ cc, rings, bbox: [w, s, e, n] });
+        polys.push({ cc, tcc: cc ? null : (cityData.tids || {})[f.id] || null, rings, bbox: [w, s, e, n] });
       }
     }
     const memo = {};

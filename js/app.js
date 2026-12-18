@@ -170,7 +170,7 @@ const maps = {};
 window.ggMaps = maps; // для автотестов
 function show(id) {
   $$('.screen').forEach(s => { s.hidden = s.id !== id; });
-  document.body.classList.toggle('in-game', ['game', 'result', 'circles', 'lang'].includes(id));
+  document.body.classList.toggle('in-game', ['game', 'result', 'circles', 'lang', 'mq'].includes(id));
   window.scrollTo(0, 0);
   requestAnimationFrame(() => Object.values(maps).forEach(m => m.invalidateSize()));
 }
@@ -419,9 +419,11 @@ function refreshSetup() {
   const quiz = !friend && cfg.kind !== 'pano';
   if (quiz && cfg.region === 'ru') cfg.region = 'world';
   const lang = quiz && cfg.kind === 'lang';
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  const fruit = quiz && cfg.kind === 'fruit';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
+    : fruit ? 'Тебе покажут фото необычного фрукта. Отметь на карте, где он растёт. Если хочешь, напиши его название или кому он родственник — получишь бонус.'
     : lang ? 'Тебе покажут слово на одном из языков мира. Отметь на карте, где живут люди, которые на нём говорят. После ответа узнаешь, что это за язык и как переводится слово.'
     : quiz ? (cfg.kind === 'flag' ? 'Угадай страну по флагу. После каждого ответа — интересный факт о стране.' : 'Угадай столицу по фото города. После ответа — факт о самом городе.')
       : 'Выбери сложность, регион и правила. Места игра подберёт сама.';
@@ -431,14 +433,15 @@ function refreshSetup() {
   if (quiz) renderQDiffs();
   $('#qTimeRow').hidden = !quiz || cfg.unlimT;
   $('#qTime').value = qSeconds();
-  $('#regionBlock').hidden = friend || lang;
+  $('#regionBlock').hidden = friend || lang || fruit;
   $('#moveBlock').hidden = quiz;
   $('#regionPills').innerHTML = REGIONS.filter(r => !(quiz && r[0] === 'ru')).map(r => `
     <label><input type="radio" name="region" value="${esc(r[0])}" ${r[0] === cfg.region ? 'checked' : ''}><span>${esc(r[1])}</span></label>`).join('');
   $('#moveNote').textContent = MOVES[cfg.move].note + (cfg.move === 'nm' && !useKey() ? ' Без ключа Google работает как «Застывший кадр».' : '');
   $('#unlimRTitle').textContent = friend ? 'Безлимит мест' : quiz ? 'Безлимит вопросов' : 'Безлимит раундов';
-  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
   if (lang) $('#unlimRTitle').textContent = 'Безлимит слов';
+  if (fruit) $('#unlimRTitle').textContent = 'Безлимит фруктов';
   $('#unlimTHint').textContent = quiz ? 'Иначе — сколько секунд выберешь ниже' : 'Обычно — 2:30 на раунд';
   $('#startBtn').textContent = friend ? 'Выбрать места' : quiz ? 'Начать викторину' : 'Начать игру';
 }
@@ -789,12 +792,14 @@ const QDIFFS = [
 const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world', diff: 'normal', seq: 0 };
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const flagSrc = cc => `flags/${cc}.svg`;
-const timeKey = () => cfg.kind === 'lang' ? 'lTime' : 'qTime';
-const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || (cfg.kind === 'lang' ? 45 : 20)));
+const mapKind = () => ['lang', 'fruit', 'car'].includes(cfg.kind);
+const timeKey = () => mapKind() ? 'lTime' : 'qTime';
+const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || (mapKind() ? 45 : 20)));
 
 function renderQDiffs() {
   const LD = { kids: 'Самые известные языки: английский, китайский, японский…', easy: 'Известные языки разных стран', normal: 'Языки поменьше: от эстонского до зулу', hard: 'Языки народов без своих стран: баскский, маори, кечуа…', extreme: 'Редкие языки: айнский, ненецкий, чаморро…' };
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : d.desc })).map(d => `
+  const FD = { kids: 'Знакомые фрукты: манго, ананас, киви, кокос…', easy: 'Знакомые и не очень: личи, маракуйя, фейхоа', normal: 'Личи, папайя, рамбутан, дуриан, джекфрут…', hard: 'Тропические диковинки: мангостин, кивано, черимойя…', extreme: 'Совсем редкие: купуасу, акки, нони, чудо-ягода…' };
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -1239,6 +1244,7 @@ function nextLang() {
   LG.timer = setInterval(tick, 250);
 }
 
+const pc = p => p.cc || p.tcc;
 // Где говорят на языке: целые страны (если язык там государственный) и отдельные области
 function langZones(lang) {
   const st = (window.LANG_STATES || {})[lang.id];
@@ -1255,7 +1261,7 @@ function langDistance(D, g, z) {
     const d = Math.max(0, haversine(g, { lat, lng: lo }) - r);
     if (d < best) { best = d; near = L.latLng(lat, lo); }
   }
-  const polys = D.polys.filter(p => p.cc && z.states[p.cc] !== undefined);
+  const polys = D.polys.filter(p => pc(p) && z.states[pc(p)] !== undefined);
   for (const p of polys) {
     if (K.inPoly(lng, g.lat, p)) return { km: 0, near: null };
   }
@@ -1275,9 +1281,9 @@ function langDistance(D, g, z) {
 const shareColor = sh => sh >= .7 ? '#ff7a45' : sh >= .4 ? '#ffa552' : sh >= .2 ? '#ffc76b' : '#ffe39a';
 function drawLangLayers(D, z) {
   const bb = L.latLngBounds([]);
-  const polys = D.polys.filter(p => p.cc && z.states[p.cc] !== undefined);
+  const polys = D.polys.filter(p => pc(p) && z.states[pc(p)] !== undefined);
   for (const p of polys) {
-    const sh = z.states[p.cc];
+    const sh = z.states[pc(p)];
     const latlngs = p.rings.map(r => r.map(([x, y]) => [y, x]));
     const poly = L.polygon(latlngs, { color: '#c2410c', weight: 1, opacity: .7, fillColor: shareColor(sh), fillOpacity: .25 + sh * .35, interactive: false }).addTo(lLayer);
     // для огромных стран с островами (США, Франция) берём только крупные куски
@@ -1355,8 +1361,8 @@ function langContinents(D, lang) {
   Object.entries(z.states).filter(([, sh]) => sh >= .5).forEach(([cc]) => add(cc));
   if (!set.size) Object.keys(z.states).slice(0, 1).forEach(add);
   for (const [lat, lng] of lang.pts) {
-    const p = D.polys.find(p => p.cc && K.inPoly(K.normLng(lng), lat, p));
-    if (p) { add(p.cc); continue; }
+    const p = D.polys.find(p => pc(p) && K.inPoly(K.normLng(lng), lat, p));
+    if (p) { add(pc(p)); continue; }
     // точка в море между островами — берём ближайший город
     let best = Infinity, cc = null;
     for (const c of D.cities) { const d = K.dist(lat, lng, c.lat, c.lng); if (d < best) { best = d; cc = c.cc; } }
@@ -1368,14 +1374,14 @@ const firstSentence = t => (t || '').split(/(?<=[.!?])\s/)[0];
 // Что говорят там, куда нажал игрок
 function whereClicked(D, g, lang) {
   const lng = K.normLng(g.lng);
-  const poly = D.polys.find(p => p.cc && K.inPoly(lng, g.lat, p));
+  const poly = D.polys.find(p => pc(p) && K.inPoly(lng, g.lat, p));
   const local = (window.LANGS || []).filter(l => l !== lang && inArea(g, langZones(l).areas));
   const parts = [];
   if (!poly) {
     if (!local.length) return '🌊 Ты нажал в море — там живут только рыбы и моряки.';
     parts.push('Ты нажал у берега, недалеко отсюда говорят');
   } else {
-    const cc = poly.cc;
+    const cc = pc(poly);
     const name = countryName(cc);
     const langs = langsOfCountry(cc).filter(([l]) => l !== lang);
     const main = langs.filter(([, sh]) => sh >= .5);
@@ -1527,6 +1533,241 @@ function endLang() {
   $('#lDictSum').innerHTML = `📚 Новых слов за игру: <b>${LG.newWords}</b> · всего в твоём словаре: <b>${total}</b>${LG.best >= 2 ? ` · лучшая серия: <b>${LG.best}</b> 🔥` : ''}`;
   $('#lDictList').innerHTML = dictHtml();
 }
+
+/* ================== Карта-викторина: экзотический фрукт (и другие режимы по фото) ================== */
+const MQ = { kind: 'fruit', list: [], idx: -1, score: 0, results: [], guess: null, locked: true, timer: 0, cur: null, diff: 'normal', hint: false, contText: '' };
+let mqmap, mqLayer, mqPin;
+const MQ_LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [3] };
+const mqLimit = () => cfg.unlimR ? Infinity : 10;
+const mqImgCache = {};
+function mqImage(title) {
+  if (!mqImgCache[title]) {
+    mqImgCache[title] = wikiGet('https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiPath(title)).then(d => {
+      const src = d && (d.thumbnail?.source || d.originalimage?.source);
+      if (!src) return null;
+      return /\/\d+px-/.test(src) ? src.replace(/\/\d+px-/, '/800px-') : src;
+    });
+  }
+  return mqImgCache[title];
+}
+// Описание режимов
+const MQ_KINDS = {
+  fruit: {
+    data: () => window.FRUITS || [],
+    progLbl: 'Фрукт',
+    ask: 'Где растёт этот фрукт?',
+    help: 'Нажми на карту там, где он растёт. Если хочешь, напиши название или кому он родственник — за это дадут бонус.',
+    placeholder: 'Название или родственник (не обязательно)',
+    zone: f => ({ states: Object.fromEntries(f.cc.split(' ').filter(Boolean).map(c => [c, 1])), areas: f.pts }),
+    photo: f => f.wiki,
+    cap: () => '',
+  },
+};
+const mqK = () => MQ_KINDS[MQ.kind];
+
+function startMQ(kind) {
+  MQ.kind = kind;
+  MQ.diff = cfg.qDiff;
+  const lv = MQ_LEVELS[MQ.diff] || [0, 1, 2, 3];
+  const pool = mqK().data().filter(x => lv.includes(x.lvl));
+  const key = 'mqSeen_' + kind + '_' + MQ.diff;
+  let seen = LS.get(key, []);
+  let fresh = pool.filter(x => !seen.includes(x.id));
+  if (fresh.length < Math.min(10, pool.length)) { fresh = pool; LS.set(key, []); }
+  MQ.list = shuffle(fresh).concat(shuffle(pool.filter(x => !fresh.includes(x))));
+  MQ.key = key;
+  MQ.idx = -1; MQ.score = 0; MQ.results = [];
+  show('mq');
+  if (!mqmap) {
+    mqmap = makeMap('mqmap', { worldCopyJump: true, zoomControl: false });
+    L.control.zoom({ position: 'topright' }).addTo(mqmap);
+    mqLayer = L.layerGroup().addTo(mqmap);
+    mqmap.on('click', e => {
+      if (MQ.locked) return;
+      MQ.guess = e.latlng;
+      if (mqPin) mqPin.setLatLng(e.latlng); else mqPin = L.marker(e.latlng, { icon: pinIcon('') }).addTo(mqmap);
+      $('#mqGo').disabled = false;
+    });
+    window.ggMaps = Object.assign(window.ggMaps || {}, { mqmap });
+  }
+  setTimeout(() => mqmap.invalidateSize(), 50);
+  loadCircData().catch(() => {});
+  nextMQ();
+}
+
+function nextMQ() {
+  clearInterval(MQ.timer);
+  MQ.idx++;
+  if (MQ.idx >= mqLimit() || !MQ.list.length) { endMQ(); return; }
+  const item = MQ.list[MQ.idx % MQ.list.length];
+  const k = mqK();
+  MQ.cur = item;
+  LS.set(MQ.key, [...new Set([...LS.get(MQ.key, []), item.id])]);
+  MQ.guess = null; MQ.locked = false; MQ.hint = false;
+  mqLayer.clearLayers();
+  if (mqPin) { mqPin.remove(); mqPin = null; }
+  mqmap.setView([20, 15], 2);
+  $('#mqProgLbl').textContent = k.progLbl;
+  $('#mqProg').textContent = `${MQ.idx + 1}${mqLimit() === Infinity ? '' : ' / ' + mqLimit()}`;
+  $('#mqScore').textContent = MQ.score;
+  $('#mqQ').textContent = k.ask;
+  $('#mqHelp').textContent = k.help;
+  const cap = k.cap(item);
+  $('#mqCap').textContent = cap; $('#mqCap').hidden = !cap;
+  $('#mqInput').hidden = !k.placeholder;
+  $('#mqInput').placeholder = k.placeholder || '';
+  $('#mqInput').value = '';
+  $('#mqHint').disabled = false;
+  $('#mqHintText').hidden = true;
+  // фото
+  const img = $('#mqPhoto');
+  img.removeAttribute('src'); img.style.visibility = 'hidden';
+  $('#mqPhotoNote').hidden = true;
+  const want = item.id;
+  mqImage(k.photo(item)).then(src => {
+    if (MQ.cur?.id !== want) return;
+    if (!src) { $('#mqPhotoNote').hidden = false; return; }
+    img.onload = () => { img.style.visibility = ''; };
+    img.onerror = () => { $('#mqPhotoNote').hidden = false; };
+    img.src = src;
+  });
+  // заранее грузим следующее фото
+  const nx = MQ.list[(MQ.idx + 1) % MQ.list.length];
+  if (nx) mqImage(k.photo(nx)).then(u => { if (u) new Image().src = u; });
+  $('#mqGo').disabled = true;
+  $('#mqAsk').hidden = false; $('#mqRes').hidden = true; $('#mqEnd').hidden = true;
+  const el = $('#mqTimer');
+  el.classList.remove('low');
+  if (cfg.unlimT) { el.textContent = '∞'; return; }
+  const deadline = Date.now() + qSeconds() * 1000;
+  const tick = () => {
+    const left = Math.max(0, (deadline - Date.now()) / 1000);
+    el.textContent = fmtTime(Math.ceil(left));
+    el.classList.toggle('low', left <= 5);
+    if (left <= 0) { clearInterval(MQ.timer); answerMQ(true); }
+  };
+  tick();
+  MQ.timer = setInterval(tick, 250);
+}
+
+function zoneContinents(D, z) {
+  const set = new Set();
+  Object.keys(z.states).forEach(cc => C.region(cc).slice(0, 1).forEach(r => set.add(r)));
+  for (const [lat, lng] of z.areas) {
+    const p = D.polys.find(p => pc(p) && K.inPoly(K.normLng(lng), lat, p));
+    let cc = p && pc(p);
+    if (!cc) { let best = Infinity; for (const c of D.cities) { const d = K.dist(lat, lng, c.lat, c.lng); if (d < best) { best = d; cc = c.cc; } } }
+    if (cc) C.region(cc).slice(0, 1).forEach(r => set.add(r));
+  }
+  return [...set];
+}
+function useMQHint() {
+  if (MQ.locked || MQ.hint || !MQ.cur) return;
+  loadCircData().then(D => {
+    if (MQ.locked) return;
+    const cs = zoneContinents(D, mqK().zone(MQ.cur));
+    MQ.hint = true;
+    $('#mqHint').disabled = true;
+    $('#mqHintText').textContent = cs.length ? `Часть света: ${cs.join(', ')}.` : 'Часть света: не знаю — ищи сам!';
+    $('#mqHintText').hidden = false;
+  }).catch(() => toast('Карта стран не загрузилась.'));
+}
+
+// Проверка написанного: название или родство
+function fruitText(f, text) {
+  const t = norm(text);
+  if (!t) return null;
+  const names = [f.name, ...f.alt].flatMap(n => [n, n.replace(/\(.*?\)/g, '')]).map(norm).filter(Boolean);
+  if (names.some(n => n === t || (t.length >= 4 && (lev(t, n) <= (n.length > 6 ? 2 : 1) || (n.length >= 5 && t.includes(n)))))) return 'name';
+  const raw = String(text).toLowerCase().replace(/ё/g, 'е');
+  if (f.keys.some(k => raw.includes(k.replace(/ё/g, 'е')))) return 'rel';
+  return 'miss';
+}
+function drawZone(D, z, color) {
+  const bb = L.latLngBounds([]);
+  for (const p of D.polys.filter(p => pc(p) && z.states[pc(p)] !== undefined)) {
+    const poly = L.polygon(p.rings.map(r => r.map(([x, y]) => [y, x])), { color, weight: 1.5, opacity: .9, fillColor: color, fillOpacity: .35, interactive: false }).addTo(mqLayer);
+    if (Math.abs(p.bbox[2] - p.bbox[0]) * Math.abs(p.bbox[3] - p.bbox[1]) > 0.5) bb.extend(poly.getBounds());
+  }
+  for (const [lat, lng, r] of z.areas) {
+    [1, .7, .4].forEach(f => L.circle([lat, lng], { radius: r * f * 1000, stroke: f === 1, color, weight: 1.5, fillColor: color, fillOpacity: .18, interactive: false }).addTo(mqLayer));
+    bb.extend(L.latLng(lat, lng).toBounds(r * 2000));
+  }
+  return bb;
+}
+
+async function answerMQ(timeUp) {
+  if (MQ.locked) return;
+  MQ.locked = true;
+  clearInterval(MQ.timer);
+  $('#mqGo').disabled = true;
+  let D;
+  try { D = await loadCircData(); } catch (e) { MQ.locked = false; $('#mqGo').disabled = !MQ.guess; toast('Карта стран не загрузилась. Попробуй ещё раз.'); return; }
+  const item = MQ.cur, k = mqK(), g = MQ.guess;
+  const z = k.zone(item);
+  const res = g ? langDistance(D, g, z) : { km: Infinity, near: null };
+  const km = res.km;
+  let pts = g ? Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 1000)) : 0;
+  if (MQ.hint && g) pts = Math.max(0, pts - 1000);
+  // бонус за название / родство
+  const typed = $('#mqInput').value.trim();
+  const tr = MQ.kind === 'fruit' ? fruitText(item, typed) : null;
+  const bonus = tr === 'name' ? 1500 : tr === 'rel' ? 1000 : 0;
+  pts += bonus;
+  MQ.score += pts;
+  MQ.results.push({ item, pts, km: g ? km : null, tr });
+  const bb = drawZone(D, z, '#4c8c00');
+  if (g && res.near && km > 0) L.polyline([g, res.near], { color: '#1d3a00', weight: 2, dashArray: '6 6', interactive: false }).addTo(mqLayer);
+  if (g) bb.extend(g);
+  if (bb.isValid()) mqmap.flyToBounds(bb.pad(.15), { ...mqPad(), duration: .6, maxZoom: 6 });
+  const verdict = !g ? (timeUp ? 'Время вышло' : 'Без ответа') : km === 0 ? 'Верно!' : km < 800 ? 'Близко!' : 'Не верно';
+  $('#mqResTitle').textContent = verdict;
+  $('#mqResTitle').className = 'c-res-title ' + (g && km === 0 ? 'ok' : g && km < 800 ? 'near' : 'bad');
+  $('#mqPts').textContent = pts.toLocaleString('ru-RU');
+  $('#mqDist').textContent = (!g ? '' : km === 0 ? '— точно в цель' : `— до места ${Math.round(km).toLocaleString('ru-RU')} км`)
+    + (MQ.hint && g ? ' (−1000 за подсказку)' : '');
+  // Что написал игрок
+  let typedHtml = '';
+  if (typed) {
+    typedHtml = tr === 'name' ? `✍️ «${esc(typed)}» — верно, это название! <b>+1500</b>`
+      : tr === 'rel' ? `✍️ «${esc(typed)}» — верно, это его родня! <b>+1000</b>`
+      : `✍️ «${esc(typed)}» — не угадал ни название, ни родство.`;
+  }
+  $('#mqGuess').innerHTML = typedHtml; $('#mqGuess').hidden = !typedHtml;
+  const where = Object.keys(z.states).map(countryName);
+  $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(item.name)}${item.alt[0] && /[a-z]/i.test(item.alt[0]) ? ` <i>(${esc(item.alt.filter(a => /[a-z]/i.test(a))[0])})</i>` : ''}`
+    + `<br><b>Родство:</b> ${esc(item.rel)}`
+    + (where.length ? `<br><b>Растёт:</b> ${esc(where.slice(0, 10).join(', '))}${where.length > 10 ? ' и др.' : ''}${z.areas.length ? ' и в отмеченных районах' : ''}.` : '');
+  $('#mqFact').textContent = '💡 ' + item.fact;
+  $('#mqScore').textContent = MQ.score;
+  $('#mqNext').textContent = MQ.idx + 1 >= mqLimit() ? 'Итоги' : 'Дальше';
+  $('#mqAsk').hidden = true; $('#mqRes').hidden = false;
+  // запоминаем найденные фрукты
+  if (g && km === 0) LS.set('fruitSeen', [...new Set([...LS.get('fruitSeen', []), item.id])]);
+  $('#mqNext').focus({ preventScroll: true });
+}
+function mqPad() {
+  return innerWidth <= 700 ? { paddingTopLeft: [20, 20], paddingBottomRight: [20, $('#mq .c-panel').offsetHeight + 10] } : { paddingTopLeft: [410, 20], paddingBottomRight: [20, 20] };
+}
+function endMQ() {
+  clearInterval(MQ.timer);
+  MQ.locked = true;
+  $('#mqAsk').hidden = true; $('#mqRes').hidden = true; $('#mqEnd').hidden = false;
+  const dn = (QDIFFS.find(d => d.id === MQ.diff) || QDIFFS[2]).name;
+  $('#mqEndSub').textContent = `Итог · ${dn}`;
+  $('#mqEndScore').textContent = MQ.score.toLocaleString('ru-RU');
+  const names = MQ.results.filter(r => r.tr === 'name').length, rels = MQ.results.filter(r => r.tr === 'rel').length;
+  const total = (window.FRUITS || []).length;
+  $('#mqSum').innerHTML = `🍍 Угадано мест: <b>${MQ.results.filter(r => r.km === 0).length}</b> · названий: <b>${names}</b> · родства: <b>${rels}</b><br>Всего найдено фруктов: <b>${LS.get('fruitSeen', []).length}</b> из ${total}`;
+  $('#mqList').innerHTML = MQ.results.map(r => `<li class="${r.km === 0 ? 'ok' : 'bad'}"><span>${esc(r.item.name)}</span><b>${r.pts.toLocaleString('ru-RU')}</b></li>`).join('')
+    || '<li><span>Ни одного ответа.</span></li>';
+}
+$('#mqGo').addEventListener('click', () => answerMQ(false));
+$('#mqNext').addEventListener('click', () => nextMQ());
+$('#mqQuit').addEventListener('click', () => endMQ());
+$('#mqAgain').addEventListener('click', () => startMQ(MQ.kind));
+$('#mqHint').addEventListener('click', useMQHint);
+$('#mqInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('#mqGo').disabled) answerMQ(false); });
 
 /* ================== Сколько в круге? ================== */
 const K = window.CIRCLES;
@@ -2066,6 +2307,7 @@ $('#startBtn').addEventListener('click', () => {
     openBuilder();
   } else if (S.mode === 'circles') { startCircles(); }
   else if (cfg.kind === 'lang') { startLang(); }
+  else if (MQ_KINDS[cfg.kind]) { startMQ(cfg.kind); }
   else if (cfg.kind !== 'pano') { startQuiz(); }
   else { S.preset = null; startGame(); }
 });
