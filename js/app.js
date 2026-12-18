@@ -1195,7 +1195,15 @@ function nextLang() {
   LG.idx++;
   if (LG.idx >= lLimit()) { endLang(); return; }
   const lang = LG.list[LG.idx % LG.list.length];
-  const word = lang.words[Math.floor(Math.random() * lang.words.length)];
+  // Сначала слова, которых ещё нет в словаре и с новым переводом в этой игре
+  const known = LS.get('langDict', {})[lang.id] || [];
+  const used = LG.usedTr || (LG.usedTr = new Set());
+  if (LG.idx === 0) used.clear();
+  const ws = lang.words.filter(w => [...w[0]].length >= 3).length >= 4 ? lang.words.filter(w => [...w[0]].length >= 3) : lang.words;
+  const tiers = [ws.filter(w => !known.includes(w[0]) && !used.has(normTr(w[2]))), ws.filter(w => !used.has(normTr(w[2]))), ws];
+  const cand = tiers.find(t => t.length);
+  const word = cand[Math.floor(Math.random() * cand.length)];
+  used.add(normTr(word[2]));
   LG.cur = { lang, word };
   LS.set(LG.key, [...new Set([...LS.get(LG.key, []), lang.id])]);
   LG.guess = null; LG.locked = false;
@@ -1236,7 +1244,7 @@ function langZones(lang) {
   const st = (window.LANG_STATES || {})[lang.id];
   const states = {};
   if (st) st[0].split(' ').forEach(x => { const [cc, sh] = x.split(':'); states[cc] = sh ? +sh : 1; });
-  const areas = !st || st[1] ? lang.pts : [];
+  const areas = (!st || st[1] ? lang.pts : []).concat(lang.extraAreas || []);
   return { states, areas };
 }
 // Расстояние (км) от точки до зоны языка: 0 — внутри
@@ -1348,7 +1356,11 @@ function langContinents(D, lang) {
   if (!set.size) Object.keys(z.states).slice(0, 1).forEach(add);
   for (const [lat, lng] of lang.pts) {
     const p = D.polys.find(p => p.cc && K.inPoly(K.normLng(lng), lat, p));
-    if (p) add(p.cc);
+    if (p) { add(p.cc); continue; }
+    // точка в море между островами — берём ближайший город
+    let best = Infinity, cc = null;
+    for (const c of D.cities) { const d = K.dist(lat, lng, c.lat, c.lng); if (d < best) { best = d; cc = c.cc; } }
+    if (cc && best < 1500) add(cc);
   }
   return [...set];
 }
@@ -1386,7 +1398,7 @@ function whereClicked(D, g, lang) {
     }
   }
   if (local.length) {
-    parts.push(`${poly ? 'А в этом месте живут и малые народы' : ''}${poly ? ': ' : ' '}` + local.slice(0, 3).map(l => `<b>${esc(l.name.toLowerCase())}</b> (${esc(firstSentence(l.about).replace(/\.$/, '').toLowerCase())})`).join('; ') + '.');
+    parts.push(`${poly ? 'А в этом месте живут и малые народы' : ''}${poly ? ': ' : ' '}` + local.slice(0, 3).map(l => `<b>${esc(l.name.toLowerCase())}</b> (${esc(firstSentence(l.about).replace(/\.$/, '').replace(/^./, c => c.toLowerCase()))})`).join('; ') + '.');
   }
   return '📍 ' + parts.join(' ');
 }
@@ -1473,7 +1485,9 @@ async function answerLang(timeUp) {
   $('#lResTitle').textContent = verdict + (LG.streak >= 2 ? ` 🔥 ${LG.streak} подряд` : '');
   $('#lResTitle').className = 'c-res-title ' + (g && km === 0 ? 'ok' : g && km < 800 ? 'near' : 'bad');
   const stNames = Object.entries(z.states).filter(([, sh]) => sh >= .5).map(([cc]) => countryName(cc));
-  const where = stNames.length ? `<br><b>Государственный язык:</b> ${esc(stNames.slice(0, 12).join(', '))}${stNames.length > 12 ? ` и ещё ${stNames.length - 12}` : ''}.` : '';
+  const minor = Object.entries(z.states).filter(([, sh]) => sh < .5).sort((a, b) => b[1] - a[1]).map(([cc]) => countryName(cc));
+  const where = (stNames.length ? `<br><b>Основной язык в странах:</b> ${esc(stNames.slice(0, 12).join(', '))}${stNames.length > 12 ? ` и ещё ${stNames.length - 12}` : ''}.` : '')
+    + (minor.length ? `<br><b>Ещё говорят понемногу:</b> ${esc(minor.slice(0, 10).join(', '))}${minor.length > 10 ? ` и ещё ${minor.length - 10}` : ''}.` : '');
   const inf = langInfo(lang.id);
   $('#lInfo').innerHTML = `<b>Слово:</b> «${esc(word[0])}»${word[1] && word[1] !== word[0] ? ` (${esc(word[1])})` : ''} — <b>${esc(word[2])}</b>${isNew ? ' <span class="l-new">новое в словаре</span>' : ''}`
     + `<br><b>Язык:</b> ${esc(lang.name)}. ${esc(lang.about)}${where}`
