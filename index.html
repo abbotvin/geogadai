@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=202612181916">
+<link rel="stylesheet" href="css/style.css?v=202612181932">
 </head>
 <body>
 
@@ -38,9 +38,10 @@
             <button class="btn big outline" data-mode="friend" type="button">Загадать другу</button>
             <button class="btn big outline" data-mode="standard" data-kind="flag" type="button">Флаги и столицы</button>
             <button class="btn big outline" data-mode="circles" type="button">Сколько в круге?</button>
+            <button class="btn big outline" data-mode="standard" data-kind="lang" type="button">Место по языку</button>
           </div>
           <ul class="facts">
-            <li><b>4</b> режима</li>
+            <li><b>5</b> режимов</li>
             <li><b>2:30</b> на раунд</li>
             <li><b>5</b> подсказок на игру</li>
             <li><b>5000</b> очков максимум</li>
@@ -84,7 +85,7 @@
 
     <div class="modes">
       <div class="wrap">
-        <h2>Четыре способа играть</h2>
+        <h2>Пять способов играть</h2>
         <div class="mode-grid four">
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 10v14l9 6" stroke="#1d3a00" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
@@ -109,6 +110,12 @@
             <h3>Сколько в круге?</h3>
             <p>Рисуй круги на карте мира: собери 25 миллионов жителей, 8 столиц или 14 стран. Больше 60 разных заданий.</p>
             <button class="btn yellow" data-mode="circles" type="button">Рисовать</button>
+          </article>
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M13 15h18a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9l-6 5v-5h-3a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z" fill="#1d3a00"/><path d="M18 21h10M18 25h6" stroke="#ffd23f" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <h3>Место по языку</h3>
+            <p>Видишь слово на одном из 130 языков мира — от испанского до айнского. Отметь на карте, где на нём говорят.</p>
+            <button class="btn yellow" data-mode="standard" data-kind="lang" type="button">Угадать</button>
           </article>
         </div>
       </div>
@@ -154,10 +161,11 @@
 
       <div id="kindBlock">
         <h2 class="h3">Что угадываем</h2>
-        <div class="seg three" role="radiogroup" aria-label="Что угадываем">
+        <div class="seg four" role="radiogroup" aria-label="Что угадываем">
           <label><input type="radio" name="kind" value="pano"><span>Место по панораме</span></label>
           <label><input type="radio" name="kind" value="flag"><span>Страну по флагу</span></label>
           <label><input type="radio" name="kind" value="capital"><span>Столицу страны</span></label>
+          <label><input type="radio" name="kind" value="lang"><span>Место по языку</span></label>
         </div>
       </div>
 
@@ -375,6 +383,41 @@
     </div>
   </section>
 
+  <!-- МЕСТО ПО ЯЗЫКУ -->
+  <section class="screen circles lang" id="lang" hidden>
+    <div id="lmap" class="c-map"></div>
+    <div class="c-panel">
+      <div class="q-top c-top">
+        <div><small>Слово</small><b id="lProg">1 / 10</b></div>
+        <div><small>Очки</small><b id="lScore">0</b></div>
+        <div><small>Время</small><b id="lTimer">0:45</b></div>
+        <button class="chip dark" id="lQuit" type="button">Выйти</button>
+      </div>
+      <div class="c-card" id="lAsk">
+        <p class="q-ask">Где говорят на этом языке?</p>
+        <p class="l-word" id="lWord"></p>
+        <p class="l-tr" id="lTr"></p>
+        <p class="note" id="lHelp">Нажми на карту там, где, по-твоему, живут люди, которые говорят на этом языке.</p>
+        <button class="btn green wide" id="lGo" type="button" disabled>Ответить</button>
+      </div>
+      <div class="c-card" id="lRes" hidden>
+        <h3 class="c-res-title" id="lResTitle"></h3>
+        <p class="l-info" id="lInfo"></p>
+        <p class="c-pts">+<b id="lPts">0</b> очков <small id="lDist"></small></p>
+        <button class="btn yellow wide" id="lNext" type="button">Дальше</button>
+      </div>
+      <div class="c-card" id="lEnd" hidden>
+        <p class="q-ask" id="lEndSub">Итог</p>
+        <h2 class="q-total"><span id="lEndScore">0</span> <small>очков</small></h2>
+        <ul class="c-list" id="lList"></ul>
+        <div class="hero-btns">
+          <button class="btn yellow" id="lAgain" type="button">Ещё раз</button>
+          <button class="btn outline-dark" data-go="home" type="button">Меню</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- СКОЛЬКО В КРУГЕ -->
   <section class="screen circles" id="circles" hidden>
     <div id="cmap" class="c-map"></div>
@@ -483,11 +526,12 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=202612181916"></script>
-<script src="js/data.js?v=202612181916"></script>
-<script src="js/countries.js?v=202612181916"></script>
-  <script src="js/circles.js?v=202612181916"></script>
-  <script src="js/trivia.js?v=202612181916"></script>
-<script src="js/app.js?v=202612181916"></script>
+<script src="js/config.js?v=202612181932"></script>
+<script src="js/data.js?v=202612181932"></script>
+<script src="js/countries.js?v=202612181932"></script>
+  <script src="js/circles.js?v=202612181932"></script>
+  <script src="js/langs.js?v=202612181932"></script>
+  <script src="js/trivia.js?v=202612181932"></script>
+<script src="js/app.js?v=202612181932"></script>
 </body>
 </html>

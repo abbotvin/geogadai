@@ -429,3 +429,13 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 .c-dot { width: 16px !important; height: 16px !important; margin-left: -8px !important; margin-top: -8px !important; }
 .c-list li span { flex: 1; min-width: 0; }
 .q-reveal { margin-top: 12px; box-shadow: none; }
+.circles .leaflet-interactive { cursor: move; }
+
+/* Место по языку */
+#setup .seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 620px) { #setup .seg.four { grid-template-columns: 1fr 1fr; } }
+.l-word { font: 700 clamp(28px, 4vw, 38px)/1.2 var(--ff-h); margin: 4px 0 6px; color: var(--g9); overflow-wrap: anywhere; }
+.l-tr { margin: 0 0 12px; color: var(--g7); font-weight: 700; }
+.l-info { font-size: 15px; line-height: 1.5; margin: 0 0 12px; }
+.c-res-title.near { color: #c98a00; }
+.c-pts small { font: 400 14px var(--ff); color: var(--ink); opacity: .7; }

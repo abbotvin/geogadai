@@ -137,6 +137,7 @@ const cfg = {
   move: LS.get('move', 'move'),       // move | nm | nmpz
   qDiff: LS.get('qDiff', 'normal'),   // сложность викторины
   qTime: LS.get('qTime', 20),         // секунд на ответ в викторине
+  lTime: LS.get('lTime', 45),         // секунд на ответ в «Месте по языку»
 };
 if (!DIFFS.some(d => d.id === cfg.diff)) cfg.diff = 'standard';
 
@@ -169,7 +170,7 @@ const maps = {};
 window.ggMaps = maps; // для автотестов
 function show(id) {
   $$('.screen').forEach(s => { s.hidden = s.id !== id; });
-  document.body.classList.toggle('in-game', ['game', 'result', 'circles'].includes(id));
+  document.body.classList.toggle('in-game', ['game', 'result', 'circles', 'lang'].includes(id));
   window.scrollTo(0, 0);
   requestAnimationFrame(() => Object.values(maps).forEach(m => m.invalidateSize()));
 }
@@ -417,9 +418,11 @@ function refreshSetup() {
   const friend = S.mode === 'friend';
   const quiz = !friend && cfg.kind !== 'pano';
   if (quiz && cfg.region === 'ru') cfg.region = 'world';
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  const lang = quiz && cfg.kind === 'lang';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
+    : lang ? 'Тебе покажут слово на одном из языков мира. Отметь на карте, где живут люди, которые на нём говорят. После ответа узнаешь, что это за язык и как переводится слово.'
     : quiz ? (cfg.kind === 'flag' ? 'Угадай страну по флагу. После каждого ответа — интересный факт о стране.' : 'Угадай столицу по фото города. После ответа — факт о самом городе.')
       : 'Выбери сложность, регион и правила. Места игра подберёт сама.';
   $('#kindBlock').hidden = friend;
@@ -428,13 +431,14 @@ function refreshSetup() {
   if (quiz) renderQDiffs();
   $('#qTimeRow').hidden = !quiz || cfg.unlimT;
   $('#qTime').value = qSeconds();
-  $('#regionBlock').hidden = friend;
+  $('#regionBlock').hidden = friend || lang;
   $('#moveBlock').hidden = quiz;
   $('#regionPills').innerHTML = REGIONS.filter(r => !(quiz && r[0] === 'ru')).map(r => `
     <label><input type="radio" name="region" value="${esc(r[0])}" ${r[0] === cfg.region ? 'checked' : ''}><span>${esc(r[1])}</span></label>`).join('');
   $('#moveNote').textContent = MOVES[cfg.move].note + (cfg.move === 'nm' && !useKey() ? ' Без ключа Google работает как «Застывший кадр».' : '');
   $('#unlimRTitle').textContent = friend ? 'Безлимит мест' : quiz ? 'Безлимит вопросов' : 'Безлимит раундов';
-  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  if (lang) $('#unlimRTitle').textContent = 'Безлимит слов';
   $('#unlimTHint').textContent = quiz ? 'Иначе — сколько секунд выберешь ниже' : 'Обычно — 2:30 на раунд';
   $('#startBtn').textContent = friend ? 'Выбрать места' : quiz ? 'Начать викторину' : 'Начать игру';
 }
@@ -785,10 +789,12 @@ const QDIFFS = [
 const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world', diff: 'normal', seq: 0 };
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const flagSrc = cc => `flags/${cc}.svg`;
-const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg.qTime) || 20));
+const timeKey = () => cfg.kind === 'lang' ? 'lTime' : 'qTime';
+const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || (cfg.kind === 'lang' ? 45 : 20)));
 
 function renderQDiffs() {
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => `
+  const LD = { kids: 'Самые известные языки: английский, китайский, японский…', easy: 'Известные языки разных стран', normal: 'Языки поменьше: от эстонского до зулу', hard: 'Языки народов без своих стран: баскский, маори, кечуа…', extreme: 'Редкие языки: айнский, ненецкий, чаморро…' };
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -799,6 +805,10 @@ function renderQDiffs() {
 // виды города (skyline, panorama, montage, view…), а карты, гербы, флаги и схемы отбрасываем.
 const PHOTO_GOOD = /skyline|panoram|montage|collage|cityscape|city[ _-]?view|view[ _-]of|aerial|downtown|overview|from[ _-]above|by[ _-]night|at[ _-]night|центр|вид[ _]на|панорам/i;
 const PHOTO_BAD = /flag|coat[ _-]of[ _-]arms|emblem|seal[ _.]|logo|\bmap\b|_map|map_|locator|location|plan[ _.]|diagram|chart|population|climate|signature|portrait|герб|флаг|карта|\.svg|\.gif|\.tif/i;
+// Старые снимки, гравюры и картины — непохожи на нынешний город
+const PHOTO_OLD = /(^|[^0-9])(1[5-8]\d\d|19[0-7]\d)([^0-9]|$)|engraving|lithograph|painting|drawing|illustration|sketch|ancient|circa|postcard|photochrom|gravure|гравюр|картин|рисун/i;
+// Виды, по которым не понять город: только море, небо, пустыня
+const PHOTO_DULL = /sea|ocean|coast|beach|bay|harbou?r|port[ _]|sunset|sunrise|море|пляж|залив/i;
 const wikiCache = {}, ruCache = {};
 function wikiGet(url) {
   const ctl = new AbortController();
@@ -819,18 +829,21 @@ function photoCands(cc) {
         wikiGet('https://en.wikipedia.org/api/rest_v1/page/media-list/' + wikiPath(title)),
       ]);
       const lead = sum && (sum.thumbnail?.source ? bigThumb(sum.thumbnail.source, sum.originalimage?.width || 0) : sum.originalimage?.source);
-      const leadGood = lead && PHOTO_GOOD.test(decodeURIComponent(lead));
-      // Картинки статьи с «видом города» в названии или подписи
-      const views = (media?.items || []).filter(it => it.type === 'image' && it.srcset?.length).map((it, i) => {
-        const txt = decodeURIComponent(it.title || '') + ' ' + (it.caption?.text || '');
-        if (PHOTO_BAD.test(txt)) return null;
-        const score = (PHOTO_GOOD.test(txt) ? 10 : 0) - i * .2;
-        return { src: it.srcset[it.srcset.length - 1].src, score };
-      }).filter(x => x && x.score > 0).sort((x, y) => y.score - x.score);
-      if (leadGood) add(lead);
-      views.slice(0, 2).forEach(v => add(v.src));
-      if (lead) add(lead);
-      if (lead && lead !== sum.thumbnail?.source) add(sum.thumbnail?.source);
+      const leadOk = lead && !PHOTO_OLD.test(decodeURIComponent(lead));
+      // 1) главная картинка английской статьи — у столиц это почти всегда современный коллаж или вид города
+      if (leadOk) { add(lead); if (lead !== sum.thumbnail?.source) add(sum.thumbnail?.source); }
+      // 2) главная картинка русской статьи
+      const ru = await ruSummary(C.capitals[cc]);
+      if (ru?.thumb && !PHOTO_OLD.test(decodeURIComponent(ru.thumb))) add(ru.thumb);
+      // 3) запасной вариант — современный вид города из самой статьи
+      if (!out.length) {
+        const views = (media?.items || []).filter(it => it.type === 'image' && it.srcset?.length).map((it, i) => {
+          const txt = decodeURIComponent(it.title || '') + ' ' + (it.caption?.text || '');
+          if (PHOTO_BAD.test(txt) || PHOTO_OLD.test(txt) || PHOTO_DULL.test(txt) || !PHOTO_GOOD.test(txt)) return null;
+          return { src: it.srcset[it.srcset.length - 1].src, i };
+        }).filter(Boolean);
+        views.slice(0, 2).forEach(v => add(v.src));
+      }
     }
     if (!out.length) {
       const ru = await ruSummary(C.capitals[cc]);
@@ -1141,6 +1154,135 @@ function endQuiz() {
   }).join('');
 }
 
+/* ================== Место по языку ================== */
+const LG = { list: [], idx: -1, score: 0, results: [], guess: null, locked: true, timer: 0, cur: null, diff: 'normal' };
+let lmap, lLayer, lPin;
+const lLimit = () => cfg.unlimR ? Infinity : 10;
+const LANG_LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [3, 4] };
+
+function startLang() {
+  const all = window.LANGS || [];
+  LG.diff = cfg.qDiff;
+  const lv = LANG_LEVELS[LG.diff] || [0, 1, 2, 3, 4];
+  // Языки не повторяются, пока не пройдены все языки этой сложности
+  const key = 'langSeen_' + LG.diff;
+  const pool = all.filter(l => lv.includes(l.lvl));
+  let seen = LS.get(key, []);
+  let fresh = pool.filter(l => !seen.includes(l.id));
+  if (fresh.length < Math.min(10, pool.length)) { seen = []; fresh = pool; LS.set(key, []); }
+  LG.list = shuffle(fresh).concat(shuffle(pool.filter(l => !fresh.includes(l))));
+  LG.key = key;
+  LG.idx = -1; LG.score = 0; LG.results = [];
+  show('lang');
+  if (!lmap) {
+    lmap = makeMap('lmap', { worldCopyJump: true, zoomControl: false });
+    L.control.zoom({ position: 'topright' }).addTo(lmap);
+    lLayer = L.layerGroup().addTo(lmap);
+    lmap.on('click', e => {
+      if (LG.locked) return;
+      LG.guess = e.latlng;
+      if (lPin) lPin.setLatLng(e.latlng); else lPin = L.marker(e.latlng, { icon: pinIcon('') }).addTo(lmap);
+      $('#lGo').disabled = false;
+    });
+  }
+  setTimeout(() => lmap.invalidateSize(), 50);
+  nextLang();
+}
+
+function nextLang() {
+  clearInterval(LG.timer);
+  LG.idx++;
+  if (LG.idx >= lLimit()) { endLang(); return; }
+  const lang = LG.list[LG.idx % LG.list.length];
+  const word = lang.words[Math.floor(Math.random() * lang.words.length)];
+  LG.cur = { lang, word };
+  LS.set(LG.key, [...new Set([...LS.get(LG.key, []), lang.id])]);
+  LG.guess = null; LG.locked = false;
+  lLayer.clearLayers();
+  if (lPin) { lPin.remove(); lPin = null; }
+  lmap.setView([30, 20], 2);
+  $('#lProg').textContent = `${LG.idx + 1}${lLimit() === Infinity ? '' : ' / ' + lLimit()}`;
+  $('#lScore').textContent = LG.score;
+  $('#lWord').textContent = word[0];
+  // Чтение показываем, если слово записано не латиницей и не кириллицей
+  const exotic = word[1] && !/^[\p{Script=Latin}\p{Script=Cyrillic}\s'’!¡?.,-]+$/u.test(word[0]);
+  $('#lTr').textContent = exotic ? `читается: «${word[1]}»` : '';
+  $('#lTr').hidden = !exotic;
+  $('#lGo').disabled = true;
+  $('#lAsk').hidden = false; $('#lRes').hidden = true; $('#lEnd').hidden = true;
+  const el = $('#lTimer');
+  el.classList.remove('low');
+  if (cfg.unlimT) { el.textContent = '∞'; return; }
+  const secs = qSeconds();
+  const deadline = Date.now() + secs * 1000;
+  const tick = () => {
+    const left = Math.max(0, (deadline - Date.now()) / 1000);
+    el.textContent = fmtTime(Math.ceil(left));
+    el.classList.toggle('low', left <= 5);
+    if (left <= 0) { clearInterval(LG.timer); answerLang(true); }
+  };
+  tick();
+  LG.timer = setInterval(tick, 250);
+}
+
+function answerLang(timeUp) {
+  if (LG.locked) return;
+  LG.locked = true;
+  clearInterval(LG.timer);
+  const { lang, word } = LG.cur;
+  const g = LG.guess;
+  // Расстояние до ближайшей зоны, где говорят на языке (внутри зоны — 0)
+  let best = null;
+  for (const [lat, lng, r] of lang.pts) {
+    const d = g ? haversine(g, { lat, lng }) : Infinity;
+    const out = Math.max(0, d - r);
+    if (!best || out < best.out) best = { out, lat, lng, r };
+  }
+  const km = best.out;
+  const pts = g ? Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 900)) : 0;
+  LG.score += pts;
+  LG.results.push({ lang, word, pts, km: g ? km : null });
+  lang.pts.forEach(([lat, lng, r]) => {
+    L.circle([lat, lng], { radius: r * 1000, color: '#4c8c00', weight: 2, fillColor: '#8cd317', fillOpacity: .35, interactive: false }).addTo(lLayer);
+  });
+  if (g) {
+    const near = L.latLng(best.lat, best.lng);
+    if (km > 0) L.polyline([g, near], { color: '#1d3a00', weight: 2, dashArray: '6 6' }).addTo(lLayer);
+    const bb = L.latLngBounds([g]);
+    lang.pts.forEach(([lat, lng, r]) => bb.extend(L.latLng(lat, lng).toBounds(r * 2000)));
+    lmap.flyToBounds(bb.pad(.2), { ...langPad(), duration: .6, maxZoom: 6 });
+  } else {
+    const bb = L.latLngBounds([]);
+    lang.pts.forEach(([lat, lng, r]) => bb.extend(L.latLng(lat, lng).toBounds(r * 2000)));
+    lmap.flyToBounds(bb.pad(.2), { ...langPad(), duration: .6, maxZoom: 6 });
+  }
+  const verdict = !g ? (timeUp ? 'Время вышло' : 'Без ответа') : km === 0 ? 'Верно!' : km < 800 ? 'Близко!' : 'Не верно';
+  $('#lResTitle').textContent = verdict;
+  $('#lResTitle').className = 'c-res-title ' + (km === 0 && g ? 'ok' : km < 800 && g ? 'near' : 'bad');
+  $('#lInfo').innerHTML = `<b>Язык:</b> ${esc(lang.name)}. ${esc(lang.about)}<br><b>Слово:</b> «${esc(word[0])}»${word[1] && word[1] !== word[0] ? ` (${esc(word[1])})` : ''} — ${esc(word[2])}.`;
+  $('#lPts').textContent = pts.toLocaleString('ru-RU');
+  $('#lDist').textContent = !g ? '' : km === 0 ? '— ты попал в зону языка' : `— до зоны языка ${Math.round(km).toLocaleString('ru-RU')} км`;
+  $('#lScore').textContent = LG.score;
+  $('#lNext').textContent = LG.idx + 1 >= lLimit() ? 'Итоги' : 'Следующее слово';
+  $('#lAsk').hidden = true; $('#lRes').hidden = false;
+  $('#lNext').focus({ preventScroll: true });
+}
+function langPad() {
+  const mobile = innerWidth <= 700;
+  return mobile ? { paddingTopLeft: [20, 20], paddingBottomRight: [20, $('#lang .c-panel').offsetHeight + 10] } : { paddingTopLeft: [410, 20], paddingBottomRight: [20, 20] };
+}
+
+function endLang() {
+  clearInterval(LG.timer);
+  LG.locked = true;
+  $('#lAsk').hidden = true; $('#lRes').hidden = true; $('#lEnd').hidden = false;
+  const dn = (QDIFFS.find(d => d.id === LG.diff) || QDIFFS[2]).name;
+  $('#lEndSub').textContent = `Итог · ${dn}`;
+  $('#lEndScore').textContent = LG.score.toLocaleString('ru-RU');
+  $('#lList').innerHTML = LG.results.map(r => `<li class="${r.km === 0 ? 'ok' : 'bad'}"><span>«${esc(r.word[0])}» — ${esc(r.lang.name.toLowerCase())}, ${esc(r.word[2])}</span><b>${r.pts.toLocaleString('ru-RU')}</b></li>`).join('')
+    || '<li><span>Ни одного слова не отгадано.</span></li>';
+}
+
 /* ================== Сколько в круге? ================== */
 const K = window.CIRCLES;
 const CG = { list: [], idx: -1, score: 0, results: [], circles: [], sel: -1, locked: true, timer: 0, task: null, D: null };
@@ -1227,10 +1369,25 @@ function addCircle(ll) {
   const c = { lat: ll.lat, lng: ll.lng, r: CG.task.r };
   c.shape = L.circle(ll, { radius: c.r * 1000, color: '#1d3a00', weight: 2, fillColor: '#ffd23f', fillOpacity: .35 }).addTo(cLayer);
   c.dot = L.marker(ll, { icon: centerIcon(true), draggable: true, keyboard: false }).addTo(cLayer);
-  c.shape.on('click', e => { L.DomEvent.stop(e); selectCircle(CG.circles.indexOf(c)); });
+  c.shape.on('click', e => { L.DomEvent.stop(e); });
   c.dot.on('click', () => selectCircle(CG.circles.indexOf(c)));
   c.dot.on('dragstart', () => selectCircle(CG.circles.indexOf(c)));
   c.dot.on('drag', e => { const p = e.target.getLatLng(); c.lat = p.lat; c.lng = p.lng; c.shape.setLatLng(p); });
+  // Круг можно тянуть и за любое место внутри
+  c.shape.on('mousedown', e => {
+    if (CG.locked) return;
+    L.DomEvent.stop(e);
+    selectCircle(CG.circles.indexOf(c));
+    const start = e.latlng, from = L.latLng(c.lat, c.lng);
+    cmap.dragging.disable();
+    const move = ev => {
+      const ll = L.latLng(from.lat + ev.latlng.lat - start.lat, from.lng + ev.latlng.lng - start.lng);
+      c.lat = ll.lat; c.lng = ll.lng; c.shape.setLatLng(ll); c.dot.setLatLng(ll);
+    };
+    const up = () => { cmap.off('mousemove', move); document.removeEventListener('mouseup', up); cmap.dragging.enable(); };
+    cmap.on('mousemove', move);
+    document.addEventListener('mouseup', up);
+  });
   CG.circles.push(c);
   selectCircle(CG.circles.length - 1);
   // Если круг на этом масштабе слишком мелкий — приближаем к нему
@@ -1247,7 +1404,8 @@ function panelPad() {
 function selectCircle(i) {
   CG.sel = i;
   CG.circles.forEach((c, k) => {
-    c.dot.setIcon(centerIcon(k === i));
+    // меняем только класс: замена иконки обрывает перетаскивание
+    c.dot.getElement()?.classList.toggle('sel', k === i);
     c.shape.setStyle({ fillOpacity: k === i ? .45 : .25, weight: k === i ? 3 : 2 });
   });
   renderCircles();
@@ -1654,14 +1812,15 @@ $('#diffGrid').addEventListener('change', e => { if (e.target.name === 'diff') {
 $('#unlimR').addEventListener('change', e => { cfg.unlimR = e.target.checked; LS.set('unlimR', cfg.unlimR); });
 $('#unlimT').addEventListener('change', e => { cfg.unlimT = e.target.checked; LS.set('unlimT', cfg.unlimT); refreshSetup(); });
 $('#qDiffGrid').addEventListener('change', e => { if (e.target.name === 'qdiff') { cfg.qDiff = e.target.value; LS.set('qDiff', cfg.qDiff); } });
-$('#qTime').addEventListener('input', e => { const v = Math.round(+e.target.value); if (v >= 5 && v <= 600) { cfg.qTime = v; LS.set('qTime', v); } });
-$('#qTime').addEventListener('change', e => { cfg.qTime = e.target.value; cfg.qTime = qSeconds(); e.target.value = cfg.qTime; LS.set('qTime', cfg.qTime); });
+$('#qTime').addEventListener('input', e => { const v = Math.round(+e.target.value); if (v >= 5 && v <= 600) { cfg[timeKey()] = v; LS.set(timeKey(), v); } });
+$('#qTime').addEventListener('change', e => { const k = timeKey(); cfg[k] = e.target.value; cfg[k] = qSeconds(); e.target.value = cfg[k]; LS.set(k, cfg[k]); });
 
 $('#startBtn').addEventListener('click', () => {
   if (S.mode === 'friend') {
     if (places.length > placeLimit()) places = places.slice(0, placeLimit());
     openBuilder();
   } else if (S.mode === 'circles') { startCircles(); }
+  else if (cfg.kind === 'lang') { startLang(); }
   else if (cfg.kind !== 'pano') { startQuiz(); }
   else { S.preset = null; startGame(); }
 });
@@ -1671,6 +1830,10 @@ $('#cCheck').addEventListener('click', () => checkCircles(false));
 $('#cNext').addEventListener('click', () => nextCircle());
 $('#cQuit').addEventListener('click', () => { if (!CG.locked && CG.circles.length && !confirm('Закончить игру?')) return; endCircles(); });
 $('#cAgain').addEventListener('click', () => startCircles());
+$('#lGo').addEventListener('click', () => answerLang(false));
+$('#lNext').addEventListener('click', () => nextLang());
+$('#lQuit').addEventListener('click', () => endLang());
+$('#lAgain').addEventListener('click', () => startLang());
 $('#cDel').addEventListener('click', () => {
   const c = CG.circles[CG.sel];
   if (!c || CG.locked) return;
