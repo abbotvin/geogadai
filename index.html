@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=202612181953">
+<link rel="stylesheet" href="css/style.css?v=1797624348">
 </head>
 <body>
 
@@ -398,19 +398,34 @@
         <p class="q-ask">Где говорят на этом языке?</p>
         <p class="l-word" id="lWord"></p>
         <p class="l-tr" id="lTr"></p>
+        <div class="l-tools">
+          <button class="chip l-say" id="lSay" type="button" hidden>Послушать</button>
+          <button class="chip yellow" id="lHintFam" type="button">Подсказка: семья языков <small>−1000</small></button>
+          <button class="chip yellow" id="lHintCont" type="button">Подсказка: часть света <small>−1000</small></button>
+        </div>
+        <p class="q-hint" id="lHintText" hidden></p>
         <p class="note" id="lHelp">Нажми на карту там, где, по-твоему, живут люди, которые говорят на этом языке.</p>
         <button class="btn green wide" id="lGo" type="button" disabled>Ответить</button>
       </div>
       <div class="c-card" id="lRes" hidden>
         <h3 class="c-res-title" id="lResTitle"></h3>
-        <p class="l-info" id="lInfo"></p>
         <p class="c-pts">+<b id="lPts">0</b> очков <small id="lDist"></small></p>
+        <p class="l-where" id="lWhere" hidden></p>
+        <p class="l-info" id="lInfo"></p>
+        <p class="l-fact" id="lFact"></p>
+        <div class="l-words" id="lWords"></div>
+        <p class="l-other" id="lOther" hidden></p>
         <button class="btn yellow wide" id="lNext" type="button">Дальше</button>
       </div>
       <div class="c-card" id="lEnd" hidden>
         <p class="q-ask" id="lEndSub">Итог</p>
         <h2 class="q-total"><span id="lEndScore">0</span> <small>очков</small></h2>
+        <p class="l-dict-sum" id="lDictSum"></p>
         <ul class="c-list" id="lList"></ul>
+        <details class="l-dict" id="lDict">
+          <summary>Мой словарь</summary>
+          <div id="lDictList"></div>
+        </details>
         <div class="hero-btns">
           <button class="btn yellow" id="lAgain" type="button">Ещё раз</button>
           <button class="btn outline-dark" data-go="home" type="button">Меню</button>
@@ -528,12 +543,12 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=202612181953"></script>
-<script src="js/data.js?v=202612181953"></script>
-<script src="js/countries.js?v=202612181953"></script>
-  <script src="js/circles.js?v=202612181953"></script>
-  <script src="js/langs.js?v=202612181953"></script>
-  <script src="js/trivia.js?v=202612181953"></script>
-<script src="js/app.js?v=202612181953"></script>
+<script src="js/config.js?v=1797624348"></script>
+<script src="js/data.js?v=1797624348"></script>
+<script src="js/countries.js?v=1797624348"></script>
+  <script src="js/circles.js?v=1797624348"></script>
+  <script src="js/langs.js?v=1797624348"></script>
+  <script src="js/trivia.js?v=1797624348"></script>
+<script src="js/app.js?v=1797624348"></script>
 </body>
 </html>

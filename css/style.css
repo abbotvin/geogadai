@@ -442,3 +442,30 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 .l-legend { position: absolute; z-index: 500; right: 12px; bottom: 28px; display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.92); border-radius: 99px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--g9); box-shadow: var(--shadow); }
 .l-legend i { width: 110px; height: 10px; border-radius: 99px; background: linear-gradient(90deg, #ffe680, #ffb347, #ff6a3d, #c0121c); }
 @media (max-width: 700px) { .l-legend { top: 12px; bottom: auto; right: 60px; } }
+
+/* Языки: учебные блоки */
+.l-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.l-tools .chip small { opacity: .7; font-weight: 700; }
+.l-tools .chip:disabled { opacity: .45; cursor: default; }
+.l-where { font-size: 14px; line-height: 1.5; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #fff4d6; color: #5b3b00; }
+.l-fact { font-size: 14px; line-height: 1.5; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--g1, #eefbd9); color: var(--g9, #1d3a00); }
+.l-new { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: #ffd84d; color: #4a3500; vertical-align: 2px; }
+.l-words h4 { margin: 0 0 6px; font-size: 14px; }
+.l-words h4 small { font-weight: 600; opacity: .6; }
+.l-words > div { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; max-height: 180px; overflow: auto; }
+.l-wchip { font: inherit; font-size: 13px; text-align: left; border: 1px solid rgba(0,0,0,.08); background: #fff; border-radius: 10px; padding: 5px 9px; cursor: pointer; color: inherit; }
+.l-wchip i { opacity: .6; font-style: normal; }
+.l-wchip.cur { border-color: #8fd400; background: #f1ffd9; }
+.l-wchip:hover { border-color: #8fd400; }
+.l-other { font-size: 13px; line-height: 1.5; margin: 0 0 10px; opacity: .9; }
+.l-dict-sum { font-size: 15px; margin: 0 0 10px; }
+.l-dict { margin: 10px 0; }
+.l-dict summary { cursor: pointer; font-weight: 800; }
+.l-dict > div { max-height: 260px; overflow: auto; margin-top: 8px; }
+.l-dict-lang { margin-bottom: 8px; font-size: 13px; line-height: 1.6; }
+.l-dict-lang b { display: block; font-size: 14px; }
+.l-dict-lang span { display: inline-block; margin-right: 10px; }
+#lRes { max-height: calc(100vh - 160px); overflow: auto; }
+.l-tools .chip { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+#lNext { position: sticky; bottom: 0; box-shadow: 0 -8px 16px #fff; }
+@media (max-width: 700px) { #lRes { max-height: 55vh; } }

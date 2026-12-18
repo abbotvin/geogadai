@@ -1155,7 +1155,7 @@ function endQuiz() {
 }
 
 /* ================== Место по языку ================== */
-const LG = { list: [], idx: -1, score: 0, results: [], guess: null, locked: true, timer: 0, cur: null, diff: 'normal' };
+const LG = { list: [], idx: -1, score: 0, results: [], guess: null, locked: true, timer: 0, cur: null, diff: 'normal', streak: 0, best: 0, hints: {}, newWords: 0 };
 let lmap, lLayer, lPin;
 const lLimit = () => cfg.unlimR ? Infinity : 10;
 const LANG_LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [3, 4] };
@@ -1172,7 +1172,7 @@ function startLang() {
   if (fresh.length < Math.min(10, pool.length)) { seen = []; fresh = pool; LS.set(key, []); }
   LG.list = shuffle(fresh).concat(shuffle(pool.filter(l => !fresh.includes(l))));
   LG.key = key;
-  LG.idx = -1; LG.score = 0; LG.results = [];
+  LG.idx = -1; LG.score = 0; LG.results = []; LG.streak = 0; LG.best = 0; LG.newWords = 0;
   show('lang');
   if (!lmap) {
     lmap = makeMap('lmap', { worldCopyJump: true, zoomControl: false });
@@ -1210,6 +1210,10 @@ function nextLang() {
   $('#lTr').textContent = exotic ? `читается: «${word[1]}»` : '';
   $('#lTr').hidden = !exotic;
   $('#lGo').disabled = true;
+  LG.hints = {};
+  $('#lHintFam').disabled = false; $('#lHintCont').disabled = false;
+  $('#lHintText').hidden = true; $('#lHintText').textContent = '';
+  $('#lSay').hidden = !voiceFor(lang.id);
   $('#lAsk').hidden = false; $('#lRes').hidden = true; $('#lEnd').hidden = true;
   $('#lLegend').hidden = true;
   const el = $('#lTimer');
@@ -1298,6 +1302,149 @@ function drawLangLayers(D, z) {
   return bb;
 }
 
+// ---- Учебные помощники ----
+const langInfo = id => (window.LANG_INFO || {})[id] || null;
+const VOICE_CODE = { no: 'nb', tl: 'fil', zh: 'zh-CN', he: 'he', fa: 'fa', jv: 'jv', ms: 'ms' };
+function voiceFor(id) {
+  if (!('speechSynthesis' in window)) return null;
+  const code = (VOICE_CODE[id] || id).toLowerCase();
+  if (code.length > 3 && !code.includes('-')) return null;
+  const vs = speechSynthesis.getVoices();
+  return vs.find(v => v.lang.toLowerCase().replace('_', '-') === code)
+    || vs.find(v => v.lang.toLowerCase().replace('_', '-').split('-')[0] === code.split('-')[0]) || null;
+}
+if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => {
+  if (LG.cur && !$('#lang').hidden) $('#lSay').hidden = !voiceFor(LG.cur.lang.id);
+});
+function sayWord(text, id) {
+  const v = voiceFor(id);
+  if (!v) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = v; u.lang = v.lang; u.rate = .85;
+  speechSynthesis.speak(u);
+}
+// Государственные языки по странам: cc -> [[lang, share], ...]
+let stateLangs = null;
+function langsOfCountry(cc) {
+  if (!stateLangs) {
+    stateLangs = {};
+    const byId = Object.fromEntries((window.LANGS || []).map(l => [l.id, l]));
+    for (const [id, st] of Object.entries(window.LANG_STATES || {})) {
+      if (!byId[id]) continue;
+      st[0].split(' ').forEach(x => { const [c, sh] = x.split(':'); (stateLangs[c] ||= []).push([byId[id], sh ? +sh : 1]); });
+    }
+    Object.values(stateLangs).forEach(a => a.sort((x, y) => y[1] - x[1]));
+  }
+  return stateLangs[cc] || [];
+}
+function inArea(g, pts) { return pts.some(([lat, lng, r]) => haversine(g, { lat, lng }) <= r); }
+// Части света, где живёт язык
+function langContinents(D, lang) {
+  const set = new Set();
+  const z = langZones(lang);
+  const add = cc => C.region(cc).slice(0, 1).forEach(r => set.add(r));
+  Object.entries(z.states).filter(([, sh]) => sh >= .5).forEach(([cc]) => add(cc));
+  if (!set.size) Object.keys(z.states).slice(0, 1).forEach(add);
+  for (const [lat, lng] of lang.pts) {
+    const p = D.polys.find(p => p.cc && K.inPoly(K.normLng(lng), lat, p));
+    if (p) add(p.cc);
+  }
+  return [...set];
+}
+const firstSentence = t => (t || '').split(/(?<=[.!?])\s/)[0];
+// Что говорят там, куда нажал игрок
+function whereClicked(D, g, lang) {
+  const lng = K.normLng(g.lng);
+  const poly = D.polys.find(p => p.cc && K.inPoly(lng, g.lat, p));
+  const local = (window.LANGS || []).filter(l => l !== lang && inArea(g, langZones(l).areas));
+  const parts = [];
+  if (!poly) {
+    if (!local.length) return '🌊 Ты нажал в море — там живут только рыбы и моряки.';
+    parts.push('Ты нажал у берега, недалеко отсюда говорят');
+  } else {
+    const cc = poly.cc;
+    const name = countryName(cc);
+    const langs = langsOfCountry(cc).filter(([l]) => l !== lang);
+    const main = langs.filter(([, sh]) => sh >= .5);
+    if (main.length) {
+      const l = main[0][0];
+      const inf = langInfo(l.id);
+      let t = `Ты нажал в стране <b>${esc(name)}</b>. Главный язык там — <b>${esc(l.name.toLowerCase())}</b>`;
+      if (main.length > 1) t += ` (а ещё ${esc(main.slice(1, 3).map(([x]) => x.name.toLowerCase()).join(', '))})`;
+      t += `. ${esc(firstSentence(l.about))}`;
+      if (inf) t += ` Всего на нём говорят ${esc(inf[1])} человек.`;
+      const w = l.words[Math.floor(Math.random() * l.words.length)];
+      if (w) t += ` Например: «${esc(w[0])}» — ${esc(w[2])}.`;
+      parts.push(t);
+    } else if ((window.COUNTRY_SPEECH || {})[cc]) {
+      parts.push(`Ты нажал в стране <b>${esc(name)}</b>. Там говорят ${esc(window.COUNTRY_SPEECH[cc])}.`);
+    } else if (langs.length) {
+      parts.push(`Ты нажал в стране <b>${esc(name)}</b>. Там говорят на языках: ${esc(langs.slice(0, 3).map(([x]) => x.name.toLowerCase()).join(', '))}.`);
+    } else {
+      parts.push(`Ты нажал в стране <b>${esc(name)}</b>.`);
+    }
+  }
+  if (local.length) {
+    parts.push(`${poly ? 'А в этом месте живут и малые народы' : ''}${poly ? ': ' : ' '}` + local.slice(0, 3).map(l => `<b>${esc(l.name.toLowerCase())}</b> (${esc(firstSentence(l.about).replace(/\.$/, '').toLowerCase())})`).join('; ') + '.');
+  }
+  return '📍 ' + parts.join(' ');
+}
+// То же слово на других языках
+const normTr = t => t.toLowerCase().split(/[—(;,]/)[0].replace(/[!?.«»"]/g, '').trim();
+function sameWordElsewhere(lang, word) {
+  const key = normTr(word[2]);
+  if (!key) return [];
+  const out = [];
+  for (const l of window.LANGS || []) {
+    if (l === lang) continue;
+    const w = l.words.find(w => normTr(w[2]) === key);
+    if (w) out.push([l, w]);
+  }
+  return shuffle(out).slice(0, 8);
+}
+// Личный словарь
+function addToDict(lang, word) {
+  const d = LS.get('langDict', {});
+  const arr = d[lang.id] || [];
+  if (arr.includes(word[0])) return false;
+  arr.push(word[0]); d[lang.id] = arr; LS.set('langDict', d);
+  return true;
+}
+function dictHtml() {
+  const d = LS.get('langDict', {});
+  const byId = Object.fromEntries((window.LANGS || []).map(l => [l.id, l]));
+  const rows = Object.entries(d).filter(([id]) => byId[id]).sort((a, b) => byId[a[0]].name.localeCompare(byId[b[0]].name, 'ru'));
+  if (!rows.length) return '<p class="note">Пока пусто — отвечай на слова, и они появятся здесь.</p>';
+  return rows.map(([id, ws]) => {
+    const l = byId[id];
+    return `<div class="l-dict-lang"><b>${esc(l.name)}</b>${ws.map(w0 => {
+      const w = l.words.find(x => x[0] === w0);
+      return w ? `<span>${esc(w[0])} — ${esc(w[2])}</span>` : '';
+    }).join('')}</div>`;
+  }).join('');
+}
+function useLangHint(kind) {
+  if (LG.locked || LG.hints[kind] || !LG.cur) return;
+  const { lang } = LG.cur;
+  const box = $('#lHintText');
+  const showText = t => {
+    LG.hints[kind] = true;
+    $(kind === 'fam' ? '#lHintFam' : '#lHintCont').disabled = true;
+    const lines = [];
+    if (LG.hints.fam) lines.push(`Семья: ${langInfo(lang.id)?.[0] || 'язык-изолят'}.`);
+    if (LG.hints.cont) lines.push(LG.contText);
+    box.textContent = lines.join(' ');
+    box.hidden = false;
+  };
+  if (kind === 'fam') { showText(); return; }
+  loadCircData().then(D => {
+    const cs = langContinents(D, lang);
+    LG.contText = cs.length ? `Часть света: ${cs.join(', ')}.` : 'Часть света: не знаю — ищи сам!';
+    if (!LG.locked) showText();
+  }).catch(() => toast('Карта стран не загрузилась.'));
+}
+
 async function answerLang(timeUp) {
   if (LG.locked) return;
   LG.locked = true;
@@ -1310,21 +1457,38 @@ async function answerLang(timeUp) {
   const z = langZones(lang);
   const res = g ? langDistance(D, g, z) : { km: Infinity, near: null };
   const km = res.km;
-  const pts = g ? Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 900)) : 0;
+  const nh = Object.keys(LG.hints).length;
+  const pts = g ? Math.max(0, Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 900)) - nh * 1000) : 0;
   LG.score += pts;
+  LG.streak = g && km === 0 ? LG.streak + 1 : 0;
+  LG.best = Math.max(LG.best, LG.streak);
+  const isNew = addToDict(lang, word);
+  if (isNew) LG.newWords++;
   LG.results.push({ lang, word, pts, km: g ? km : null });
   const bb = drawLangLayers(D, z);
   if (g && res.near && km > 0) L.polyline([g, res.near], { color: '#1d3a00', weight: 2, dashArray: '6 6', interactive: false }).addTo(lLayer);
   if (g) bb.extend(g);
   if (bb.isValid()) lmap.flyToBounds(bb.pad(.15), { ...langPad(), duration: .6, maxZoom: 6 });
   const verdict = !g ? (timeUp ? 'Время вышло' : 'Без ответа') : km === 0 ? 'Верно!' : km < 800 ? 'Близко!' : 'Не верно';
-  $('#lResTitle').textContent = verdict;
+  $('#lResTitle').textContent = verdict + (LG.streak >= 2 ? ` 🔥 ${LG.streak} подряд` : '');
   $('#lResTitle').className = 'c-res-title ' + (g && km === 0 ? 'ok' : g && km < 800 ? 'near' : 'bad');
   const stNames = Object.entries(z.states).filter(([, sh]) => sh >= .5).map(([cc]) => countryName(cc));
   const where = stNames.length ? `<br><b>Государственный язык:</b> ${esc(stNames.slice(0, 12).join(', '))}${stNames.length > 12 ? ` и ещё ${stNames.length - 12}` : ''}.` : '';
-  $('#lInfo').innerHTML = `<b>Язык:</b> ${esc(lang.name)}. ${esc(lang.about)}${where}<br><b>Слово:</b> «${esc(word[0])}»${word[1] && word[1] !== word[0] ? ` (${esc(word[1])})` : ''} — ${esc(word[2])}.`;
+  const inf = langInfo(lang.id);
+  $('#lInfo').innerHTML = `<b>Слово:</b> «${esc(word[0])}»${word[1] && word[1] !== word[0] ? ` (${esc(word[1])})` : ''} — <b>${esc(word[2])}</b>${isNew ? ' <span class="l-new">новое в словаре</span>' : ''}`
+    + `<br><b>Язык:</b> ${esc(lang.name)}. ${esc(lang.about)}${where}`
+    + (inf ? `<br><b>Семья:</b> ${esc(inf[0])}. <b>Говорят:</b> ${esc(inf[1])} человек.` : '');
+  $('#lFact').innerHTML = inf ? `💡 ${esc(inf[2])}` : '';
+  $('#lFact').hidden = !inf;
+  $('#lWhere').innerHTML = g && km > 0 ? whereClicked(D, g, lang) : '';
+  $('#lWhere').hidden = !(g && km > 0);
+  $('#lWords').innerHTML = `<h4>Словарик: ${esc(lang.name.toLowerCase())}${voiceFor(lang.id) ? ' <small>нажми на слово — услышишь</small>' : ''}</h4><div>`
+    + lang.words.map((w, i) => `<button type="button" class="l-wchip${w === word ? ' cur' : ''}" data-i="${i}"><b>${esc(w[0])}</b>${w[1] && w[1] !== w[0] ? ` <i>${esc(w[1])}</i>` : ''} — ${esc(w[2])}</button>`).join('') + '</div>';
+  const same = sameWordElsewhere(lang, word);
+  $('#lOther').innerHTML = same.length ? `<b>«${esc(normTr(word[2]))}» на других языках:</b> ` + same.map(([l, w]) => `${esc(l.name.toLowerCase())} — <i>${esc(w[0])}</i>`).join(', ') + '.' : '';
+  $('#lOther').hidden = !same.length;
   $('#lPts').textContent = pts.toLocaleString('ru-RU');
-  $('#lDist').textContent = !g ? '' : km === 0 ? '— ты попал в зону языка' : `— до зоны языка ${Math.round(km).toLocaleString('ru-RU')} км`;
+  $('#lDist').textContent = (!g ? '' : km === 0 ? '— ты попал в зону языка' : `— до зоны языка ${Math.round(km).toLocaleString('ru-RU')} км`) + (g && nh ? ` (−${nh * 1000} за подсказки)` : '');
   $('#lScore').textContent = LG.score;
   $('#lNext').textContent = LG.idx + 1 >= lLimit() ? 'Итоги' : 'Следующее слово';
   $('#lAsk').hidden = true; $('#lRes').hidden = false;
@@ -1345,6 +1509,9 @@ function endLang() {
   $('#lEndScore').textContent = LG.score.toLocaleString('ru-RU');
   $('#lList').innerHTML = LG.results.map(r => `<li class="${r.km === 0 ? 'ok' : 'bad'}"><span>«${esc(r.word[0])}» — ${esc(r.lang.name.toLowerCase())}, ${esc(r.word[2])}</span><b>${r.pts.toLocaleString('ru-RU')}</b></li>`).join('')
     || '<li><span>Ни одного слова не отгадано.</span></li>';
+  const total = Object.values(LS.get('langDict', {})).reduce((a, w) => a + w.length, 0);
+  $('#lDictSum').innerHTML = `📚 Новых слов за игру: <b>${LG.newWords}</b> · всего в твоём словаре: <b>${total}</b>${LG.best >= 2 ? ` · лучшая серия: <b>${LG.best}</b> 🔥` : ''}`;
+  $('#lDictList').innerHTML = dictHtml();
 }
 
 /* ================== Сколько в круге? ================== */
@@ -1898,6 +2065,13 @@ $('#lGo').addEventListener('click', () => answerLang(false));
 $('#lNext').addEventListener('click', () => nextLang());
 $('#lQuit').addEventListener('click', () => endLang());
 $('#lAgain').addEventListener('click', () => startLang());
+$('#lHintFam').addEventListener('click', () => useLangHint('fam'));
+$('#lHintCont').addEventListener('click', () => useLangHint('cont'));
+$('#lSay').addEventListener('click', () => LG.cur && sayWord(LG.cur.word[0], LG.cur.lang.id));
+$('#lWords').addEventListener('click', e => {
+  const b = e.target.closest('.l-wchip');
+  if (b && LG.cur) sayWord(LG.cur.lang.words[+b.dataset.i][0], LG.cur.lang.id);
+});
 $('#cDel').addEventListener('click', () => {
   const c = CG.circles[CG.sel];
   if (!c || CG.locked) return;
