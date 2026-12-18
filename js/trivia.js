@@ -357,6 +357,50 @@ window.TRIVIA = {
   kids: 'ru us gb fr de it es jp cn br ca au in eg mx ar tr gr ua kr se no'.split(' '),
   easy: 'ru us gb fr de it es jp cn br ca au in eg mx ar tr gr ua kr se no pt nl be ch at pl cz fi dk ie is sa ae th vn id za ng ke ma cu co pe cl nz kz by ir iq pk ph my sg hu ro bg hr rs'.split(' '),
 
+  // Уровни известности (1 — знают все, 3 — средне; всё остальное — уровень 4, самые малоизвестные).
+  // Отдельно для флагов (насколько узнаваем флаг и страна) и для столиц (насколько известен сам город).
+  tiers: {
+    flag: [
+      'ru us gb fr de it es jp cn br ca ua kr in tr gr se ch mx ar au pt no fi dk',
+      'nl be at pl cz ie is ee lv lt by kz sa il ae th vn id ph my sg za ng ke ma cu co pe cl nz ir iq pk hu ro bg hr rs ve jm dz uy ge am az lb eg',
+      'sk si ba me mk al md cy mt lu li mc sm va ad xk uz kg tj tm mn af sy jo kw qa bh om ye lk np mm kh la bt mv kp tw et gh sn ci cm tz ug rw ly sd so ao mz zw zm bw na ec bo py pa cr do ht gt hn sv ni bs tt fj pg tn',
+    ],
+    capital: [
+      'ru gb fr it de es jp cn us eg gr cz at nl ar mx kr th ua by pt hu ie',
+      'be se no dk fi pl is ee lv lt ge am az kz uz in sg id ph vn cu pe cl co ve ke ir iq sa tr hr rs ro bg va mc kp mn sy lb kg tj tm md af my sk si qa',
+      'ch ca au br za ma ae jo nz ng pk bd np kh la tw et gh sn tn dz ly sd ug ao zw ec py uy pa cr do jm al ba me mk cy mt lu li sm ad xk kw bh om ye mv bt rw cd ht',
+    ],
+  },
+
+  // Названия статей о столицах в английской Википедии — там у городов обычно коллаж или панорама
+  enTitle: {
+    af: 'Kabul', al: 'Tirana', dz: 'Algiers', ad: 'Andorra la Vella', ao: 'Luanda', ag: "St. John's, Antigua and Barbuda", ar: 'Buenos Aires',
+    am: 'Yerevan', au: 'Canberra', at: 'Vienna', az: 'Baku', bs: 'Nassau, Bahamas', bh: 'Manama', bd: 'Dhaka', bb: 'Bridgetown', by: 'Minsk',
+    be: 'Brussels', bz: 'Belmopan', bj: 'Porto-Novo', bt: 'Thimphu', bo: 'Sucre', ba: 'Sarajevo', bw: 'Gaborone', br: 'Brasília',
+    bn: 'Bandar Seri Begawan', bg: 'Sofia', bf: 'Ouagadougou', bi: 'Gitega', cv: 'Praia', kh: 'Phnom Penh', cm: 'Yaoundé', ca: 'Ottawa',
+    cf: 'Bangui', td: "N'Djamena", cl: 'Santiago', cn: 'Beijing', co: 'Bogotá', km: 'Moroni, Comoros', cg: 'Brazzaville', cd: 'Kinshasa',
+    cr: 'San José, Costa Rica', ci: 'Yamoussoukro', hr: 'Zagreb', cu: 'Havana', cy: 'Nicosia', cz: 'Prague', dk: 'Copenhagen',
+    dj: 'Djibouti (city)', dm: 'Roseau', do: 'Santo Domingo', ec: 'Quito', eg: 'Cairo', sv: 'San Salvador', gq: 'Malabo', er: 'Asmara',
+    ee: 'Tallinn', sz: 'Mbabane', et: 'Addis Ababa', fj: 'Suva', fi: 'Helsinki', fr: 'Paris', ga: 'Libreville', gm: 'Banjul', ge: 'Tbilisi',
+    de: 'Berlin', gh: 'Accra', gr: 'Athens', gd: "St. George's, Grenada", gt: 'Guatemala City', gn: 'Conakry', gw: 'Bissau',
+    gy: 'Georgetown, Guyana', ht: 'Port-au-Prince', hn: 'Tegucigalpa', hu: 'Budapest', is: 'Reykjavík', in: 'New Delhi', id: 'Jakarta',
+    ir: 'Tehran', iq: 'Baghdad', ie: 'Dublin', it: 'Rome', jm: 'Kingston, Jamaica', jp: 'Tokyo', jo: 'Amman', kz: 'Astana', ke: 'Nairobi',
+    ki: 'South Tarawa', kw: 'Kuwait City', kg: 'Bishkek', la: 'Vientiane', lv: 'Riga', lb: 'Beirut', ls: 'Maseru', lr: 'Monrovia',
+    ly: 'Tripoli, Libya', li: 'Vaduz', lt: 'Vilnius', lu: 'Luxembourg City', mg: 'Antananarivo', mw: 'Lilongwe', my: 'Kuala Lumpur',
+    mv: 'Malé', ml: 'Bamako', mt: 'Valletta', mh: 'Majuro', mr: 'Nouakchott', mu: 'Port Louis', mx: 'Mexico City', fm: 'Palikir',
+    md: 'Chișinău', mc: 'Monaco', mn: 'Ulaanbaatar', me: 'Podgorica', ma: 'Rabat', mz: 'Maputo', mm: 'Naypyidaw', na: 'Windhoek',
+    np: 'Kathmandu', nl: 'Amsterdam', nz: 'Wellington', ni: 'Managua', ne: 'Niamey', ng: 'Abuja', kp: 'Pyongyang', mk: 'Skopje',
+    no: 'Oslo', om: 'Muscat', pk: 'Islamabad', pw: 'Ngerulmud', pa: 'Panama City', pg: 'Port Moresby', py: 'Asunción', pe: 'Lima',
+    ph: 'Manila', pl: 'Warsaw', pt: 'Lisbon', qa: 'Doha', ro: 'Bucharest', ru: 'Moscow', rw: 'Kigali', kn: 'Basseterre', lc: 'Castries',
+    vc: 'Kingstown', ws: 'Apia', sm: 'City of San Marino', st: 'São Tomé', sa: 'Riyadh', sn: 'Dakar', rs: 'Belgrade',
+    sc: 'Victoria, Seychelles', sl: 'Freetown', sg: 'Singapore', sk: 'Bratislava', si: 'Ljubljana', sb: 'Honiara', so: 'Mogadishu',
+    za: 'Pretoria', kr: 'Seoul', ss: 'Juba', es: 'Madrid', lk: 'Sri Jayawardenepura Kotte', sd: 'Khartoum', sr: 'Paramaribo',
+    se: 'Stockholm', ch: 'Bern', sy: 'Damascus', tw: 'Taipei', tj: 'Dushanbe', tz: 'Dodoma', th: 'Bangkok', tl: 'Dili', tg: 'Lomé',
+    to: 'Nukuʻalofa', tt: 'Port of Spain', tn: 'Tunis', tr: 'Ankara', tm: 'Ashgabat', tv: 'Funafuti', ug: 'Kampala', ua: 'Kyiv',
+    ae: 'Abu Dhabi', gb: 'London', us: 'Washington, D.C.', uy: 'Montevideo', uz: 'Tashkent', vu: 'Port Vila', va: 'Vatican City',
+    ve: 'Caracas', vn: 'Hanoi', ye: "Sanaa", zm: 'Lusaka', zw: 'Harare', xk: 'Pristina',
+  },
+
   // Другие допустимые ответы для «Экстрима»
   aliases: {
     us: ['соединенные штаты', 'соединенные штаты америки', 'америка'],

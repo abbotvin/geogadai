@@ -777,10 +777,10 @@ function openMobileMap(open) {
 const T = window.TRIVIA || { trivia: {}, cities: {}, wikiTitle: {}, kids: [], easy: [], aliases: {} };
 const QDIFFS = [
   { id: 'kids', name: 'Для малышей', desc: 'Самые известные страны, 3 непохожих варианта', lvl: 1 },
-  { id: 'easy', name: 'Легко', desc: 'Около 60 известных стран, 4 варианта', lvl: 2 },
-  { id: 'normal', name: 'Нормально', desc: 'Все страны мира, 4 варианта', lvl: 3 },
-  { id: 'hard', name: 'Сложно', desc: 'Все варианты — соседи с одного континента', lvl: 4 },
-  { id: 'extreme', name: 'Экстрим', desc: 'Без вариантов — пиши ответ сам', lvl: 5 },
+  { id: 'easy', name: 'Легко', desc: 'Известные страны, 4 варианта', lvl: 2 },
+  { id: 'normal', name: 'Нормально', desc: 'Страны средней известности, 4 варианта', lvl: 3 },
+  { id: 'hard', name: 'Сложно', desc: 'Малоизвестные страны, все варианты с одного континента', lvl: 4 },
+  { id: 'extreme', name: 'Экстрим', desc: 'Малоизвестные страны, ответ пишешь сам', lvl: 5 },
 ];
 const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world', diff: 'normal', seq: 0 };
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -795,35 +795,66 @@ function renderQDiffs() {
 }
 
 /* --- Фото столиц из Википедии (загружаются во время игры) --- */
-const wikiCache = {};
-function wikiCity(name) {
-  if (wikiCache[name]) return wikiCache[name];
+// Берём английскую статью: там у столиц обычно коллаж или панорама. Из картинок статьи выбираем
+// виды города (skyline, panorama, montage, view…), а карты, гербы, флаги и схемы отбрасываем.
+const PHOTO_GOOD = /skyline|panoram|montage|collage|cityscape|city[ _-]?view|view[ _-]of|aerial|downtown|overview|from[ _-]above|by[ _-]night|at[ _-]night|центр|вид[ _]на|панорам/i;
+const PHOTO_BAD = /flag|coat[ _-]of[ _-]arms|emblem|seal[ _.]|logo|\bmap\b|_map|map_|locator|location|plan[ _.]|diagram|chart|population|climate|signature|portrait|герб|флаг|карта|\.svg|\.gif|\.tif/i;
+const wikiCache = {}, ruCache = {};
+function wikiGet(url) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 7000);
+  return fetch(url, { signal: ctl.signal }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(to));
+}
+const wikiPath = t => encodeURIComponent(t.replace(/ /g, '_'));
+const bigThumb = (src, w) => (src && /\/\d+px-/.test(src) && w > 960 ? src.replace(/\/\d+px-/, '/960px-') : src);
+function photoCands(cc) {
+  if (wikiCache[cc]) return wikiCache[cc];
+  wikiCache[cc] = (async () => {
+    const title = T.enTitle && T.enTitle[cc];
+    const out = [];
+    const add = u => { if (u && !PHOTO_BAD.test(decodeURIComponent(u)) && !out.includes(u)) out.push(u.startsWith('//') ? 'https:' + u : u); };
+    if (title) {
+      const [sum, media] = await Promise.all([
+        wikiGet('https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiPath(title)),
+        wikiGet('https://en.wikipedia.org/api/rest_v1/page/media-list/' + wikiPath(title)),
+      ]);
+      const lead = sum && (sum.thumbnail?.source ? bigThumb(sum.thumbnail.source, sum.originalimage?.width || 0) : sum.originalimage?.source);
+      const leadGood = lead && PHOTO_GOOD.test(decodeURIComponent(lead));
+      // Картинки статьи с «видом города» в названии или подписи
+      const views = (media?.items || []).filter(it => it.type === 'image' && it.srcset?.length).map((it, i) => {
+        const txt = decodeURIComponent(it.title || '') + ' ' + (it.caption?.text || '');
+        if (PHOTO_BAD.test(txt)) return null;
+        const score = (PHOTO_GOOD.test(txt) ? 10 : 0) - i * .2;
+        return { src: it.srcset[it.srcset.length - 1].src, score };
+      }).filter(x => x && x.score > 0).sort((x, y) => y.score - x.score);
+      if (leadGood) add(lead);
+      views.slice(0, 2).forEach(v => add(v.src));
+      if (lead) add(lead);
+      if (lead && lead !== sum.thumbnail?.source) add(sum.thumbnail?.source);
+    }
+    if (!out.length) {
+      const ru = await ruSummary(C.capitals[cc]);
+      if (ru?.thumb) add(ru.thumb);
+    }
+    return out;
+  })();
+  return wikiCache[cc];
+}
+// Русская статья — для факта о городе (если его нет в нашем списке) и как запасное фото
+function ruSummary(name) {
+  if (ruCache[name]) return ruCache[name];
   const titles = [...new Set([T.wikiTitle[name] || name, `${name} (город)`])];
-  const bad = u => /flag|coat[_ ]of[_ ]arms|герб|флаг|map|карта|locator|\.svg/i.test(decodeURIComponent(u || ''));
-  const get = t => {
-    const ctl = new AbortController();
-    const to = setTimeout(() => ctl.abort(), 7000);
-    return fetch('https://ru.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t.replace(/ /g, '_')), { signal: ctl.signal })
-      .then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(to));
-  };
-  wikiCache[name] = (async () => {
-    let fallback = null;
+  ruCache[name] = (async () => {
     for (const t of titles) {
-      const j = await get(t);
+      const j = await wikiGet('https://ru.wikipedia.org/api/rest_v1/page/summary/' + wikiPath(t));
       if (!j || j.type === 'disambiguation') continue;
       const first = (j.extract || '').split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z])/)[0].replace(/\s*\([^)]*\)/g, '').trim();
       const text = first.length > 230 ? first.slice(0, 227).replace(/\s\S*$/, '') + '…' : first;
-      const orig = j.originalimage?.source;
-      const thumb = j.thumbnail?.source;
-      const imgs = [];
-      if (thumb && /\/\d+px-/.test(thumb) && (j.originalimage?.width || 0) > 960) imgs.push(thumb.replace(/\/\d+px-/, '/960px-'));
-      if (thumb) imgs.push(thumb);
-      if (imgs.length && !bad(thumb) && !bad(orig)) return { imgs, text };
-      fallback = fallback || { imgs: [], text };
+      return { text, thumb: j.thumbnail ? bigThumb(j.thumbnail.source, j.originalimage?.width || 0) : null };
     }
-    return fallback || { imgs: [], text: '' };
+    return { text: '', thumb: null };
   })();
-  return wikiCache[name];
+  return ruCache[name];
 }
 function preloadImg(src) {
   return new Promise(res => {
@@ -835,14 +866,14 @@ function preloadImg(src) {
     im.src = src;
   });
 }
-const photoFor = name => wikiCity(name).then(async w => {
-  for (const src of w.imgs) if (await preloadImg(src)) return src;
+const photoFor = cc => photoCands(cc).then(async list => {
+  for (const src of list) if (await preloadImg(src)) return src;
   return null;
 });
 function prefetchNext() {
   if (Q.kind !== 'capital') return;
   const cc = Q.order[(Q.idx + 1) % Q.order.length];
-  if (cc) photoFor(C.capitals[cc]);
+  if (cc) photoFor(cc);
 }
 
 /* --- Проверка ответа в «Экстриме» --- */
@@ -877,6 +908,18 @@ function isRightTyped(text, cc) {
   });
 }
 
+// 0 — знают все, 3 — самые малоизвестные
+const tierCache = {};
+function tierOf(cc) {
+  const kind = Q.kind === 'capital' ? 'capital' : 'flag';
+  const key = kind + cc;
+  if (tierCache[key] === undefined) {
+    const t = (T.tiers?.[kind] || []).findIndex(list => list.split(' ').includes(cc));
+    tierCache[key] = t < 0 ? 3 : t;
+  }
+  return tierCache[key];
+}
+
 function startQuiz() {
   Q.kind = cfg.kind;
   Q.diff = cfg.qDiff;
@@ -884,18 +927,20 @@ function startQuiz() {
   const all = Object.keys(C.capitals).concat(Q.kind === 'flag' ? ['il'] : []);
   const inReg = cc => Q.region === 'world' || C.region(cc).includes(Q.region);
   const region = all.filter(inReg);
-  let pool = region;
-  if (Q.diff === 'kids' || Q.diff === 'easy') {
-    const famous = (Q.diff === 'kids' ? T.kids : T.easy).filter(cc => all.includes(cc) && inReg(cc));
-    // Если в выбранной части света известных стран мало — добавляем самые известные из неё же
-    pool = famous.length >= 6 ? famous : [...new Set([...famous, ...T.easy.filter(inReg), ...region])].slice(0, Math.max(6, famous.length));
+  // Какие уровни известности берём для каждой сложности
+  const LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [2, 3] }[Q.diff] || [0, 1, 2, 3];
+  let pool = region.filter(cc => LEVELS.includes(tierOf(cc)));
+  // В маленькой части света может не хватить стран — добавляем ближайшие уровни
+  for (let d = 1; pool.length < 6 && d <= 3; d++) {
+    const more = region.filter(cc => !pool.includes(cc) && LEVELS.some(l => Math.abs(tierOf(cc) - l) === d));
+    pool = pool.concat(more);
   }
   Q.pool = pool;
   Q.region_all = region;
   Q.all = all;
   Q.order = shuffle(Q.pool);
   Q.limit = cfg.unlimR ? Infinity : Math.min(10, Q.pool.length);
-  Q.idx = -1; Q.score = 0; Q.mistakes = []; Q.done = 0;
+  Q.idx = -1; Q.score = 0; Q.mistakes = []; Q.done = 0; Q.reveals = 0;
   $('#qPlay').hidden = false; $('#qEnd').hidden = true;
   show('quiz');
   nextQ();
@@ -909,10 +954,10 @@ function pickOptions(cc) {
   if (Q.diff === 'kids') {
     // три варианта, остальные — с других континентов, чтобы было легко отличить
     const far = c => !C.region(c).some(r => C.region(cc).includes(r));
-    others = take(T.kids.filter(far), 2);
-    if (others.length < 2) others = others.concat(take(T.easy.filter(c => !others.includes(c)), 2 - others.length));
+    others = take(Q.all.filter(c => tierOf(c) === 0 && far(c)), 2);
+    if (others.length < 2) others = others.concat(take(Q.all.filter(c => tierOf(c) <= 1 && !others.includes(c)), 2 - others.length));
   } else if (Q.diff === 'easy') {
-    others = take(T.easy, 3);
+    others = take(Q.all.filter(c => tierOf(c) <= 1), 3);
   } else if (Q.diff === 'hard') {
     const cont = C.region(cc)[0];
     others = take(Q.all.filter(c => C.region(c).includes(cont)), 3);
@@ -939,6 +984,8 @@ function nextQ() {
   $('#qScore').textContent = Q.score;
   $('#qFact').hidden = true; $('#qNext').hidden = true;
   $('#qHint').hidden = true;
+  $('#qReveal').hidden = true;
+  Q.revealed = false;
   $('#qOpts').hidden = Q.typed;
   $('#qForm').hidden = !Q.typed;
   $('#qOpts').innerHTML = Q.opts.map((c, i) => `<button class="q-opt" type="button" data-i="${i}" disabled>${esc(label(c))}</button>`).join('');
@@ -985,7 +1032,7 @@ function nextQ() {
   $('#qCard').classList.add('loading');
   const cap = C.capitals[cc];
   const giveUp = new Promise(res => setTimeout(() => res(null), 6000));
-  Promise.race([photoFor(cap), giveUp]).then(src => {
+  Promise.race([photoFor(cc), giveUp]).then(src => {
     if (seq !== Q.seq) return;
     $('#qCard').classList.remove('loading');
     if (src) {
@@ -993,6 +1040,7 @@ function nextQ() {
       $('#qPhotoWrap').hidden = false;
       $('#qAsk').textContent = Q.typed ? 'Напиши, какая это столица' : 'Какая это столица?';
       if (Q.diff === 'kids') { $('#qHint').textContent = 'Подсказка: это ' + countryName(cc); $('#qHint').hidden = false; }
+      else $('#qReveal').hidden = false;
     } else {
       $('#qAsk').textContent = Q.typed ? 'Напиши столицу страны' : 'Какая столица у страны';
       $('#qName').textContent = countryName(cc); $('#qName').hidden = false;
@@ -1006,7 +1054,17 @@ function quizFact(cc) {
   const cap = C.capitals[cc];
   return T.cities[cap] || '';
 }
+function revealCountry() {
+  if (Q.answered || Q.kind !== 'capital') return;
+  Q.revealed = true;
+  Q.reveals = (Q.reveals || 0) + 1;
+  $('#qReveal').hidden = true;
+  $('#qHint').textContent = 'Это столица страны: ' + countryName(Q.cc);
+  $('#qHint').hidden = false;
+  if (Q.typed) $('#qInput').focus({ preventScroll: true });
+}
 function showQuizFact(head, cc) {
+  $('#qReveal').hidden = true;
   const name = Q.kind === 'flag' ? countryName(cc) : `${C.capitals[cc]} (${countryName(cc)})`;
   const fact = quizFact(cc);
   const box = $('#qFact');
@@ -1014,7 +1072,7 @@ function showQuizFact(head, cc) {
   box.hidden = false;
   if (!fact && Q.kind === 'capital') {
     const seq = Q.seq;
-    wikiCity(C.capitals[cc]).then(w => { if (seq === Q.seq && w.text) box.insertAdjacentText('beforeend', ' ' + w.text); });
+    ruSummary(C.capitals[cc]).then(w => { if (seq === Q.seq && w.text) box.insertAdjacentText('beforeend', ' ' + w.text); });
   }
   $('#qNext').hidden = false;
   $('#qNext').textContent = Q.idx + 1 >= Q.limit ? 'Итоги' : 'Дальше';
@@ -1035,7 +1093,7 @@ function answerQ(i) {
   if (i === right) Q.score++;
   else Q.mistakes.push({ cc: Q.cc, chosen: i >= 0 ? Q.opts[i] : null });
   $('#qScore').textContent = Q.score;
-  showQuizFact(`<b>${i === right ? 'Верно!' : i < 0 ? 'Время вышло.' : 'Не угадал.'}</b>`, Q.cc);
+  showQuizFact(`<b>${i === right ? (Q.revealed ? 'Верно, с подсказкой!' : 'Верно!') : i < 0 ? 'Время вышло.' : 'Не угадал.'}</b>`, Q.cc);
 }
 
 function answerTyped(text, timeUp) {
@@ -1052,7 +1110,7 @@ function answerTyped(text, timeUp) {
   if (ok) Q.score++;
   else Q.mistakes.push({ cc: Q.cc, typed: typed || null, timeUp });
   $('#qScore').textContent = Q.score;
-  const head = ok ? 'Верно!' : !typed ? (timeUp ? 'Время вышло.' : 'Ничего, запомним.') : 'Не угадал.';
+  const head = ok ? (Q.revealed ? 'Верно, с подсказкой!' : 'Верно!') : !typed ? (timeUp ? 'Время вышло.' : 'Ничего, запомним.') : 'Не угадал.';
   showQuizFact(`<b>${head}</b>`, Q.cc);
 }
 
@@ -1064,7 +1122,7 @@ function endQuiz() {
   const dn = (QDIFFS.find(d => d.id === Q.diff) || QDIFFS[2]).name;
   $('#qEndSub').textContent = `${Q.kind === 'flag' ? 'Флаги' : 'Столицы'} · ${regionLabel(Q.region)} · ${dn}`;
   $('#qEndScore').textContent = Q.score;
-  $('#qEndMax').textContent = n;
+  $('#qEndMax').textContent = n + (Q.reveals ? ` · подсказок: ${Q.reveals}` : '');
   const pct = n ? Q.score / n : 0;
   $('#qEndVerdict').textContent = !n ? 'Ни одного вопроса не отвечено.'
     : pct === 1 ? 'Идеально! Ни одной ошибки.'
@@ -1629,6 +1687,7 @@ $('#cR').addEventListener('input', e => {
 });
 $('#qForm').addEventListener('submit', e => { e.preventDefault(); answerTyped($('#qInput').value, false); });
 $('#qSkip').addEventListener('click', () => answerTyped('', false));
+$('#qReveal').addEventListener('click', revealCountry);
 $('#qQuit').addEventListener('click', () => endQuiz());
 $('#qAgain').addEventListener('click', () => startQuiz());
 $('#handOff').addEventListener('click', () => openInvite(buildChallenge(), true));

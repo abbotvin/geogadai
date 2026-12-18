@@ -428,3 +428,4 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 .c-sel input[type=range] { accent-color: var(--g7); width: 100%; }
 .c-dot { width: 16px !important; height: 16px !important; margin-left: -8px !important; margin-top: -8px !important; }
 .c-list li span { flex: 1; min-width: 0; }
+.q-reveal { margin-top: 12px; box-shadow: none; }
