@@ -355,3 +355,26 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 }
 .diff b { hyphens: auto; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .badge { display: none; } }
+
+/* Викторина: сложность, время, фото столиц, ввод ответа */
+.diff-grid.five { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
+.time-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; background: #fff; border-radius: 14px; padding: 12px 16px; margin: -18px 0 26px; font-weight: 700; }
+.time-row input { width: 96px; font: 700 18px var(--ff-h); padding: 8px 10px; border-radius: 10px; border: 2px solid var(--g3); text-align: center; color: var(--ink); }
+.time-row input:invalid { border-color: var(--red); }
+.time-row small { font-weight: 400; opacity: .65; }
+.q-card.loading .q-ask { opacity: .6; }
+.q-photo { margin: 0 auto; width: min(560px, 100%); position: relative; }
+.q-photo img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 14px; background: #eef3e4; }
+.q-photo figcaption { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: #fff; background: rgba(0,0,0,.45); padding: 2px 8px; border-radius: 99px; }
+.q-hint { margin: 12px 0 0; font-weight: 700; color: var(--g7); }
+.q-opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.q-type { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.q-type input { flex: 1 1 220px; min-width: 0; font: 700 18px var(--ff); padding: 14px 16px; border-radius: 16px; border: 3px solid #fff; background: #fff; color: var(--ink); }
+.q-type input:focus { border-color: var(--g5); outline: none; }
+.q-type input.right { border-color: var(--g7); background: #f3fde0; }
+.q-type input.wrong { border-color: var(--red); background: #ffe1dc; }
+.q-fact b.plain { color: #fff; }
+@media (max-width: 520px) {
+  .q-opts.three { grid-template-columns: 1fr; }
+  .q-type .btn { flex: 1; }
+}

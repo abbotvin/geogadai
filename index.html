@@ -159,6 +159,11 @@
         <div class="diff-grid" id="diffGrid" role="radiogroup" aria-label="Сложность"></div>
       </div>
 
+      <div id="qDiffBlock" hidden>
+        <h2 class="h3">Сложность</h2>
+        <div class="diff-grid five" id="qDiffGrid" role="radiogroup" aria-label="Сложность викторины"></div>
+      </div>
+
       <div id="regionBlock">
         <h2 class="h3">Где</h2>
         <div class="pills" id="regionPills" role="radiogroup" aria-label="Регион"></div>
@@ -187,6 +192,11 @@
           <span><b>Безлимит времени</b><small id="unlimTHint">Обычно — 2:30 на раунд</small></span>
         </label>
       </div>
+      <label class="time-row" id="qTimeRow" hidden>
+        <span>Секунд на ответ</span>
+        <input type="number" id="qTime" min="5" max="600" step="1" inputmode="numeric">
+        <small>от 5 до 600</small>
+      </label>
 
       <button class="btn big green" id="startBtn" type="button">Начать игру</button>
     </div>
@@ -322,12 +332,22 @@
         <button class="chip dark" id="qQuit" type="button">Закончить</button>
       </div>
       <div id="qPlay">
-        <div class="q-card">
+        <div class="q-card" id="qCard">
           <p class="q-ask" id="qAsk">Чей это флаг?</p>
           <img class="q-flag" id="qFlag" alt="Флаг" hidden>
+          <figure class="q-photo" id="qPhotoWrap" hidden>
+            <img id="qPhoto" alt="Фото столицы">
+            <figcaption>Фото: Википедия</figcaption>
+          </figure>
           <h2 class="q-name" id="qName" hidden></h2>
+          <p class="q-hint" id="qHint" hidden></p>
         </div>
         <div class="q-opts" id="qOpts"></div>
+        <form class="q-type" id="qForm" hidden autocomplete="off">
+          <input type="text" id="qInput" placeholder="Напиши ответ" aria-label="Ответ" autocapitalize="sentences" spellcheck="false">
+          <button class="btn green" type="submit">Ответить</button>
+          <button class="btn outline-dark" type="button" id="qSkip">Не знаю</button>
+        </form>
         <p class="q-fact" id="qFact" hidden></p>
         <button class="btn big yellow wide" id="qNext" type="button" hidden>Дальше</button>
       </div>
@@ -414,6 +434,7 @@
 <script src="js/config.js"></script>
 <script src="js/data.js"></script>
 <script src="js/countries.js"></script>
+  <script src="js/trivia.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
