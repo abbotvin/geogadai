@@ -420,9 +420,11 @@ function refreshSetup() {
   if (quiz && cfg.region === 'ru') cfg.region = 'world';
   const lang = quiz && cfg.kind === 'lang';
   const fruit = quiz && cfg.kind === 'fruit';
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  const car = quiz && cfg.kind === 'car';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
+    : car ? 'Тебе покажут машину и её марку. Отметь на карте страну, где эту марку основали. После ответа — год основания, город и интересный факт.'
     : fruit ? 'Тебе покажут фото необычного фрукта. Отметь на карте, где он растёт. Если хочешь, напиши его название или кому он родственник — получишь бонус.'
     : lang ? 'Тебе покажут слово на одном из языков мира. Отметь на карте, где живут люди, которые на нём говорят. После ответа узнаешь, что это за язык и как переводится слово.'
     : quiz ? (cfg.kind === 'flag' ? 'Угадай страну по флагу. После каждого ответа — интересный факт о стране.' : 'Угадай столицу по фото города. После ответа — факт о самом городе.')
@@ -433,15 +435,16 @@ function refreshSetup() {
   if (quiz) renderQDiffs();
   $('#qTimeRow').hidden = !quiz || cfg.unlimT;
   $('#qTime').value = qSeconds();
-  $('#regionBlock').hidden = friend || lang || fruit;
+  $('#regionBlock').hidden = friend || lang || fruit || car;
   $('#moveBlock').hidden = quiz;
   $('#regionPills').innerHTML = REGIONS.filter(r => !(quiz && r[0] === 'ru')).map(r => `
     <label><input type="radio" name="region" value="${esc(r[0])}" ${r[0] === cfg.region ? 'checked' : ''}><span>${esc(r[1])}</span></label>`).join('');
   $('#moveNote').textContent = MOVES[cfg.move].note + (cfg.move === 'nm' && !useKey() ? ' Без ключа Google работает как «Застывший кадр».' : '');
   $('#unlimRTitle').textContent = friend ? 'Безлимит мест' : quiz ? 'Безлимит вопросов' : 'Безлимит раундов';
-  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
   if (lang) $('#unlimRTitle').textContent = 'Безлимит слов';
   if (fruit) $('#unlimRTitle').textContent = 'Безлимит фруктов';
+  if (car) $('#unlimRTitle').textContent = 'Безлимит марок';
   $('#unlimTHint').textContent = quiz ? 'Иначе — сколько секунд выберешь ниже' : 'Обычно — 2:30 на раунд';
   $('#startBtn').textContent = friend ? 'Выбрать места' : quiz ? 'Начать викторину' : 'Начать игру';
 }
@@ -798,8 +801,9 @@ const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || 
 
 function renderQDiffs() {
   const LD = { kids: 'Самые известные языки: английский, китайский, японский…', easy: 'Известные языки разных стран', normal: 'Языки поменьше: от эстонского до зулу', hard: 'Языки народов без своих стран: баскский, маори, кечуа…', extreme: 'Редкие языки: айнский, ненецкий, чаморро…' };
+  const CD = { kids: 'Самые известные: Toyota, BMW, Ferrari, Лада…', easy: 'Известные марки: Audi, Honda, Volvo, УАЗ…', normal: 'Citroën, Subaru, Aston Martin, BYD, Dacia…', hard: 'Редкие: Koenigsegg, Tatra, Proton, Togg…', extreme: 'Самые редкие: Rimac, VinFast, Laraki, Spyker…' };
   const FD = { kids: 'Знакомые фрукты: манго, ананас, киви, кокос…', easy: 'Знакомые и не очень: личи, маракуйя, фейхоа', normal: 'Личи, папайя, рамбутан, дуриан, джекфрут…', hard: 'Тропические диковинки: мангостин, кивано, черимойя…', extreme: 'Совсем редкие: купуасу, акки, нони, чудо-ягода…' };
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : d.desc })).map(d => `
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -1562,6 +1566,16 @@ const MQ_KINDS = {
     photo: f => f.wiki,
     cap: () => '',
   },
+  car: {
+    data: () => window.CARS || [],
+    progLbl: 'Марка',
+    ask: 'В какой стране основали эту марку?',
+    help: 'Нажми на карте на страну, где появилась эта марка.',
+    placeholder: '',
+    zone: c => ({ states: { [c.cc]: 1 }, areas: [] }),
+    photo: c => c.wiki,
+    cap: c => c.name,
+  },
 };
 const mqK = () => MQ_KINDS[MQ.kind];
 
@@ -1734,16 +1748,30 @@ async function answerMQ(timeUp) {
       : `✍️ «${esc(typed)}» — не угадал ни название, ни родство.`;
   }
   $('#mqGuess').innerHTML = typedHtml; $('#mqGuess').hidden = !typedHtml;
+  if (MQ.kind === 'car') {
+    let clicked = '';
+    if (g && km > 0) {
+      const poly = D.polys.find(p => pc(p) && K.inPoly(K.normLng(g.lng), g.lat, p));
+      clicked = poly ? `Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` : 'Ты нажал в море.';
+      const other = poly && (window.CARS || []).filter(c => c.cc === pc(poly)).map(c => c.name);
+      if (other && other.length) clicked += ` Оттуда, например, ${esc(other.slice(0, 4).join(', '))}.`;
+      else if (poly) clicked += ' Своих известных автомарок там нет.';
+    }
+    $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
+    $('#mqInfo').innerHTML = `<b>${esc(item.name)}</b> — марка из страны <b>${esc(countryName(item.cc))}</b>.<br>Основана в ${item.year} году, ${esc(item.city)}.`;
+    $('#mqFact').textContent = '💡 ' + item.fact;
+  } else {
   const where = Object.keys(z.states).map(countryName);
   $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(item.name)}${item.alt[0] && /[a-z]/i.test(item.alt[0]) ? ` <i>(${esc(item.alt.filter(a => /[a-z]/i.test(a))[0])})</i>` : ''}`
     + `<br><b>Родство:</b> ${esc(item.rel)}`
     + (where.length ? `<br><b>Растёт:</b> ${esc(where.slice(0, 10).join(', '))}${where.length > 10 ? ' и др.' : ''}${z.areas.length ? ' и в отмеченных районах' : ''}.` : '');
   $('#mqFact').textContent = '💡 ' + item.fact;
+  }
   $('#mqScore').textContent = MQ.score;
   $('#mqNext').textContent = MQ.idx + 1 >= mqLimit() ? 'Итоги' : 'Дальше';
   $('#mqAsk').hidden = true; $('#mqRes').hidden = false;
   // запоминаем найденные фрукты
-  if (g && km === 0) LS.set('fruitSeen', [...new Set([...LS.get('fruitSeen', []), item.id])]);
+  if (g && km === 0 && MQ.kind === 'fruit') LS.set('fruitSeen', [...new Set([...LS.get('fruitSeen', []), item.id])]);
   $('#mqNext').focus({ preventScroll: true });
 }
 function mqPad() {
@@ -1758,7 +1786,8 @@ function endMQ() {
   $('#mqEndScore').textContent = MQ.score.toLocaleString('ru-RU');
   const names = MQ.results.filter(r => r.tr === 'name').length, rels = MQ.results.filter(r => r.tr === 'rel').length;
   const total = (window.FRUITS || []).length;
-  $('#mqSum').innerHTML = `🍍 Угадано мест: <b>${MQ.results.filter(r => r.km === 0).length}</b> · названий: <b>${names}</b> · родства: <b>${rels}</b><br>Всего найдено фруктов: <b>${LS.get('fruitSeen', []).length}</b> из ${total}`;
+  if (MQ.kind === 'car') $('#mqSum').innerHTML = `🚗 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
+  else $('#mqSum').innerHTML = `🍍 Угадано мест: <b>${MQ.results.filter(r => r.km === 0).length}</b> · названий: <b>${names}</b> · родства: <b>${rels}</b><br>Всего найдено фруктов: <b>${LS.get('fruitSeen', []).length}</b> из ${total}`;
   $('#mqList').innerHTML = MQ.results.map(r => `<li class="${r.km === 0 ? 'ok' : 'bad'}"><span>${esc(r.item.name)}</span><b>${r.pts.toLocaleString('ru-RU')}</b></li>`).join('')
     || '<li><span>Ни одного ответа.</span></li>';
 }
