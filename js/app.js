@@ -92,7 +92,7 @@ const cfg = {
   diff: LS.get('diff', 'standard'),
   unlimR: LS.get('unlimR', false),
   unlimT: LS.get('unlimT', false),
-  key: LS.get('key', ''),
+  key: LS.get('key', '') || (window.GEO_CONFIG?.googleKey || ''),
 };
 if (!DIFFS.some(d => d.id === cfg.diff)) cfg.diff = 'standard';
 
@@ -228,16 +228,32 @@ async function genKeyOnce(diff) {
     if (Math.random() < .3) { const c = rnd(G.geographer); target = offsetKm({ lat: c[0], lng: c[1] }, 25); radius = 10000; cc = c[2]; }
     else { const b = wrnd(G.boxGeographer); target = { lat: b[1] + Math.random() * (b[3] - b[1]), lng: b[2] + Math.random() * (b[4] - b[2]) }; radius = 50000; cc = b[0]; }
   }
-  const { data } = await sv.getPanorama({
-    location: target, radius,
-    source: gm.StreetViewSource.OUTDOOR,
-    preference: gm.StreetViewPreference.NEAREST,
-  });
-  // Отсекаем любительские сферы — нужны «машинные» панорамы Google
-  if (!lm && !/google/i.test(data.copyright || '')) throw new Error('not google');
+  const data = await findOfficialPano(target, radius);
   const ll = data.location.latLng;
   const heading = lm ? gm.geometry.spherical.computeHeading(ll, new gm.LatLng(target.lat, target.lng)) : Math.random() * 360;
   return { lat: ll.lat(), lng: ll.lng(), pano: data.location.pano, heading, cc, name: lm ? name : null, landmark: lm, country: lm ? regionName(cc) : null };
+}
+
+// Ищем только «настоящие» панорамы Google (снятые машиной), по которым можно ходить.
+// Пользовательские сферы (голубые кружки на картах Google) отбрасываем.
+function isOfficial(data) {
+  return /google/i.test(data?.copyright || '') && (data?.links?.length || 0) > 0;
+}
+async function findOfficialPano(location, radius) {
+  const SRC = gm.StreetViewSource;
+  const source = SRC.GOOGLE || SRC.OUTDOOR;
+  const tries = [
+    { radius, preference: gm.StreetViewPreference.NEAREST },
+    { radius, preference: gm.StreetViewPreference.BEST },
+    { radius: radius * 3, preference: gm.StreetViewPreference.BEST },
+  ];
+  for (const t of tries) {
+    try {
+      const { data } = await sv.getPanorama({ location, source, ...t });
+      if (isOfficial(data)) return data;
+    } catch { /* здесь нет панорам — пробуем шире */ }
+  }
+  throw new Error('no official pano');
 }
 
 async function genLocation(diff, used) {
@@ -323,7 +339,14 @@ function openSetup(mode) {
 /* ================== Игра ================== */
 let gmap, guessMarker, hintLayer;
 
+let warnedNoKey = false;
 function startGame() {
+  googleReady.then(() => {
+    if (!useKey() && !panoBlocked && !warnedNoKey) {
+      warnedNoKey = true;
+      toast('Без ключа Google названия улиц на стрелках скрыть нельзя — добавь ключ в «Настройках»');
+    }
+  });
   S.rounds = []; S.total = 0; S.idx = -1; S.used = []; S.hintsSpent = [];
   show('game');
   if (!gmap) {
@@ -366,6 +389,9 @@ async function nextRound() {
       const p = S.preset[S.idx];
       loc = { lat: p[0], lng: p[1], heading: p[2] || 0, cc: p[3] || null };
       await googleReady;
+      if (useKey()) {
+        try { const data = await findOfficialPano({ lat: loc.lat, lng: loc.lng }, 100); loc.pano = data.location.pano; } catch { /* покажем по координатам */ }
+      }
       await googleReachable;
     } else {
       await googleReachable;
@@ -613,19 +639,19 @@ async function pickCandidate(ll) {
   let hasPano = true;
   if (useKey()) {
     try {
-      const { data } = await sv.getPanorama({ location: ll, radius: d === 'landmarks' ? 200 : 1000, source: gm.StreetViewSource.OUTDOOR, preference: gm.StreetViewPreference.NEAREST });
+      const data = await findOfficialPano(ll, d === 'landmarks' ? 200 : 1000);
       if (seq !== checkSeq) return;
       const p = data.location.latLng;
       cand.lat = p.lat(); cand.lng = p.lng();
       cand.heading = d === 'landmarks' ? gm.geometry.spherical.computeHeading(p, new gm.LatLng(ll.lat, ll.lng)) : 0;
       candMarker.setLatLng([cand.lat, cand.lng]);
       showPreview(cand, data.location.pano);
-      checks.push(['ok', 'Панорама Google найдена — точку передвинули на дорогу']);
+      checks.push(['ok', 'Панорама Google найдена, по ней можно ходить. Точку передвинули на дорогу.']);
     } catch {
       if (seq !== checkSeq) return;
       hasPano = false;
       $('#bprev').innerHTML = '<p>Здесь нет панорам Google</p>';
-      checks.push(['bad', 'Рядом нет панорам Google Street View. Кликни ближе к дороге — на карте это обычно населённые пункты и трассы.']);
+      checks.push(['bad', 'Рядом нет панорам Google Street View, по которым можно ходить (пользовательские фото-сферы не подходят). Кликни ближе к дороге — на карте это обычно населённые пункты и трассы.']);
     }
   } else {
     showPreview(cand);
