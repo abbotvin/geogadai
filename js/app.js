@@ -102,12 +102,40 @@ const TIPS = {
   standard: ['Смесь лёгкого и среднего: города, пригороды, трассы у деревень.', 'Можно и центр небольшого города.', 'Без глухих лесов, пустынь и бескрайних полей.'],
 };
 
+/* ================== Регионы ================== */
+const REGIONS = [
+  ['world', 'Весь мир'], ['ru', 'Россия'], ['Европа', 'Европа'], ['Азия', 'Азия'], ['Африка', 'Африка'],
+  ['Северная Америка', 'Северная Америка'], ['Южная Америка', 'Южная Америка'], ['Океания', 'Океания'],
+];
+const regionLabel = id => (REGIONS.find(r => r[0] === id) || REGIONS[0])[1];
+
+/* ================== Передвижение ================== */
+const MOVES = {
+  move: { name: 'Можно ходить', note: 'Гуляй по улицам, крути головой, приближай — как в обычной игре.' },
+  nm: { name: 'Без движения', note: 'Можно крутить головой и приближать, но ходить нельзя.' },
+  nmpz: { name: 'Застывший кадр', note: 'Одна неподвижная картинка: ни ходить, ни вертеться, ни приближать. Самый хардкор.' },
+};
+
+/* ================== Факты о странах ================== */
+const C = window.COUNTRIES;
+const countryName = cc => C.names[cc] || regionName(cc);
+function factFor(cc) {
+  cc = (cc || '').toLowerCase();
+  if (!cc) return '';
+  const cap = C.capitals[cc];
+  const drive = C.left.has(cc) ? 'левостороннее' : 'правостороннее';
+  return `${countryName(cc)}: движение ${drive}${cap ? `, столица — ${cap}` : ''}. ${C.facts[cc] || ''}`.trim();
+}
+
 /* ================== Состояние ================== */
 const cfg = {
   diff: LS.get('diff', 'standard'),
   unlimR: LS.get('unlimR', false),
   unlimT: LS.get('unlimT', false),
   key: LS.get('key', '') || (window.GEO_CONFIG?.googleKey || ''),
+  kind: LS.get('kind', 'pano'),       // pano | flag | capital
+  region: LS.get('region', 'world'),  // world | ru | название части света
+  move: LS.get('move', 'move'),       // move | nm | nmpz
 };
 if (!DIFFS.some(d => d.id === cfg.diff)) cfg.diff = 'standard';
 
@@ -118,6 +146,7 @@ const S = {
   challengeDiff: null,
   challengeTime: null,
   city: null,            // {lat, lng, r, name} — задание внутри одного города
+  challengeMove: 'move',
   rounds: [],
   total: 0,
   idx: -1,
@@ -216,9 +245,27 @@ async function ensureInfo(loc) {
 }
 
 /* ================== Генерация мест ================== */
+const curRegion = () => (S.preset || S.mode === 'friend') ? 'world' : cfg.region;
+function inRegion(cc, lat, lng) {
+  const r = curRegion();
+  if (r === 'world') return true;
+  if (r === 'ru') return cc === 'ru';
+  return continentOf({ cc, lat, lng }) === r;
+}
+function regionLists() {
+  const f = a => a.filter(p => inRegion(p[2], p[0], p[1]));
+  const fb = a => a.filter(b => inRegion(b[0], (b[1] + b[3]) / 2, (b[2] + b[4]) / 2));
+  const any = f([...G.landmarks, ...G.easy, ...G.medium, ...G.geographer]);
+  const pick = a => { const x = f(a); return x.length >= 3 ? x : (any.length ? any : a); };
+  return {
+    landmarks: pick(G.landmarks), easy: pick(G.easy), medium: pick(G.medium), geographer: pick(G.geographer),
+    boxMedium: fb(G.boxMedium), boxGeographer: fb(G.boxGeographer),
+  };
+}
 function poolFor(diff) {
-  if (diff === 'standard') return [...G.easy, ...G.medium];
-  return G[diff] || G.easy;
+  const R = regionLists();
+  if (diff === 'standard') return [...R.easy, ...R.medium];
+  return R[diff] || R.easy;
 }
 function tooClose(loc, used) { return used.some(u => haversine(u, loc) < 50); }
 
@@ -233,16 +280,17 @@ function pickCurated(diff, used) {
 async function genKeyOnce(diff) {
   const kind = diff === 'standard' ? (Math.random() < .5 ? 'easy' : 'medium') : diff;
   let target, radius, cc = null, name = null, lm = false;
+  const R = regionLists();
   if (kind === 'landmarks') {
-    const c = rnd(G.landmarks); target = { lat: c[0], lng: c[1] }; radius = 250; cc = c[2]; name = c[3]; lm = true;
+    const c = rnd(R.landmarks); target = { lat: c[0], lng: c[1] }; radius = 250; cc = c[2]; name = c[3]; lm = true;
   } else if (kind === 'easy') {
-    const c = rnd(G.easy); target = offsetKm({ lat: c[0], lng: c[1] }, 2.5); radius = 800; cc = c[2];
+    const c = rnd(R.easy); target = offsetKm({ lat: c[0], lng: c[1] }, 2.5); radius = 800; cc = c[2];
   } else if (kind === 'medium') {
-    if (Math.random() < .4) { const c = rnd(G.medium); target = offsetKm({ lat: c[0], lng: c[1] }, 8); radius = 3000; cc = c[2]; }
-    else { const b = wrnd(G.boxMedium); target = { lat: b[1] + Math.random() * (b[3] - b[1]), lng: b[2] + Math.random() * (b[4] - b[2]) }; radius = 15000; cc = b[0]; }
+    if (Math.random() < .4 || !R.boxMedium.length) { const c = rnd(R.medium); target = offsetKm({ lat: c[0], lng: c[1] }, 8); radius = 3000; cc = c[2]; }
+    else { const b = wrnd(R.boxMedium); target = { lat: b[1] + Math.random() * (b[3] - b[1]), lng: b[2] + Math.random() * (b[4] - b[2]) }; radius = 15000; cc = b[0]; }
   } else {
-    if (Math.random() < .3) { const c = rnd(G.geographer); target = offsetKm({ lat: c[0], lng: c[1] }, 25); radius = 10000; cc = c[2]; }
-    else { const b = wrnd(G.boxGeographer); target = { lat: b[1] + Math.random() * (b[3] - b[1]), lng: b[2] + Math.random() * (b[4] - b[2]) }; radius = 50000; cc = b[0]; }
+    if (Math.random() < .3 || !R.boxGeographer.length) { const c = rnd(R.geographer); target = offsetKm({ lat: c[0], lng: c[1] }, 25); radius = 10000; cc = c[2]; }
+    else { const b = wrnd(R.boxGeographer); target = { lat: b[1] + Math.random() * (b[3] - b[1]), lng: b[2] + Math.random() * (b[4] - b[2]) }; radius = 50000; cc = b[0]; }
   }
   const data = await findOfficialPano(target, radius);
   const ll = data.location.latLng;
@@ -338,19 +386,40 @@ function renderLevels() {
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
 }
 
-function openSetup(mode) {
+function openSetup(mode, kind) {
   S.mode = mode;
   S.preset = null;
   S.city = null;
-  $('#setupTitle').textContent = mode === 'friend' ? 'Загадать другу' : 'Стандартная игра';
-  $('#setupSub').textContent = mode === 'friend'
-    ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
-    : 'Выбери сложность и правила. Места игра подберёт сама.';
-  $('#unlimRHint').textContent = mode === 'friend' ? 'Обычно — 4 места. С безлимитом — сколько захочешь' : 'Обычно — 4 раунда';
-  $('#startBtn').textContent = mode === 'friend' ? 'Выбрать места' : 'Начать игру';
+  if (kind) { cfg.kind = kind; LS.set('kind', kind); }
+  if (mode === 'friend') cfg.kind = 'pano';
+  $$('input[name=kind]').forEach(r => { r.checked = r.value === cfg.kind; });
+  $$('input[name=move]').forEach(r => { r.checked = r.value === cfg.move; });
   $('#unlimR').checked = cfg.unlimR;
   $('#unlimT').checked = cfg.unlimT;
+  refreshSetup();
   show('setup');
+}
+
+function refreshSetup() {
+  const friend = S.mode === 'friend';
+  const quiz = !friend && cfg.kind !== 'pano';
+  if (quiz && cfg.region === 'ru') cfg.region = 'world';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  $('#setupSub').textContent = friend
+    ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
+    : quiz ? 'Выбери континент или весь мир. На каждый вопрос — 4 варианта ответа.'
+      : 'Выбери сложность, регион и правила. Места игра подберёт сама.';
+  $('#kindBlock').hidden = friend;
+  $('#diffBlock').hidden = quiz;
+  $('#regionBlock').hidden = friend;
+  $('#moveBlock').hidden = quiz;
+  $('#regionPills').innerHTML = REGIONS.filter(r => !(quiz && r[0] === 'ru')).map(r => `
+    <label><input type="radio" name="region" value="${esc(r[0])}" ${r[0] === cfg.region ? 'checked' : ''}><span>${esc(r[1])}</span></label>`).join('');
+  $('#moveNote').textContent = MOVES[cfg.move].note + (cfg.move === 'nm' && !useKey() ? ' Без ключа Google работает как «Застывший кадр».' : '');
+  $('#unlimRTitle').textContent = friend ? 'Безлимит мест' : quiz ? 'Безлимит вопросов' : 'Безлимит раундов';
+  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  $('#unlimTHint').textContent = quiz ? 'Обычно — 20 секунд на вопрос' : 'Обычно — 2:30 на раунд';
+  $('#startBtn').textContent = friend ? 'Выбрать места' : quiz ? 'Начать викторину' : 'Начать игру';
 }
 
 /* ================== Игра ================== */
@@ -452,12 +521,30 @@ async function nextRound() {
   S.busy = false;
 }
 
+let warnedNm = false;
+function curMove() {
+  const m = S.preset ? (S.challengeMove || 'move') : cfg.move;
+  if (m === 'nm' && !useKey()) {
+    if (!warnedNm && !panoBlocked) { warnedNm = true; toast('Без ключа Google «Без движения» работает как «Застывший кадр»'); }
+    return 'nmpz';
+  }
+  return m;
+}
+const moveOpts = m => ({
+  linksControl: m === 'move', clickToGo: m === 'move', keyboardShortcuts: m === 'move',
+  panControl: m !== 'nmpz', zoomControl: m !== 'nmpz', scrollwheel: m !== 'nmpz', disableDoubleClickZoom: m !== 'move',
+});
+
 function showPano(loc) {
   const div = $('#pano'), fr = $('#panoFrame');
+  const m = curMove();
+  $('#panoLock').hidden = m !== 'nmpz';
+  $('#toStart').hidden = m === 'nmpz';
   if (useKey()) {
     fr.hidden = true; fr.src = 'about:blank'; div.hidden = false;
     div.querySelector('.blocked')?.remove();
     if (!pano) pano = new gm.StreetViewPanorama(div, PANO_OPTS());
+    pano.setOptions(moveOpts(m));
     if (loc.pano) pano.setPano(loc.pano); else pano.setPosition({ lat: loc.lat, lng: loc.lng });
     pano.setPov({ heading: loc.heading || 0, pitch: 0 });
     pano.setZoom(0);
@@ -615,6 +702,9 @@ function showResult(r) {
     : (r.timeout ? 'Время вышло, точка не поставлена' : 'Точка не поставлена');
   const place = [r.loc.name, r.loc.country].filter(Boolean).join(', ');
   $('#rPlace').textContent = place ? `Это было: ${place}` : '';
+  const fact = S.city ? '' : factFor(r.loc.cc);
+  $('#rFact').hidden = !fact;
+  $('#rFact').innerHTML = fact ? `<b>Знаешь ли ты?</b> ${esc(fact)}` : '';
   const last = S.idx + 1 >= limit;
   $('#nextBtn').textContent = last ? 'Итоги игры' : 'Следующий раунд';
   $('#endBtn').hidden = !(limit === Infinity);
@@ -664,6 +754,102 @@ const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 
 function openMobileMap(open) {
   $('#guessBox').classList.toggle('open', open);
   if (open) setTimeout(() => gmap.invalidateSize(), 50);
+}
+
+/* ================== Викторина: флаги и столицы ================== */
+const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world' };
+const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const flagSrc = cc => `flags/${cc}.svg`;
+
+function startQuiz() {
+  Q.kind = cfg.kind;
+  Q.region = cfg.region === 'ru' ? 'world' : cfg.region;
+  const all = Object.keys(C.capitals).concat(Q.kind === 'flag' ? ['il'] : []);
+  Q.pool = all.filter(cc => Q.region === 'world' || C.region(cc).includes(Q.region));
+  Q.all = all;
+  Q.order = shuffle(Q.pool);
+  Q.limit = cfg.unlimR ? Infinity : Math.min(10, Q.pool.length);
+  Q.idx = -1; Q.score = 0; Q.mistakes = []; Q.done = 0;
+  $('#qPlay').hidden = false; $('#qEnd').hidden = true;
+  show('quiz');
+  nextQ();
+}
+
+function nextQ() {
+  clearInterval(Q.timer);
+  Q.idx++;
+  if (Q.idx >= Q.limit) { endQuiz(); return; }
+  if (Q.idx > 0 && Q.idx % Q.order.length === 0) Q.order = shuffle(Q.pool);
+  const cc = Q.order[Q.idx % Q.order.length];
+  Q.cc = cc; Q.answered = false;
+  const label = c => Q.kind === 'flag' ? countryName(c) : C.capitals[c];
+  const src = Q.pool.length >= 4 ? Q.pool : Q.all;
+  const others = shuffle(src.filter(c => c !== cc && C.capitals[c] && label(c) !== label(cc))).slice(0, 3);
+  Q.opts = shuffle([cc, ...others]);
+  $('#qProg').textContent = `${Q.idx + 1}${Q.limit === Infinity ? '' : ' / ' + Q.limit}`;
+  $('#qScore').textContent = Q.score;
+  if (Q.kind === 'flag') {
+    $('#qAsk').textContent = 'Чей это флаг?';
+    $('#qFlag').src = flagSrc(cc); $('#qFlag').hidden = false; $('#qName').hidden = true;
+  } else {
+    $('#qAsk').textContent = 'Какая столица у страны';
+    $('#qName').textContent = countryName(cc); $('#qName').hidden = false; $('#qFlag').hidden = true;
+  }
+  $('#qOpts').innerHTML = Q.opts.map((c, i) => `<button class="q-opt" type="button" data-i="${i}">${esc(label(c))}</button>`).join('');
+  $('#qFact').hidden = true; $('#qNext').hidden = true;
+  const el = $('#qTimer');
+  el.classList.remove('low');
+  if (cfg.unlimT) { el.textContent = '∞'; return; }
+  const deadline = Date.now() + 20000;
+  const tick = () => {
+    const left = Math.max(0, (deadline - Date.now()) / 1000);
+    el.textContent = fmtTime(Math.ceil(left));
+    el.classList.toggle('low', left <= 5);
+    if (left <= 0) answerQ(-1);
+  };
+  tick();
+  Q.timer = setInterval(tick, 250);
+}
+
+function answerQ(i) {
+  if (Q.answered) return;
+  Q.answered = true;
+  clearInterval(Q.timer);
+  const right = Q.opts.indexOf(Q.cc);
+  $$('#qOpts .q-opt').forEach((b, k) => {
+    b.disabled = true;
+    if (k === right) b.classList.add('right');
+    else if (k === i) b.classList.add('wrong');
+  });
+  Q.done++;
+  if (i === right) Q.score++;
+  else Q.mistakes.push({ cc: Q.cc, chosen: i >= 0 ? Q.opts[i] : null });
+  $('#qScore').textContent = Q.score;
+  const f = factFor(Q.cc);
+  $('#qFact').innerHTML = `<b>${i === right ? 'Верно!' : i < 0 ? 'Время вышло.' : 'Не угадал.'}</b> ${esc(f)}`;
+  $('#qFact').hidden = false;
+  $('#qNext').hidden = false;
+  $('#qNext').textContent = Q.idx + 1 >= Q.limit ? 'Итоги' : 'Дальше';
+  $('#qNext').focus({ preventScroll: true });
+}
+
+function endQuiz() {
+  clearInterval(Q.timer);
+  const n = Q.done;
+  $('#qPlay').hidden = true; $('#qEnd').hidden = false;
+  $('#qEndSub').textContent = `${Q.kind === 'flag' ? 'Флаги' : 'Столицы'} · ${regionLabel(Q.region)}`;
+  $('#qEndScore').textContent = Q.score;
+  $('#qEndMax').textContent = n;
+  const pct = n ? Q.score / n : 0;
+  $('#qEndVerdict').textContent = !n ? 'Ни одного вопроса не отвечено.'
+    : pct === 1 ? 'Идеально! Ни одной ошибки.'
+      : pct >= .7 ? 'Отличный результат!'
+        : pct >= .4 ? 'Неплохо — ещё пара попыток, и будет лучше.'
+          : 'Есть куда расти. Посмотри ошибки ниже и попробуй ещё раз.';
+  $('#qMistakesTitle').hidden = !Q.mistakes.length;
+  $('#qMistakes').innerHTML = Q.mistakes.map(m => `
+    <li><img src="${flagSrc(m.cc)}" alt=""><span><b>${esc(countryName(m.cc))}</b> — ${esc(C.capitals[m.cc] || '')}
+      <small>${m.chosen ? 'Твой ответ: ' + esc(Q.kind === 'flag' ? countryName(m.chosen) : C.capitals[m.chosen]) : 'Время вышло'}</small></span></li>`).join('');
 }
 
 /* ================== Загадать другу ================== */
@@ -743,14 +929,14 @@ async function onBuilderClick(ll) {
   if (area === 'city' && haversine(bCity, ll) > bCity.r) { toast('Это за пределами выбранного города'); return; }
   pickCandidate(ll);
 }
-const placeLimit = () => cfg.unlimR ? Infinity : 4;
+const placeLimit = () => cfg.unlimR ? Infinity : 5;
 
 function setCheck(list) {
   $('#checks').innerHTML = list.map(c => `<div class="check ${c[0]}">${esc(c[1])}</div>`).join('');
 }
 
 async function pickCandidate(ll) {
-  if (places.length >= placeLimit()) { toast('Все 4 места уже выбраны. Удали одно или включи безлимит.'); return; }
+  if (places.length >= placeLimit()) { toast(`Все ${placeLimit()} мест уже выбраны. Удали одно или включи безлимит.`); return; }
   const seq = ++checkSeq;
   const d = curDiffBuilder();
   cand = { lat: ll.lat, lng: ll.lng, heading: 0, cc: null, label: '' };
@@ -870,7 +1056,9 @@ function renderPlaces() {
   $('#places').innerHTML = html;
   bLayer.clearLayers();
   places.forEach((p, i) => L.marker([p.lat, p.lng], { icon: pinIcon('pin-num', String(i + 1)) }).addTo(bLayer));
-  $('#makeLink').disabled = lim === Infinity ? places.length < 1 : places.length !== lim;
+  const ready = lim === Infinity ? places.length >= 1 : places.length === lim;
+  $('#makeLink').disabled = !ready;
+  $('#handOff').disabled = !ready;
 }
 
 function addCandidate() {
@@ -884,7 +1072,7 @@ function addCandidate() {
   $('#checks').innerHTML = '';
   $('#bprev').innerHTML = '<p>Место добавлено! Выбери следующее.</p>';
   prevPano = null;
-  $('#bHint').textContent = places.length >= placeLimit() ? 'Все места выбраны — получай ссылку' : 'Кликни по карте, чтобы выбрать ещё место';
+  $('#bHint').textContent = places.length >= placeLimit() ? 'Все места выбраны — передай устройство другу' : 'Кликни по карте, чтобы выбрать ещё место';
   renderPlaces();
 }
 
@@ -907,15 +1095,19 @@ function decode(str) {
 }
 
 let lastChallenge = null;
-function makeLink() {
+function buildChallenge() {
   const name = $('#creatorName').value.trim().slice(0, 30);
   LS.set('name', name);
   const ch = {
-    v: 1, d: cfg.diff, t: cfg.unlimT ? 0 : 150, n: name,
+    v: 1, d: cfg.diff, t: cfg.unlimT ? 0 : 150, n: name, m: cfg.move,
     l: places.map(p => [+p.lat.toFixed(5), +p.lng.toFixed(5), Math.round(p.heading || 0), p.cc || '', p.district || '']),
   };
   if (area === 'city' && bCity) ch.z = [+bCity.lat.toFixed(5), +bCity.lng.toFixed(5), bCity.r, bCity.name];
   lastChallenge = ch;
+  return ch;
+}
+function makeLink() {
+  const ch = buildChallenge();
   const url = (panoBlocked ? ARTIFACT_URL : location.href.split('#')[0]) + '#c-' + encode(ch);
   $('#shareLink').value = url;
   show('share');
@@ -927,16 +1119,19 @@ function loadChallenge(ch) {
   S.creator = ch.n || '';
   S.challengeDiff = DIFFS.some(d => d.id === ch.d) ? ch.d : 'standard';
   S.challengeTime = +ch.t || 0;
+  S.challengeMove = MOVES[ch.m] ? ch.m : 'move';
   S.city = Array.isArray(ch.z) ? { lat: +ch.z[0], lng: +ch.z[1], r: +ch.z[2] || 10, name: ch.z[3] || '' } : null;
 }
 
-function openInvite(ch) {
+function openInvite(ch, handoff = false) {
   loadChallenge(ch);
   const n = ch.l.length;
   $('#inviteTitle').textContent = ch.n ? `${ch.n} загадывает тебе места!` : 'Тебе загадали места!';
   const where = S.city ? `в городе ${S.city.name || ''}`.trim() : `уровень «${diffName(S.challengeDiff)}»`;
   const goal = S.city ? 'Найди их на карте города!' : 'Найди их на карте мира!';
-  $('#inviteSub').textContent = `${n} ${plural(n, 'место', 'места', 'мест')} · ${where} · ${S.challengeTime ? fmtTime(S.challengeTime) + ' на раунд' : 'без лимита времени'}. ${goal}`;
+  const moveTxt = S.challengeMove === 'move' ? '' : ` · ${MOVES[S.challengeMove].name.toLowerCase()}`;
+  $('#inviteSub').textContent = `${handoff ? 'Когда друг возьмёт устройство, пусть нажмёт «Начать». ' : ''}${n} ${plural(n, 'место', 'места', 'мест')} · ${where} · ${S.challengeTime ? fmtTime(S.challengeTime) + ' на раунд' : 'без лимита времени'}${moveTxt}. ${goal}`;
+  if (handoff) $('#inviteTitle').textContent = 'Передай устройство другу';
   show('invite');
 }
 
@@ -954,7 +1149,10 @@ renderLevels();
 updateBadge();
 googleReady.then(updateBadge);
 
-$$('[data-mode]').forEach(b => b.addEventListener('click', () => openSetup(b.dataset.mode)));
+$$('[data-mode]').forEach(b => b.addEventListener('click', () => openSetup(b.dataset.mode, b.dataset.mode === 'standard' ? (b.dataset.kind || 'pano') : null)));
+$$('input[name=kind]').forEach(r => r.addEventListener('change', () => { cfg.kind = r.value; LS.set('kind', cfg.kind); refreshSetup(); }));
+$$('input[name=move]').forEach(r => r.addEventListener('change', () => { cfg.move = r.value; LS.set('move', cfg.move); refreshSetup(); }));
+$('#regionPills').addEventListener('change', e => { if (e.target.name === 'region') { cfg.region = e.target.value; LS.set('region', cfg.region); } });
 document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
   if (!go) return;
@@ -972,8 +1170,14 @@ $('#startBtn').addEventListener('click', () => {
   if (S.mode === 'friend') {
     if (places.length > placeLimit()) places = places.slice(0, placeLimit());
     openBuilder();
-  } else { S.preset = null; startGame(); }
+  } else if (cfg.kind !== 'pano') { startQuiz(); }
+  else { S.preset = null; startGame(); }
 });
+$('#qOpts').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) answerQ(+b.dataset.i); });
+$('#qNext').addEventListener('click', () => nextQ());
+$('#qQuit').addEventListener('click', () => endQuiz());
+$('#qAgain').addEventListener('click', () => startQuiz());
+$('#handOff').addEventListener('click', () => openInvite(buildChallenge(), true));
 
 // Игра
 $('#guessBtn').addEventListener('click', () => submitGuess(false));

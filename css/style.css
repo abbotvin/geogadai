@@ -296,3 +296,62 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 .blocked p { max-width: 46ch; margin: 0; opacity: .9; }
 .bprev .blocked { padding: 14px; font-size: 13px; align-content: center; }
 .bprev .blocked b { font-size: 15px; }
+
+/* Три режима на главной */
+.mode-grid.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+
+/* Переключатели на экране настройки */
+.seg.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#setup .seg { margin-bottom: 8px; }
+#kindBlock, #regionBlock, #moveBlock, #diffBlock { margin-bottom: 26px; }
+.note { font-size: 14px; opacity: .75; margin: 6px 2px 0; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pills label { cursor: pointer; }
+.pills input { position: absolute; opacity: 0; }
+.pills span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 999px; background: #fff; font-weight: 700; font-size: 15px; border: 2px solid transparent; }
+.pills input:checked + span { background: var(--g5); color: var(--g9); border-color: var(--g7); }
+.pills input:focus-visible + span { outline: 3px solid var(--g5); outline-offset: 2px; }
+
+/* Застывший кадр: панорама не реагирует на касания */
+.pano-lock { position: absolute; inset: 0; z-index: 5; cursor: not-allowed; }
+
+/* Факт после раунда */
+.r-fact { background: rgba(255,255,255,.08); border-left: 4px solid var(--y); border-radius: 10px; padding: 10px 14px; text-align: left; font-size: 15px; margin: 0 auto 16px; max-width: 620px; }
+.r-fact b { color: var(--y); }
+
+/* Викторина */
+.quiz { padding: 20px 0 60px; }
+.q-top { display: flex; align-items: center; gap: 4px; background: var(--g9); color: #fff; border-radius: 16px; padding: 10px 12px 10px 18px; margin-bottom: 18px; border-bottom: 4px solid var(--y); }
+.q-top div { padding: 0 14px; border-left: 1px solid rgba(255,255,255,.15); }
+.q-top div:first-child { border-left: 0; padding-left: 0; }
+.q-top small { display: block; font-size: 12px; opacity: .7; }
+.q-top b { font: 700 18px var(--ff-h); color: var(--y); font-variant-numeric: tabular-nums; }
+.q-top b.low { color: #ff9b8f; }
+.q-top .chip { margin-left: auto; box-shadow: none; background: rgba(255,255,255,.12); }
+.q-card { background: #fff; border-radius: 22px; padding: 26px 20px; text-align: center; margin-bottom: 16px; box-shadow: 0 6px 20px rgba(29,58,0,.08); }
+.q-ask { font-weight: 700; color: var(--g7); margin: 0 0 14px; }
+.q-flag { display: block; width: min(320px, 80%); aspect-ratio: 4 / 3; object-fit: cover; margin: 0 auto; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.18); background: #eee; }
+.q-name { font-size: clamp(26px, 5vw, 40px); margin: 0; }
+.q-total { font-size: clamp(36px, 7vw, 56px); margin: 0 0 8px; }
+.q-total small { font-size: .45em; }
+.q-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.q-opt { font: 700 17px/1.25 var(--ff); min-height: 64px; padding: 12px 14px; border-radius: 16px; border: 3px solid transparent; background: #fff; color: var(--ink); cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; }
+.q-opt:hover:not(:disabled) { border-color: var(--g5); }
+.q-opt:focus-visible { outline: 3px solid var(--g5); outline-offset: 2px; }
+.q-opt:disabled { cursor: default; opacity: .55; }
+.q-opt.right { background: var(--g5); color: var(--g9); border-color: var(--g7); opacity: 1; }
+.q-opt.wrong { background: #ffe1dc; border-color: var(--red); opacity: 1; }
+.q-fact { background: var(--g9); color: #fff; border-radius: 14px; padding: 12px 16px; font-size: 15px; margin: 0 0 14px; }
+.q-fact b { color: var(--y); }
+.q-mistakes { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; }
+.q-mistakes li { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 12px; padding: 10px 14px; }
+.q-mistakes img { width: 48px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; flex: none; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.q-mistakes small { display: block; opacity: .7; }
+@media (max-width: 520px) {
+  .q-opts { grid-template-columns: 1fr; }
+  .q-opt { min-height: 54px; }
+  .q-top div { padding: 0 8px; }
+  .seg.three span { font-size: 13px; }
+}
+.diff b { hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .badge { display: none; } }

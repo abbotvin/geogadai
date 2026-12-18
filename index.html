@@ -36,9 +36,10 @@
           <div class="hero-btns">
             <button class="btn big yellow" data-mode="standard" type="button">Стандартная игра</button>
             <button class="btn big outline" data-mode="friend" type="button">Загадать другу</button>
+            <button class="btn big outline" data-mode="standard" data-kind="flag" type="button">Флаги и столицы</button>
           </div>
           <ul class="facts">
-            <li><b>4</b> раунда</li>
+            <li><b>3</b> режима</li>
             <li><b>2:30</b> на раунд</li>
             <li><b>5</b> подсказок на игру</li>
             <li><b>5000</b> очков максимум</li>
@@ -82,8 +83,8 @@
 
     <div class="modes">
       <div class="wrap">
-        <h2>Два способа играть</h2>
-        <div class="mode-grid">
+        <h2>Три способа играть</h2>
+        <div class="mode-grid three">
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 10v14l9 6" stroke="#1d3a00" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
             <h3>Стандартная игра</h3>
@@ -93,8 +94,14 @@
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 12c-6 0-10 4-10 9 0 7 10 15 10 15s10-8 10-15c0-5-4-9-10-9z" fill="#1d3a00"/><circle cx="24" cy="21" r="3.5" fill="#ffd23f"/></svg></div>
             <h3>Загадать другу</h3>
-            <p>Сам выбираешь места — по всему миру или внутри одного города, например своего. Игра подскажет, подходят ли они, а друг получит ссылку и будет угадывать.</p>
+            <p>Сам выбираешь 5 мест — по всему миру или внутри одного города. Потом передай другу своё устройство или отправь ссылку.</p>
             <button class="btn yellow" data-mode="friend" type="button">Загадать</button>
+          </article>
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M15 12v26" stroke="#1d3a00" stroke-width="3.5" stroke-linecap="round"/><path d="M16 13h17l-3 6 3 6H16z" fill="#1d3a00"/></svg></div>
+            <h3>Флаги и столицы</h3>
+            <p>Угадай страну по флагу или столицу по названию страны. Весь мир или один континент — 4 варианта ответа.</p>
+            <button class="btn yellow" data-mode="standard" data-kind="flag" type="button">Проверить себя</button>
           </article>
         </div>
       </div>
@@ -136,22 +143,48 @@
     <div class="wrap narrow">
       <button class="back" data-go="home" type="button">← Назад</button>
       <h1 id="setupTitle">Стандартная игра</h1>
-      <p class="sub" id="setupSub">Выбери сложность и правила.</p>
+      <p class="sub" id="setupSub">Выбери, что угадываем, и правила.</p>
 
-      <h2 class="h3">Сложность</h2>
-      <div class="diff-grid" id="diffGrid" role="radiogroup" aria-label="Сложность"></div>
+      <div id="kindBlock">
+        <h2 class="h3">Что угадываем</h2>
+        <div class="seg three" role="radiogroup" aria-label="Что угадываем">
+          <label><input type="radio" name="kind" value="pano"><span>Место по панораме</span></label>
+          <label><input type="radio" name="kind" value="flag"><span>Страну по флагу</span></label>
+          <label><input type="radio" name="kind" value="capital"><span>Столицу страны</span></label>
+        </div>
+      </div>
+
+      <div id="diffBlock">
+        <h2 class="h3">Сложность</h2>
+        <div class="diff-grid" id="diffGrid" role="radiogroup" aria-label="Сложность"></div>
+      </div>
+
+      <div id="regionBlock">
+        <h2 class="h3">Где</h2>
+        <div class="pills" id="regionPills" role="radiogroup" aria-label="Регион"></div>
+      </div>
+
+      <div id="moveBlock">
+        <h2 class="h3">Передвижение</h2>
+        <div class="seg three" role="radiogroup" aria-label="Передвижение">
+          <label><input type="radio" name="move" value="move"><span>Можно ходить</span></label>
+          <label><input type="radio" name="move" value="nm"><span>Без движения</span></label>
+          <label><input type="radio" name="move" value="nmpz"><span>Застывший кадр</span></label>
+        </div>
+        <p class="note" id="moveNote"></p>
+      </div>
 
       <h2 class="h3">Правила</h2>
       <div class="toggles">
         <label class="toggle">
           <input type="checkbox" id="unlimR">
           <span class="sw" aria-hidden="true"></span>
-          <span><b>Безлимит раундов</b><small id="unlimRHint">Обычно — 4 раунда</small></span>
+          <span><b id="unlimRTitle">Безлимит раундов</b><small id="unlimRHint">Обычно — 4 раунда</small></span>
         </label>
         <label class="toggle">
           <input type="checkbox" id="unlimT">
           <span class="sw" aria-hidden="true"></span>
-          <span><b>Безлимит времени</b><small>Обычно — 2:30 на раунд</small></span>
+          <span><b>Безлимит времени</b><small id="unlimTHint">Обычно — 2:30 на раунд</small></span>
         </label>
       </div>
 
@@ -198,7 +231,7 @@
         </div>
         <div class="checks" id="checks"></div>
         <button class="btn green wide" id="addPlace" type="button" disabled>Добавить место</button>
-        <h3 class="row-h"><span>Загаданные места</span><span class="count" id="placeCount">0 / 4</span></h3>
+        <h3 class="row-h"><span>Загаданные места</span><span class="count" id="placeCount">0 / 5</span></h3>
         <ol class="places" id="places"></ol>
 
         <h2 class="step"><i>3</i> Отправь другу</h2>
@@ -206,7 +239,8 @@
           <span>Твоё имя (увидит друг)</span>
           <input id="creatorName" type="text" maxlength="30" placeholder="Например, Вика">
         </label>
-        <button class="btn big yellow wide" id="makeLink" type="button" disabled>Получить ссылку</button>
+        <button class="btn big yellow wide" id="handOff" type="button" disabled>Передать устройство другу</button>
+        <button class="btn outline-dark wide" id="makeLink" type="button" disabled>Или получить ссылку</button>
       </aside>
     </div>
   </section>
@@ -240,6 +274,7 @@
   <!-- ИГРА -->
   <section class="screen game" id="game" hidden>
     <div id="pano" class="pano"></div>
+    <div id="panoLock" class="pano-lock" hidden></div>
     <iframe id="panoFrame" class="pano" title="Панорама" allowfullscreen referrerpolicy="no-referrer-when-downgrade" hidden></iframe>
 
     <div class="hud">
@@ -277,6 +312,41 @@
     </div>
   </section>
 
+  <!-- ВИКТОРИНА: ФЛАГИ И СТОЛИЦЫ -->
+  <section class="screen quiz" id="quiz" hidden>
+    <div class="wrap narrow">
+      <div class="q-top">
+        <div><small>Вопрос</small><b id="qProg">1 / 10</b></div>
+        <div><small>Верно</small><b id="qScore">0</b></div>
+        <div><small>Время</small><b id="qTimer">0:20</b></div>
+        <button class="chip dark" id="qQuit" type="button">Закончить</button>
+      </div>
+      <div id="qPlay">
+        <div class="q-card">
+          <p class="q-ask" id="qAsk">Чей это флаг?</p>
+          <img class="q-flag" id="qFlag" alt="Флаг" hidden>
+          <h2 class="q-name" id="qName" hidden></h2>
+        </div>
+        <div class="q-opts" id="qOpts"></div>
+        <p class="q-fact" id="qFact" hidden></p>
+        <button class="btn big yellow wide" id="qNext" type="button" hidden>Дальше</button>
+      </div>
+      <div id="qEnd" hidden>
+        <div class="q-card">
+          <p class="q-ask" id="qEndSub">Итог</p>
+          <h2 class="q-total"><span id="qEndScore">0</span> <small>из <span id="qEndMax">10</span></small></h2>
+          <p id="qEndVerdict"></p>
+        </div>
+        <h3 class="h3" id="qMistakesTitle">Ошибки</h3>
+        <ul class="q-mistakes" id="qMistakes"></ul>
+        <div class="hero-btns">
+          <button class="btn yellow" id="qAgain" type="button">Ещё раз</button>
+          <button class="btn outline-dark" data-go="home" type="button">Меню</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- РЕЗУЛЬТАТ РАУНДА -->
   <section class="screen result" id="result" hidden>
     <div id="rmap" class="map rmap"></div>
@@ -287,6 +357,7 @@
         <div class="bar"><span id="rBar"></span></div>
         <p class="r-dist" id="rDist"></p>
         <p class="r-place" id="rPlace"></p>
+        <p class="r-fact" id="rFact" hidden></p>
         <div class="r-btns">
           <button class="btn big yellow" id="nextBtn" type="button">Следующий раунд</button>
           <button class="btn outline" id="endBtn" type="button" hidden>Завершить игру</button>
@@ -342,6 +413,7 @@
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script src="js/config.js"></script>
 <script src="js/data.js"></script>
+<script src="js/countries.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
