@@ -122,9 +122,8 @@ const countryName = cc => C.names[cc] || regionName(cc);
 function factFor(cc) {
   cc = (cc || '').toLowerCase();
   if (!cc) return '';
-  const cap = C.capitals[cc];
-  const drive = C.left.has(cc) ? 'левостороннее' : 'правостороннее';
-  return `${countryName(cc)}: движение ${drive}${cap ? `, столица — ${cap}` : ''}. ${C.facts[cc] || ''}`.trim();
+  const T = window.TRIVIA || { trivia: {} };
+  return `${countryName(cc)}. ${T.trivia[cc] || C.facts[cc] || ''}`.trim();
 }
 
 /* ================== Состояние ================== */
@@ -167,9 +166,10 @@ const curDiff = () => S.preset ? S.challengeDiff : cfg.diff;
 
 /* ================== Экраны ================== */
 const maps = {};
+window.ggMaps = maps; // для автотестов
 function show(id) {
   $$('.screen').forEach(s => { s.hidden = s.id !== id; });
-  document.body.classList.toggle('in-game', ['game', 'result'].includes(id));
+  document.body.classList.toggle('in-game', ['game', 'result', 'circles'].includes(id));
   window.scrollTo(0, 0);
   requestAnimationFrame(() => Object.values(maps).forEach(m => m.invalidateSize()));
 }
@@ -394,6 +394,7 @@ function openSetup(mode, kind) {
   S.city = null;
   if (kind) { cfg.kind = kind; LS.set('kind', kind); }
   if (mode === 'friend') cfg.kind = 'pano';
+  if (mode === 'circles') { $('#unlimR').checked = cfg.unlimR; $('#unlimT').checked = cfg.unlimT; refreshSetup(); show('setup'); return; }
   $$('input[name=kind]').forEach(r => { r.checked = r.value === cfg.kind; });
   $$('input[name=move]').forEach(r => { r.checked = r.value === cfg.move; });
   $('#unlimR').checked = cfg.unlimR;
@@ -403,6 +404,16 @@ function openSetup(mode, kind) {
 }
 
 function refreshSetup() {
+  if (S.mode === 'circles') {
+    $('#setupTitle').textContent = 'Сколько в круге?';
+    $('#setupSub').textContent = 'Рисуй круги на карте мира так, чтобы выполнить задание: собрать жителей, города, столицы или страны. Задания не повторяются, пока не пройдёшь все.';
+    ['#kindBlock', '#diffBlock', '#qDiffBlock', '#regionBlock', '#moveBlock', '#qTimeRow'].forEach(x => { $(x).hidden = true; });
+    $('#unlimRTitle').textContent = 'Безлимит заданий';
+    $('#unlimRHint').textContent = 'Обычно — 5 заданий';
+    $('#unlimTHint').textContent = 'Обычно — 3:00 на задание';
+    $('#startBtn').textContent = 'Начать';
+    return;
+  }
   const friend = S.mode === 'friend';
   const quiz = !friend && cfg.kind !== 'pano';
   if (quiz && cfg.region === 'ru') cfg.region = 'world';
@@ -991,7 +1002,7 @@ function nextQ() {
 }
 
 function quizFact(cc) {
-  if (Q.kind === 'flag') return T.trivia[cc] || factFor(cc);
+  if (Q.kind === 'flag') return T.trivia[cc] || C.facts[cc] || '';
   const cap = C.capitals[cc];
   return T.cities[cap] || '';
 }
@@ -1070,6 +1081,205 @@ function endQuiz() {
     <li><img src="${flagSrc(m.cc)}" alt=""><span><b>${esc(countryName(m.cc))}</b> — ${esc(C.capitals[m.cc] || '')}
       <small>${yours}</small></span></li>`;
   }).join('');
+}
+
+/* ================== Сколько в круге? ================== */
+const K = window.CIRCLES;
+const CG = { list: [], idx: -1, score: 0, results: [], circles: [], sel: -1, locked: true, timer: 0, task: null, D: null };
+let cmap, cLayer, cResLayer;
+let circData = null;
+function loadCircData() {
+  if (!circData) {
+    circData = Promise.all([
+      fetch('data/cities.json').then(r => r.json()),
+      fetch('data/world.json').then(r => r.json()),
+    ]).then(([cd, w]) => K.prepare(cd, topojson.feature(w, w.objects.countries).features, cc => C.region(cc)))
+      .catch(e => { circData = null; throw e; });
+  }
+  return circData;
+}
+const cLimit = () => cfg.unlimR ? Infinity : 5;
+const cTime = () => cfg.unlimT ? 0 : 180;
+
+function pickCircleTasks() {
+  // Задания не повторяются, пока не пройдены все
+  let seen = LS.get('circSeen', []);
+  const all = K.tasks.map(t => t.id);
+  let fresh = shuffle(all.filter(id => !seen.includes(id)));
+  if (fresh.length < Math.min(5, all.length)) { seen = []; fresh = shuffle(all); }
+  LS.set('circSeen', seen);
+  return fresh;
+}
+
+function startCircles() {
+  CG.list = pickCircleTasks();
+  CG.idx = -1; CG.score = 0; CG.results = [];
+  show('circles');
+  if (!cmap) {
+    cmap = makeMap('cmap', { worldCopyJump: false, zoomControl: false });
+    L.control.zoom({ position: 'topright' }).addTo(cmap);
+    cLayer = L.layerGroup().addTo(cmap);
+    cResLayer = L.layerGroup().addTo(cmap);
+    cmap.on('click', e => addCircle(e.latlng));
+  }
+  setTimeout(() => cmap.invalidateSize(), 50);
+  loadCircData().catch(() => toast('Не удалось загрузить данные о городах. Обнови страницу.'));
+  nextCircle();
+}
+
+function nextCircle() {
+  clearInterval(CG.timer);
+  CG.idx++;
+  if (CG.idx >= cLimit()) { endCircles(); return; }
+  if (CG.idx >= CG.list.length) CG.list = CG.list.concat(shuffle(K.tasks.map(t => t.id)));
+  const id = CG.list[CG.idx];
+  CG.task = K.tasks.find(t => t.id === id);
+  LS.set('circSeen', [...new Set([...LS.get('circSeen', []), id])]);
+  CG.circles = []; CG.sel = -1; CG.locked = false;
+  cLayer.clearLayers(); cResLayer.clearLayers();
+  cmap.setView([30, 20], 2);
+  $('#cProg').textContent = `${CG.idx + 1}${cLimit() === Infinity ? '' : ' / ' + cLimit()}`;
+  $('#cScore').textContent = CG.score;
+  $('#cText').textContent = CG.task.text;
+  $('#cMaxR').textContent = CG.task.r;
+  $('#cTask').hidden = false; $('#cRes').hidden = true; $('#cEnd').hidden = true;
+  renderCircles();
+  const el = $('#cTimer');
+  el.classList.remove('low');
+  if (!cTime()) { el.textContent = '∞'; return; }
+  const deadline = Date.now() + cTime() * 1000;
+  const tick = () => {
+    const left = Math.max(0, (deadline - Date.now()) / 1000);
+    el.textContent = fmtTime(Math.ceil(left));
+    el.classList.toggle('low', left <= 15);
+    if (left <= 0) { clearInterval(CG.timer); checkCircles(true); }
+  };
+  tick();
+  CG.timer = setInterval(tick, 250);
+}
+
+const centerIcon = sel => L.divIcon({ className: 'c-dot' + (sel ? ' sel' : ''), iconSize: [22, 22], iconAnchor: [11, 11] });
+
+function addCircle(ll) {
+  if (CG.locked) return;
+  if (CG.circles.length >= CG.task.n) {
+    toast(CG.task.n === 1 ? 'Круг уже есть — сдвинь его или удали' : `Уже ${CG.task.n} круга — сдвинь или удали лишний`);
+    return;
+  }
+  const c = { lat: ll.lat, lng: ll.lng, r: CG.task.r };
+  c.shape = L.circle(ll, { radius: c.r * 1000, color: '#1d3a00', weight: 2, fillColor: '#ffd23f', fillOpacity: .35 }).addTo(cLayer);
+  c.dot = L.marker(ll, { icon: centerIcon(true), draggable: true, keyboard: false }).addTo(cLayer);
+  c.shape.on('click', e => { L.DomEvent.stop(e); selectCircle(CG.circles.indexOf(c)); });
+  c.dot.on('click', () => selectCircle(CG.circles.indexOf(c)));
+  c.dot.on('dragstart', () => selectCircle(CG.circles.indexOf(c)));
+  c.dot.on('drag', e => { const p = e.target.getLatLng(); c.lat = p.lat; c.lng = p.lng; c.shape.setLatLng(p); });
+  CG.circles.push(c);
+  selectCircle(CG.circles.length - 1);
+  // Если круг на этом масштабе слишком мелкий — приближаем к нему
+  const px = cmap.latLngToContainerPoint(ll).distanceTo(cmap.latLngToContainerPoint(c.shape.getBounds().getNorthEast()));
+  if (px < 40) cmap.flyToBounds(c.shape.getBounds().pad(1.2), { ...panelPad(), duration: .6, maxZoom: 12 });
+}
+// Отступ под панель задания, чтобы круги не прятались за ней
+function panelPad() {
+  const mobile = innerWidth <= 700;
+  const h = mobile ? $('.c-panel').offsetHeight : 0;
+  return mobile ? { paddingTopLeft: [20, 20], paddingBottomRight: [20, h + 10] } : { paddingTopLeft: [410, 20], paddingBottomRight: [20, 20] };
+}
+
+function selectCircle(i) {
+  CG.sel = i;
+  CG.circles.forEach((c, k) => {
+    c.dot.setIcon(centerIcon(k === i));
+    c.shape.setStyle({ fillOpacity: k === i ? .45 : .25, weight: k === i ? 3 : 2 });
+  });
+  renderCircles();
+}
+
+function renderCircles() {
+  const t = CG.task;
+  $('#cCount').textContent = `${CG.circles.length} / ${t.n}`;
+  const c = CG.circles[CG.sel];
+  $('#cSel').hidden = !c || CG.locked;
+  if (c) {
+    const r = $('#cR');
+    r.min = Math.max(1, Math.round(t.r / 50)); r.max = t.r; r.value = Math.round(c.r);
+    $('#cRVal').textContent = Math.round(c.r) + ' км';
+  }
+  $('#cHelp').textContent = CG.circles.length < t.n
+    ? (CG.circles.length ? `Нажми на карту, чтобы поставить ещё ${t.n - CG.circles.length === 1 ? 'один круг' : (t.n - CG.circles.length) + ' круга'}.` : 'Нажми на карту — там появится круг. Тяни за точку в центре, чтобы двигать его.')
+    : 'Все круги на месте. Подвинь их, если нужно, и нажми «Проверить».';
+  $('#cCheck').disabled = CG.locked || CG.circles.length < t.n;
+}
+
+const cFmt = (m, v) => m.startsWith('pop') && v > 0 ? (v >= 1e6 ? (v / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' млн' : Math.round(v / 1000).toLocaleString('ru-RU') + ' тыс.') : String(v);
+const C_LABEL = { pop: 'Жителей', c100: 'Городов от 100 тыс.', c1m: 'Миллионников', cap: 'Столиц', ctry: 'Стран' };
+function goalLabel(g, f) {
+  const base = g.m.replace('Each', '');
+  let s = C_LABEL[base] + (g.m.endsWith('Each') ? ' в самом слабом круге' : '');
+  if (f && f.region) s += ` (${f.region})`;
+  if (f && f.cc) s += ` (${countryName(f.cc)})`;
+  const need = g.op === '>=' ? (g.a === 0 ? '' : `нужно ${g.m.startsWith('pop') ? 'больше' : 'не меньше'} ${cFmt(g.m, g.a)}`)
+    : g.op === '<=' ? (g.a === 0 ? 'нужно 0' : `нужно не больше ${cFmt(g.m, g.a)}`)
+      : g.a === g.b ? `нужно ровно ${cFmt(g.m, g.a)}` : `нужно от ${cFmt(g.m, g.a)} до ${cFmt(g.m, g.b)}`;
+  return { s, need };
+}
+
+async function checkCircles(timeUp) {
+  if (CG.locked) return;
+  CG.locked = true;
+  clearInterval(CG.timer);
+  $('#cCheck').disabled = true;
+  let D;
+  try { D = await loadCircData(); } catch (e) { CG.locked = false; renderCircles(); toast('Данные о городах не загрузились. Попробуй ещё раз.'); return; }
+  const circles = CG.circles.map(c => ({ lat: c.lat, lng: K.normLng(c.lng), r: c.r }));
+  const t = CG.task;
+  const res = K.check(D, t, circles);
+  CG.score += res.score;
+  CG.results.push({ task: t, ok: res.ok, score: res.score });
+  CG.circles.forEach(c => { c.dot.dragging && c.dot.dragging.disable(); });
+  // Показываем, что попало в круги
+  res.tot.cities.slice(0, 400).forEach(city => {
+    L.circleMarker([city.lat, city.lng], { radius: city.pop >= 1e6 ? 5 : 3, color: city.cap ? '#e2483d' : '#1d3a00', weight: 1, fillColor: city.cap ? '#e2483d' : '#4c8c00', fillOpacity: .9 })
+      .bindTooltip(`${esc(city.name)} — ${cFmt('pop', city.pop)}`).addTo(cResLayer);
+  });
+  $('#cResTitle').textContent = res.ok ? 'Задание выполнено!' : timeUp ? 'Время вышло' : 'Не получилось';
+  $('#cResTitle').className = 'c-res-title ' + (res.ok ? 'ok' : 'bad');
+  const rows = res.goals.map((g, i) => {
+    const f = t.goals[i][4];
+    const { s, need } = goalLabel(g, f);
+    return `<li class="${g.ok ? 'ok' : 'bad'}"><span>${esc(s)}: <b>${esc(cFmt(g.m, g.val))}</b></span><small>${esc(need)}</small></li>`;
+  });
+  const RULE = { count: 'Нарисованы все круги', land: 'Все круги целиком на суше', apart: 'Круги не пересекаются' };
+  res.rules.forEach(r => rows.push(`<li class="${r.ok ? 'ok' : 'bad'}"><span>${esc(RULE[r.id])}</span></li>`));
+  $('#cGoals').innerHTML = rows.join('');
+  const top = res.tot.cities.slice(0, 5).map(c => c.name);
+  const ctry = [...res.tot.ctry].map(countryName);
+  const caps = res.tot.cities.filter(c => c.cap).map(c => c.name);
+  const parts = [];
+  if (top.length) parts.push(`<b>Крупнейшие города:</b> ${esc(top.join(', '))}`);
+  if (caps.length) parts.push(`<b>Столицы:</b> ${esc(caps.slice(0, 10).join(', '))}${caps.length > 10 ? ' и др.' : ''}`);
+  if (ctry.length) parts.push(`<b>Страны:</b> ${esc(ctry.slice(0, 12).join(', '))}${ctry.length > 12 ? ' и др.' : ''}`);
+  if (!parts.length) parts.push('В кругах нет ни городов от 50 тыс. жителей, ни стран.');
+  $('#cWhat').innerHTML = parts.join('<br>');
+  $('#cPts').textContent = res.score.toLocaleString('ru-RU');
+  $('#cScore').textContent = CG.score;
+  $('#cNext').textContent = CG.idx + 1 >= cLimit() ? 'Итоги' : 'Следующее задание';
+  $('#cTask').hidden = true; $('#cRes').hidden = false;
+  $('#cNext').focus({ preventScroll: true });
+  if (CG.circles.length) {
+    const bb = L.latLngBounds([]);
+    CG.circles.forEach(c => bb.extend(c.shape.getBounds()));
+    cmap.flyToBounds(bb.pad(.15), { ...panelPad(), duration: .6, maxZoom: 11 });
+  }
+}
+
+function endCircles() {
+  clearInterval(CG.timer);
+  CG.locked = true;
+  $('#cTask').hidden = true; $('#cRes').hidden = true; $('#cEnd').hidden = false;
+  $('#cEndScore').textContent = CG.score.toLocaleString('ru-RU');
+  $('#cList').innerHTML = CG.results.map(r => `<li class="${r.ok ? 'ok' : 'bad'}"><span>${esc(r.task.text)}</span><b>${r.score.toLocaleString('ru-RU')}</b></li>`).join('')
+    || '<li><span>Ни одного задания не пройдено.</span></li>';
 }
 
 /* ================== Загадать другу ================== */
@@ -1393,11 +1603,30 @@ $('#startBtn').addEventListener('click', () => {
   if (S.mode === 'friend') {
     if (places.length > placeLimit()) places = places.slice(0, placeLimit());
     openBuilder();
-  } else if (cfg.kind !== 'pano') { startQuiz(); }
+  } else if (S.mode === 'circles') { startCircles(); }
+  else if (cfg.kind !== 'pano') { startQuiz(); }
   else { S.preset = null; startGame(); }
 });
 $('#qOpts').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) answerQ(+b.dataset.i); });
 $('#qNext').addEventListener('click', () => nextQ());
+$('#cCheck').addEventListener('click', () => checkCircles(false));
+$('#cNext').addEventListener('click', () => nextCircle());
+$('#cQuit').addEventListener('click', () => { if (!CG.locked && CG.circles.length && !confirm('Закончить игру?')) return; endCircles(); });
+$('#cAgain').addEventListener('click', () => startCircles());
+$('#cDel').addEventListener('click', () => {
+  const c = CG.circles[CG.sel];
+  if (!c || CG.locked) return;
+  cLayer.removeLayer(c.shape); cLayer.removeLayer(c.dot);
+  CG.circles.splice(CG.sel, 1);
+  selectCircle(CG.circles.length - 1);
+});
+$('#cR').addEventListener('input', e => {
+  const c = CG.circles[CG.sel];
+  if (!c || CG.locked) return;
+  c.r = +e.target.value;
+  c.shape.setRadius(c.r * 1000);
+  $('#cRVal').textContent = c.r + ' км';
+});
 $('#qForm').addEventListener('submit', e => { e.preventDefault(); answerTyped($('#qInput').value, false); });
 $('#qSkip').addEventListener('click', () => answerTyped('', false));
 $('#qQuit').addEventListener('click', () => endQuiz());

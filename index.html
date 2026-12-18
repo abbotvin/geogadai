@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=202612181841">
+<link rel="stylesheet" href="css/style.css?v=202612181908">
 </head>
 <body>
 
@@ -37,9 +37,10 @@
             <button class="btn big yellow" data-mode="standard" type="button">Стандартная игра</button>
             <button class="btn big outline" data-mode="friend" type="button">Загадать другу</button>
             <button class="btn big outline" data-mode="standard" data-kind="flag" type="button">Флаги и столицы</button>
+            <button class="btn big outline" data-mode="circles" type="button">Сколько в круге?</button>
           </div>
           <ul class="facts">
-            <li><b>3</b> режима</li>
+            <li><b>4</b> режима</li>
             <li><b>2:30</b> на раунд</li>
             <li><b>5</b> подсказок на игру</li>
             <li><b>5000</b> очков максимум</li>
@@ -83,8 +84,8 @@
 
     <div class="modes">
       <div class="wrap">
-        <h2>Три способа играть</h2>
-        <div class="mode-grid three">
+        <h2>Четыре способа играть</h2>
+        <div class="mode-grid four">
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 10v14l9 6" stroke="#1d3a00" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
             <h3>Стандартная игра</h3>
@@ -100,8 +101,14 @@
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M15 12v26" stroke="#1d3a00" stroke-width="3.5" stroke-linecap="round"/><path d="M16 13h17l-3 6 3 6H16z" fill="#1d3a00"/></svg></div>
             <h3>Флаги и столицы</h3>
-            <p>Угадай страну по флагу или столицу по названию страны. Весь мир или один континент — 4 варианта ответа.</p>
+            <p>Угадай страну по флагу или столицу по фото города. 5 сложностей — от «Для малышей» до «Экстрима».</p>
             <button class="btn yellow" data-mode="standard" data-kind="flag" type="button">Проверить себя</button>
+          </article>
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><circle cx="24" cy="24" r="11" fill="none" stroke="#1d3a00" stroke-width="3.5"/><circle cx="24" cy="24" r="3" fill="#1d3a00"/></svg></div>
+            <h3>Сколько в круге?</h3>
+            <p>Рисуй круги на карте мира: собери 25 миллионов жителей, 8 столиц или 14 стран. Больше 60 разных заданий.</p>
+            <button class="btn yellow" data-mode="circles" type="button">Рисовать</button>
           </article>
         </div>
       </div>
@@ -367,6 +374,50 @@
     </div>
   </section>
 
+  <!-- СКОЛЬКО В КРУГЕ -->
+  <section class="screen circles" id="circles" hidden>
+    <div id="cmap" class="c-map"></div>
+    <div class="c-panel">
+      <div class="q-top c-top">
+        <div><small>Задание</small><b id="cProg">1 / 5</b></div>
+        <div><small>Очки</small><b id="cScore">0</b></div>
+        <div><small>Время</small><b id="cTimer">3:00</b></div>
+        <button class="chip dark" id="cQuit" type="button">Выйти</button>
+      </div>
+      <div class="c-card" id="cTask">
+        <p class="c-text" id="cText"></p>
+        <div class="c-chips">
+          <span>Кругов: <b id="cCount">0 / 1</b></span>
+          <span>Радиус до <b id="cMaxR">100</b> км</span>
+        </div>
+        <div class="c-sel" id="cSel" hidden>
+          <label for="cR">Радиус круга: <b id="cRVal">100 км</b></label>
+          <input type="range" class="range" id="cR" min="1" max="100" step="1">
+          <button class="link-btn" id="cDel" type="button">Удалить этот круг</button>
+        </div>
+        <p class="note" id="cHelp">Нажми на карту — там появится круг. Тяни за точку в центре, чтобы двигать его.</p>
+        <button class="btn green wide" id="cCheck" type="button" disabled>Проверить</button>
+      </div>
+      <div class="c-card" id="cRes" hidden>
+        <h3 class="c-res-title" id="cResTitle"></h3>
+        <ul class="c-goals" id="cGoals"></ul>
+        <p class="c-what" id="cWhat"></p>
+        <p class="c-pts">+<b id="cPts">0</b> очков</p>
+        <button class="btn yellow wide" id="cNext" type="button">Дальше</button>
+      </div>
+      <div class="c-card" id="cEnd" hidden>
+        <p class="q-ask">Итог</p>
+        <h2 class="q-total"><span id="cEndScore">0</span> <small>очков</small></h2>
+        <ul class="c-list" id="cList"></ul>
+        <div class="hero-btns">
+          <button class="btn yellow" id="cAgain" type="button">Ещё раз</button>
+          <button class="btn outline-dark" data-go="home" type="button">Меню</button>
+        </div>
+      </div>
+      <p class="c-src">Города от 50 тыс. жителей и все столицы — данные GeoNames.</p>
+    </div>
+  </section>
+
   <!-- РЕЗУЛЬТАТ РАУНДА -->
   <section class="screen result" id="result" hidden>
     <div id="rmap" class="map rmap"></div>
@@ -431,10 +482,11 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=202612181841"></script>
-<script src="js/data.js?v=202612181841"></script>
-<script src="js/countries.js?v=202612181841"></script>
-  <script src="js/trivia.js?v=202612181841"></script>
-<script src="js/app.js?v=202612181841"></script>
+<script src="js/config.js?v=202612181908"></script>
+<script src="js/data.js?v=202612181908"></script>
+<script src="js/countries.js?v=202612181908"></script>
+  <script src="js/circles.js?v=202612181908"></script>
+  <script src="js/trivia.js?v=202612181908"></script>
+<script src="js/app.js?v=202612181908"></script>
 </body>
 </html>
