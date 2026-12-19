@@ -498,7 +498,7 @@ function refreshSetup() {
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
     : shape ? 'Тебе покажут только очертания страны. На лёгких уровнях — настоящие границы вместе с соседями, на сложных — упрощённая фигура, а в Экстриме — гладкая форма совсем без углов. Карты нет — только фигура.'
-    : street ? 'Тебе покажут фото жилого района в городе. По домам, балконам, крышам и улице отметь страну. В одной стране — три разных города, в следующих играх попадутся другие.'
+    : street ? 'Тебе покажут фото типичного жилья: хрущёвки, парижские дома, амстердамские фасады, тель-авивский баухаус… По домам, балконам и крышам отметь страну. У каждой страны несколько видов домов — в следующих играх попадутся другие. Фото можно увеличить.'
     : food ? 'Тебе покажут фото блюда. Отметь на карте страну, откуда оно. После ответа узнаешь название, какой народ его ест, из чего оно и что ещё едят у этого народа.'
     : people ? 'Тебе покажут фото народа — по одежде, лицам и обстановке отметь на карте, где он живёт. После ответа узнаешь, что это за народ и на каком языке он говорит. Идея — по мотивам игры EthnoGuessr; названия и фото — из Википедии.'
     : car ? 'Тебе покажут машину и её марку. Отметь на карте страну, где эту марку основали. После ответа — год основания, город и интересный факт.'
@@ -1826,40 +1826,25 @@ async function commonsPerson(p, sex) {
   })();
   return mqImgCache[key];
 }
-// Фото жилого района: файл Commons, в названии которого есть город и жильё, снятый не раньше 2000 года
-const STREET_OK = /\b(residential|apartments?|apartment block|housing|houses?|homes?|flats|tenements?|blocks? of flats|estate|neighbou?rhood|residence|condominium|plattenbau|panel|khrushchyovka|terraced|street|avenue|row houses|suburb)\b/i;
-const STREET_BAD = /interior|room\b|kitchen|bathroom|stair|plan\b|map\b|drawing|sketch|model\b|church|cathedral|mosque|temple|synagogue|station|airport|museum|monument|statue|memorial|castle|palace|fortress|night|construction|demolition|demolished|fire\b|flood|protest|parade|crash|accident|bus\b|tram|train|truck|logo|sign\b|plaque|door\b|window\b|detail|roof\b|\b1[89]\d\d\b/i;
-async function streetPhoto(item) {
-  const c = item.city, key = 's:' + c.en;
-  if (mqImgCache[key]) return mqImgCache[key];
-  const city = c.en, cityRe = new RegExp(city.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const good = (pg, needCity) => {
-    const ii = pg.imageinfo?.[0], t = pg.title.replace(/^File:/, '').replace(/_/g, ' ');
-    if (!ii?.thumburl || !/\.jpe?g$/i.test(t) || STREET_BAD.test(t)) return false;
-    if (needCity && !cityRe.test(plain(t))) return false;
-    if (!STREET_OK.test(t)) return false;
-    const y = +(String(ii.extmetadata?.DateTimeOriginal?.value || '').match(/(19|20)\d\d/) || [0])[0];
-    return y ? y >= 2000 : true;
-  };
-  const tries = [
-    [`intitle:"${city}" intitle:residential`, true],
-    [`intitle:"${city}" intitle:apartment`, true],
-    [`incategory:"Residential buildings in ${city}"`, false],
-    [`intitle:"${city}" intitle:housing`, true],
-    [`intitle:"${city}" intitle:houses`, true],
-    [`incategory:"Apartment buildings in ${city}"`, false],
-  ];
-  mqImgCache[key] = (async () => {
-    for (const [q, needCity] of tries) {
-      const ok = (await commonsSearch(q, 1000)).filter(pg => good(pg, needCity));
-      if (ok.length) { const top = ok.slice(0, 6); return [top[Math.floor(Math.random() * top.length)].imageinfo[0].thumburl]; }
-    }
-    // запасной вариант — фото типичного жилья этой страны из Википедии
-    const u = await mqImage(item.wiki);
-    return u ? [u] : [];
-  })();
+// Фото жилья: главное фото статьи Википедии о типе домов или районе (его выбирают редакторы).
+// Схемы, планы, карты, рисунки и гербы отбрасываем.
+const STREET_BAD = /\.svg|\.gif|\bmap\b|karte|carte|plan\b|plan_|grundriss|scheme|schema|schem|diagram|drawing|sketch|logo|flag|coat|emblem|wappen|herb|locator|location|interior|innen|portrait|\b1[5-8]\d\d\b/i;
+function wikiLead(lang, title) {
+  const key = 'w:' + lang + ':' + title;
+  if (!mqImgCache[key]) {
+    mqImgCache[key] = wikiGet(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail|name&pithumbsize=960&titles=` + encodeURIComponent(title))
+      .then(d => { const pg = d?.query?.pages?.[0], src = pg?.thumbnail?.source; return src && !STREET_BAD.test(decodeURIComponent(src) + ' ' + (pg.pageimage || '')) ? src : null; });
+  }
   return mqImgCache[key];
+}
+async function streetPhoto(item) {
+  // сначала вариант этой игры, потом остальные варианты страны
+  const order = [item.var, ...item.vars.filter(v => v !== item.var)];
+  for (const v of order) {
+    const u = await wikiLead(v.lang, v.title);
+    if (u && await preloadImg(u)) { item.shown = v; return [u]; }
+  }
+  return [];
 }
 async function mqPhotos(item) {
   if (MQ.kind === 'street') return streetPhoto(item);
@@ -1947,7 +1932,7 @@ function startMQ(kind) {
   // у каждой страны 3 города — в каждой новой игре берём следующий
   if (kind === 'street') {
     const turn = LS.get('streetTurn', {});
-    MQ.list.forEach(s => { const i = (turn[s.cc] || 0) % s.cities.length; s.city = s.cities[i]; s.name = `${s.city.ru} (${countryName(s.cc)})`; turn[s.cc] = i + 1; });
+    MQ.list.forEach(s => { const i = (turn[s.cc] || 0) % s.vars.length; s.var = s.shown = s.vars[i]; s.name = countryName(s.cc); turn[s.cc] = i + 1; });
     LS.set('streetTurn', turn);
   }
   MQ.idx = -1; MQ.score = 0; MQ.results = [];
@@ -2150,9 +2135,9 @@ async function answerMQ(timeUp) {
       clicked = !poly ? '🌊 Ты нажал в море.' : `📍 Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` + (o ? ` Там обычно так: ${esc(o.desc)}` : '');
     }
     $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
-    const others = item.cities.filter(c => c !== item.city).map(c => c.ru);
-    $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(item.city.ru)}, ${esc(countryName(item.cc))}<br><b>Как узнать:</b> ${esc(item.desc)}`;
-    $('#mqFact').textContent = `🏙️ В следующих играх эту страну покажут и в других городах: ${others.join(', ')}.`;
+    const v = item.shown || item.var, others = item.vars.filter(x => x !== v).map(x => x.cap);
+    $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(countryName(item.cc))}<br><b>На фото:</b> ${esc(v.cap)}<br><b>Как узнать:</b> ${esc(item.desc)}`;
+    $('#mqFact').textContent = others.length ? `🏙️ В следующих играх эту страну покажут иначе: ${others.join('; ')}.` : '';
   } else if (MQ.kind === 'car') {
     let clicked = '';
     if (g && km > 0) {
@@ -2191,7 +2176,7 @@ function endMQ() {
   $('#mqEndScore').textContent = MQ.score.toLocaleString('ru-RU');
   const names = MQ.results.filter(r => r.tr === 'name').length, rels = MQ.results.filter(r => r.tr === 'rel').length;
   const total = (window.FRUITS || []).length;
-  if (MQ.kind === 'street') $('#mqSum').innerHTML = `🏙️ Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Фото — с Wikimedia Commons.</small>`;
+  if (MQ.kind === 'street') $('#mqSum').innerHTML = `🏙️ Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Фото — из статей Википедии о типичном жилье.</small>`;
   else if (MQ.kind === 'food') $('#mqSum').innerHTML = `🍽️ Угадано блюд: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else if (MQ.kind === 'people') $('#mqSum').innerHTML = `🧭 Угадано народов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Идея — по мотивам игры EthnoGuessr. Названия и фото — из Википедии.</small>`;
   else if (MQ.kind === 'car') $('#mqSum').innerHTML = `🚗 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
@@ -2938,4 +2923,58 @@ function routeHash() {
 }
 if (!routeHash()) show('home');
 window.addEventListener('hashchange', routeHash);
+
+/* ================== Увеличение фото ================== */
+// Нажми на любое фото (народ, еда, фрукт, машина, дом, столица) — откроется на весь экран.
+// Колёсико или два пальца — увеличить, тянуть — двигать, двойное нажатие — приблизить/отдалить.
+(() => {
+  const box = $('#zoom'), img = $('#zoomImg');
+  let sc = 1, tx = 0, ty = 0, moved = false;
+  const pts = new Map();
+  let start = null;
+  const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${sc})`; };
+  const clamp = () => { sc = Math.min(6, Math.max(1, sc)); if (sc === 1) { tx = 0; ty = 0; } };
+  const zoomAt = (f, cx, cy) => {
+    const r = box.getBoundingClientRect(), ox = cx - r.left - r.width / 2, oy = cy - r.top - r.height / 2;
+    const ns = Math.min(6, Math.max(1, sc * f)), k = ns / sc;
+    tx = ox - (ox - tx) * k; ty = oy - (oy - ty) * k; sc = ns; clamp(); apply();
+  };
+  const open = src => { img.src = src; sc = 1; tx = 0; ty = 0; apply(); box.hidden = false; document.body.classList.add('zooming'); };
+  const close = () => { box.hidden = true; img.removeAttribute('src'); document.body.classList.remove('zooming'); };
+  document.addEventListener('click', e => {
+    const t = e.target.closest('.mq-photo img, .q-photo img, img.zoomable');
+    if (t && t.src && !t.hidden) { e.preventDefault(); open(t.currentSrc || t.src); }
+  });
+  $('#zoomX').addEventListener('click', e => { e.stopPropagation(); close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) close(); });
+  box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
+  box.addEventListener('dblclick', e => { if (sc > 1) { sc = 1; clamp(); apply(); } else zoomAt(2.5, e.clientX, e.clientY); });
+  box.addEventListener('pointerdown', e => {
+    box.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = false;
+    start = { sc, tx, ty, pts: new Map(pts) };
+  });
+  box.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const a = [...pts.values()], b = [...start.pts.values()];
+    if (a.length >= 2 && b.length >= 2) {
+      const d0 = Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]) || 1, d1 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
+      const cx = (a[0][0] + a[1][0]) / 2, cy = (a[0][1] + a[1][1]) / 2;
+      sc = start.sc; tx = start.tx; ty = start.ty; zoomAt(d1 / d0, cx, cy); moved = true;
+    } else if (a.length === 1 && b.length === 1) {
+      const dx = a[0][0] - b[0][0], dy = a[0][1] - b[0][1];
+      if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+      if (sc > 1) { tx = start.tx + dx; ty = start.ty + dy; apply(); }
+    }
+  });
+  const up = e => {
+    pts.delete(e.pointerId);
+    start = { sc, tx, ty, pts: new Map(pts) };
+    // нажатие мимо фото без перетаскивания — закрыть
+    const r = img.getBoundingClientRect(), inImg = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!pts.size && !moved && !inImg) close();
+  };
+  box.addEventListener('pointerup', up);
+  box.addEventListener('pointercancel', up);
+})();
 }

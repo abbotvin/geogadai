@@ -503,3 +503,13 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 .q-shape .nb { fill: #f4f1e6; stroke: #9aa98a; stroke-width: 1; }
 .q-shape .me { fill: var(--g5); stroke: #1d3a00; stroke-width: 2; }
 .q-shape .me.blob { fill: #1d3a00; stroke: none; }
+/* Увеличение фото */
+.mq-photo img, .q-photo img { cursor: zoom-in; }
+.mq-photo, .q-photo { position: relative; }
+.mq-photo::after, .q-photo::after { content: "🔍 нажми, чтобы увеличить"; position: absolute; right: 8px; bottom: 8px; padding: 3px 9px; border-radius: 99px; background: rgba(29,58,0,.78); color: #fff; font-size: 12px; font-weight: 700; pointer-events: none; }
+.zoom { position: fixed; inset: 0; z-index: 1000; background: rgba(10,20,0,.94); display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; }
+.zoom[hidden] { display: none; }
+.zoom img { max-width: 96vw; max-height: 88vh; transform-origin: center; will-change: transform; pointer-events: none; border-radius: 8px; }
+.zoom-x { position: absolute; top: 14px; right: 14px; width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--y); color: #1d3a00; font-size: 22px; font-weight: 800; cursor: pointer; }
+.zoom-tip { position: absolute; bottom: 12px; left: 0; right: 0; margin: 0; text-align: center; color: #e9f7c8; font-size: 13px; padding: 0 12px; }
+body.zooming { overflow: hidden; }
