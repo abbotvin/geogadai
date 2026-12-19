@@ -1863,6 +1863,8 @@ function mqImage(title) {
 // Современное фото человека из народа с Wikimedia Commons
 // Не люди или не то время: картины, предметы, транспорт, здания
 const PEOPLE_BAD = /painting|drawing|engraving|lithograph|illustration|postcard|statue|sculpture|doll|mannequin|museum|stamp|coin|banknote|\bmap\b|flag|icon|logo|cartoon|anime|game|bus\b|tram|train|\bcar\b|truck|building|church|mosque|temple|cathedral|house|hall\b|street|market|restaurant|food|dish|grave|tomb|monument|memorial|statue|bust\b|painted|\b1[5-9]\d\d\b/i;
+// Жуть и жесть: смерть, война, насилие, болезни, нагота, кровь, бедствия — такие фото не показываем никогда
+const GRIM = /dead|death|died|dying|corpse|cadaver|bod(y|ies)\b|funeral|burial|buried|cremat|coffin|massacre|genocide|holocaust|pogrom|atrocit|victim|kill|murder|execut|hang(ed|ing)\b|lynch|behead|\bwars?\b|warfare|battle|combat|wound|injur|blood|bleed|\bgore\b|skull|skelet|\bbones?\b|mumm(y|ies|ified)|disease|sick|\bill\b|illness|lepro|leper|epidemic|ebola|cholera|aids\b|hiv\b|famine|starv|malnutri|hunger|emaciat|refugee|displaced|camp\b|prison|prisoner|jail|captive|slave|torture|abuse|riot|protest|clash|violence|attack|terror|\\bbombs?\\b|bombing|explos|soldier|army|militar|militia|rebel|guerr?ill|troops|weapon|\\bguns?\\b|gunman|rifle|pistol|knife|machete|spear|sword|sacrific|slaughter|butcher|carcass|hunt|cruel|circumcis|scarific|mutilat|amput|deform|disab|wheelchair|naked|nude|nudity|topless|bare[- ]?breast|breast|nipple|genital|erotic|sexy|bikini|underwear|lingerie|beggar|begging|poverty|slum|homeless|drunk|alcohol|drug|addict|crime|criminal|police|arrest|accident|disaster|earthquake|flood|tsunami|\\bruins?\\b|burn|fire\b|\\bcry\\b|crying|tears|grief|mourn|scream|horror|scary|creepy|ghost|demon|devil|witch|zombie|surgery|hospital|patient|syringe|vaccin|medical|autopsy|insect|spider|snake|worm|parasite/i;
 const SEX_RE = { m: /\b(man|men|boy|boys|gentleman|elder|father|husband|warrior|herder|shepherd|horseman|groom)\b/i, w: /\b(woman|women|girl|girls|lady|ladies|mother|wife|bride)\b/i };
 function commonsSearch(q, w = 500) {
   const key = 'q:' + w + q;
@@ -1885,7 +1887,8 @@ async function commonsPerson(p, sex) {
     if (!SEX_RE[sex].test(t)) return false;
     if (sex === 'm' && SEX_RE.w.test(t) && !/\b(and|&)\b/i.test(t)) return false;
     const cats = ii.extmetadata?.Categories?.value || '';
-    if (PEOPLE_BAD.test(t) || /paintings|drawings|sculptures|statues|postcards|engravings/i.test(cats)) return false;
+    if (PEOPLE_BAD.test(t) || GRIM.test(t) || GRIM.test(cats) || /paintings|drawings|sculptures|statues|postcards|engravings|black[- ]and[- ]white|monochrome|historical|archive/i.test(cats)) return false;
+    if (/[^a-z]?(bw|b&w|sepia|grayscale|greyscale)[^a-z]/i.test(' ' + t + ' ')) return false;
     const y = +(String(ii.extmetadata?.DateTimeOriginal?.value || '').match(/(19|20)\d\d/) || [0])[0];
     return y ? y >= 1990 : !/\b1[5-9]\d\d\b/.test(t);
   };
@@ -1900,7 +1903,8 @@ async function commonsPerson(p, sex) {
   mqImgCache[key] = (async () => {
     for (const [q, needAdj] of tries) {
       const ok = (await commonsSearch(q)).filter(pg => good(pg, needAdj)).sort((a, b) => score(b) - score(a));
-      if (ok.length) { const top = ok.slice(0, 5); return top[Math.floor(Math.random() * top.length)].imageinfo[0].thumburl; }
+      // берём только самые «портретные» — нарядная одежда, портрет, праздник
+      if (ok.length) { const best = score(ok[0]), top = ok.filter(pg => score(pg) >= best).slice(0, 4); return top[Math.floor(Math.random() * top.length)].imageinfo[0].thumburl; }
     }
     return null;
   })();
@@ -1934,6 +1938,10 @@ async function mqPhotos(item) {
     const [m, w] = await Promise.all([commonsPerson(item, 'm'), commonsPerson(item, 'w')]);
     const got = [...new Set([m, w].filter(Boolean))];
     if (got.length) return got;
+    // запасное фото из статьи — только если в имени файла нет ничего жуткого и это не картина
+    const u = await mqImage(mqK().photo(item));
+    const nm = u ? decodeURIComponent(u) : '';
+    return u && !GRIM.test(nm) && !PEOPLE_BAD.test(nm) ? [u] : [];
   }
   const u = await mqImage(mqK().photo(item));
   return u ? [u] : [];
