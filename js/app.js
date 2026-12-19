@@ -147,7 +147,6 @@ const cfg = {
   move: LS.get('move', 'move'),       // move | nm | nmpz
   qDiff: LS.get('qDiff', 'normal'),   // сложность викторины
   qTime: LS.get('qTime', 20),
-  drawWhat: LS.get('drawWhat', 'shape'),
   drawMode: LS.get('drawMode', 'memory'), // memory — по памяти, peek — сначала показать и запомнить
   peekSec: LS.get('peekSec', 5), // «Нарисуй страну»: shape — контур, flag — флаг
   shapeAns: LS.get('shapeAns', 'opts'), // «Страна по контуру»: opts — 4 варианта, type — пишешь сам         // секунд на ответ в викторине
@@ -467,7 +466,6 @@ function openSetup(mode, kind) {
   S.city = null;
   if (kind) { cfg.kind = kind; LS.set('kind', kind); }
   if (mode === 'friend') cfg.kind = 'pano';
-  $$('input[name=drawWhat]').forEach(r => { r.checked = r.value === cfg.drawWhat; });
   $$('input[name=drawMode]').forEach(r => { r.checked = r.value === cfg.drawMode; });
   $('#peekSec').value = cfg.peekSec;
   if (mode === 'circles') { $('#unlimR').checked = cfg.unlimR; $('#unlimT').checked = cfg.unlimT; refreshSetup(); show('setup'); return; }
@@ -481,19 +479,20 @@ function openSetup(mode, kind) {
 }
 
 function refreshSetup() {
-  $('#drawWhatBlock').hidden = S.mode !== 'draw';
+  const drawM = S.mode === 'draw' || S.mode === 'flagdraw';
+  $('#drawWhatBlock').hidden = !drawM;
   $('#peekRow').hidden = cfg.drawMode !== 'peek';
-  $('#unlimT').closest('.toggle').hidden = S.mode === 'draw' || S.mode === 'size';
-  if (S.mode === 'draw' || S.mode === 'size') {
-    const dr = S.mode === 'draw';
-    $('#setupTitle').textContent = dr ? 'Нарисуй страну' : 'Размер страны';
+  $('#unlimT').closest('.toggle').hidden = drawM || S.mode === 'size';
+  if (drawM || S.mode === 'size') {
+    const dr = drawM, fl = S.mode === 'flagdraw';
+    $('#setupTitle').textContent = fl ? 'Нарисуй флаг' : dr ? 'Нарисуй страну' : 'Размер страны';
     $('#setupSub').textContent = dr
-      ? (cfg.drawWhat === 'flag' ? 'Тебе назовут страну — нарисуй её флаг: полосы, заливка, круги, звёзды и треугольники нужного цвета. Игра сравнит каждый уголок с настоящим флагом.' : 'Тебе назовут страну — нарисуй её контур как можно похожее: по памяти или сначала запомни настоящий контур за выбранные секунды. Размер и место на холсте не важны: игра сама наложит рисунок на настоящую форму и покажет сходство.')
+      ? (fl ? 'Тебе назовут страну — нарисуй её флаг: полосы, заливка, круги, звёзды и треугольники нужного цвета. Игра сравнит каждый уголок с настоящим флагом. Если не помнишь — возьми подсказку (цвета, узор или подглядеть) или нажми «Не знаю». После каждого флага — интересный факт о нём.' : 'Тебе назовут страну — нарисуй её контур как можно похожее: по памяти или сначала запомни настоящий контур за выбранные секунды. Размер и место на холсте не важны: игра сама наложит рисунок на настоящую форму и покажет сходство.')
       : 'Две страны в одном масштабе, как на глобусе — без искажений карты. Растяни вторую страну так, чтобы её размер был настоящим по сравнению с первой. На сложных уровнях вторая страна повёрнута, а подсказки с числом нет.';
     ['#kindBlock', '#diffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock'].forEach(x => { $(x).hidden = true; });
     $('#qDiffBlock').hidden = false; renderQDiffs();
-    $('#unlimRTitle').textContent = dr ? 'Безлимит рисунков' : 'Безлимит вопросов';
-    $('#unlimRHint').textContent = dr ? 'Обычно — 5 рисунков' : 'Обычно — 10 вопросов';
+    $('#unlimRTitle').textContent = fl ? 'Безлимит флагов' : dr ? 'Безлимит рисунков' : 'Безлимит вопросов';
+    $('#unlimRHint').textContent = fl ? 'Обычно — 8 флагов' : dr ? 'Обычно — 5 рисунков' : 'Обычно — 10 вопросов';
     $('#startBtn').textContent = dr ? 'Рисовать' : 'Начать';
     return;
   }
@@ -924,7 +923,7 @@ function renderQDiffs() {
   const DWD = { kids: 'Самые известные страны, мягкая оценка', easy: 'Известные страны', normal: 'Страны средней известности', hard: 'Малоизвестные страны, строже оценка', extreme: 'Самые малоизвестные, очень строгая оценка' };
   const DWF = { kids: 'Известные флаги; в палитре только нужные цвета', easy: 'Известные флаги; в палитре нужные цвета и пара лишних', normal: 'Флаги средней известности, все цвета', hard: 'Малоизвестные флаги, строже оценка', extreme: 'Самые малоизвестные флаги, очень строгая оценка' };
   const ZD = { kids: 'Известные страны, разница в размере заметная', easy: 'Известные страны и подсказка с числом', normal: 'Страны средней известности', hard: 'Малоизвестные; вторая страна повёрнута, без числа', extreme: 'Похожие по размеру, повёрнуты, без числа' };
-  const MD = S.mode === 'draw' ? (cfg.drawWhat === 'flag' ? DWF : DWD) : S.mode === 'size' ? ZD : null;
+  const MD = S.mode === 'flagdraw' ? DWF : S.mode === 'draw' ? DWD : S.mode === 'size' ? ZD : null;
   $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
@@ -2857,7 +2856,6 @@ $('#diffGrid').addEventListener('change', e => { if (e.target.name === 'diff') {
 $('#unlimR').addEventListener('change', e => { cfg.unlimR = e.target.checked; LS.set('unlimR', cfg.unlimR); });
 $('#unlimT').addEventListener('change', e => { cfg.unlimT = e.target.checked; LS.set('unlimT', cfg.unlimT); refreshSetup(); });
 $('#drawWhatBlock').addEventListener('change', e => {
-  if (e.target.name === 'drawWhat') { cfg.drawWhat = e.target.value; LS.set('drawWhat', cfg.drawWhat); refreshSetup(); }
   if (e.target.name === 'drawMode') { cfg.drawMode = e.target.value; LS.set('drawMode', cfg.drawMode); refreshSetup(); }
   if (e.target.id === 'peekSec') { cfg.peekSec = Math.min(60, Math.max(1, Math.round(+e.target.value) || 5)); e.target.value = cfg.peekSec; LS.set('peekSec', cfg.peekSec); }
 });
@@ -2870,7 +2868,7 @@ $('#startBtn').addEventListener('click', () => {
     if (places.length > placeLimit()) places = places.slice(0, placeLimit());
     openBuilder();
   } else if (S.mode === 'circles') { startCircles(); }
-  else if (S.mode === 'draw') { startDraw(); }
+  else if (S.mode === 'draw' || S.mode === 'flagdraw') { startDraw(); }
   else if (S.mode === 'size') { startSize(); }
   else if (cfg.kind === 'lang') { startLang(); }
   else if (MQ_KINDS[cfg.kind]) { startMQ(cfg.kind); }
@@ -3183,16 +3181,17 @@ const fmtRatio = r => { const v = r >= 1 ? r : 1 / r; return v < 1.05 ? 'при�
 
 /* ================== Нарисуй страну ================== */
 const DR = { list: [], idx: -1, score: 0, results: [], what: 'shape', diff: 'normal', cc: null, strokes: [], locked: true, hist: [], tool: 'rect', color: '#d81e2a', flag: null, seq: 0 };
-const dLimit = () => cfg.unlimR ? Infinity : 5;
+const dLimit = () => cfg.unlimR ? Infinity : DR.what === 'flag' ? 8 : 5;
 const PALETTE = [['#ffffff', 'белый'], ['#000000', 'чёрный'], ['#d81e2a', 'красный'], ['#8a1538', 'бордовый'], ['#ff7f1a', 'оранжевый'], ['#ffd200', 'жёлтый'],
   ['#7ac143', 'салатовый'], ['#009a44', 'зелёный'], ['#00573f', 'тёмно-зелёный'], ['#74b4e8', 'голубой'], ['#0052b4', 'синий'], ['#012169', 'тёмно-синий'],
   ['#6a2c91', 'фиолетовый'], ['#8b4513', 'коричневый'], ['#9e9e9e', 'серый']];
 const hex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const PAL_RGB = PALETTE.map(p => hex2rgb(p[0]));
-const nearestPal = (r, g, b, pal = PAL_RGB) => { let m = Infinity, k = 0; for (let i = 0; i < pal.length; i++) { const q = pal[i], d = (q[0] - r) ** 2 * .3 + (q[1] - g) ** 2 * .59 + (q[2] - b) ** 2 * .11; if (d < m) { m = d; k = i; } } return k; };
+// ближайший цвет палитры — по формуле «redmean», она близка к тому, как цвета различает глаз
+const nearestPal = (r, g, b, pal = PAL_RGB) => { let m = Infinity, k = 0; for (let i = 0; i < pal.length; i++) { const q = pal[i], rm = (q[0] + r) / 2, d = (2 + rm / 256) * (q[0] - r) ** 2 + 4 * (q[1] - g) ** 2 + (2 + (255 - rm) / 256) * (q[2] - b) ** 2; if (d < m) { m = d; k = i; } } return k; };
 
 async function startDraw() {
-  DR.what = cfg.drawWhat; DR.diff = cfg.qDiff;
+  DR.what = S.mode === 'flagdraw' ? 'flag' : 'shape'; DR.diff = cfg.qDiff;
   DR.idx = -1; DR.score = 0; DR.results = [];
   show('draw');
   $('#dEnd').hidden = true; $('#dPlay').hidden = false;
@@ -3225,6 +3224,9 @@ async function nextDraw() {
   $('#dRes').hidden = true; $('#dNext').hidden = true; $('#dBtns').hidden = false; $('#dStage').hidden = false;
   $('#dGo').disabled = DR.what === 'shape';
   $('#dFlagTools').hidden = DR.what !== 'flag';
+  $('#dSkip').hidden = DR.what !== 'flag'; $('#dHelp').hidden = false;
+  DR.hints = []; $('#dHintTxt').hidden = true;
+  ['#dHintCol', '#dHintPat', '#dHintPeek'].forEach(x => { $(x).disabled = false; });
   if (DR.what === 'flag') {
     $('#dHelp').textContent = 'Выбери цвет и инструмент. «Полоса» — тяни прямоугольник, «Заливка» — закрась область, «Треугольник» — тяни от края флага.';
     const fl = await loadFlag(cc); if (seq !== DR.seq) return;
@@ -3282,14 +3284,36 @@ function loadFlag(cc) {
     const img = new Image();
     await new Promise(r => { img.onload = r; img.onerror = r; img.src = flagSrc(cc); });
     // какие цвета палитры есть во флаге
-    const cv = document.createElement('canvas'); cv.width = 90; cv.height = Math.round(90 / ratio);
+    const cv = document.createElement('canvas'); cv.width = 200; cv.height = Math.round(200 / ratio);
     const x = cv.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
     try { x.drawImage(img, 0, 0, cv.width, cv.height); } catch { /* */ }
     const cnt = new Array(PALETTE.length).fill(0), d = x.getImageData(0, 0, cv.width, cv.height).data;
     for (let i = 0; i < d.length; i += 4) cnt[nearestPal(d[i], d[i + 1], d[i + 2])]++;
     const tot = d.length / 4;
     const colors = cnt.map((n, i) => [n, i]).filter(([n]) => n / tot > .025).map(([, i]) => i);
-    return { img, ratio, colors };
+    // узор: полосы по горизонтали или вертикали (по главному цвету каждой строки / столбца)
+    const W = cv.width, H = cv.height, px = (x0, y0) => { const i = (y0 * W + x0) * 4; return nearestPal(d[i], d[i + 1], d[i + 2]); };
+    const scan = (nOut, nIn, at, from = 0) => {
+      const dom = [], clean = [];
+      for (let a = 0; a < nOut; a++) { const c = {}; for (let b = Math.floor(nIn * from); b < nIn; b++) { const k = at(a, b); c[k] = (c[k] || 0) + 1; } const [k, v] = Object.entries(c).sort((x, y) => y[1] - x[1])[0]; dom.push(+k); clean.push(v / (nIn - Math.floor(nIn * from))); }
+      const runs = []; dom.forEach(k => { if (runs.length && runs[runs.length - 1][0] === k) runs[runs.length - 1][1]++; else runs.push([k, 1]); });
+      const big = runs.filter(r => r[1] >= nOut * .06);
+      const merged = []; big.forEach(r => { if (!merged.length || merged[merged.length - 1] !== r[0]) merged.push(r[0]); });
+      return { n: merged.length, cols: merged, clean: clean.reduce((a, b) => a + b, 0) / nOut };
+    };
+    const hz = scan(H, W, (y0, x0) => px(x0, y0)), vt = scan(W, H, (x0, y0) => px(x0, y0));
+    const best = hz.clean >= vt.clean ? ['горизонтальн', hz] : ['вертикальн', vt];
+    const [dir, sc0] = best, nm = i => PALETTE[i][1];
+    // если поверх полос есть фигура (треугольник, герб у древка) — полосы считаем у дальнего края
+    const far = sc0.clean > .93 ? null : (dir === 'горизонтальн' ? scan(H, W, (y0, x0) => px(x0, y0), .72) : scan(W, H, (x0, y0) => px(x0, y0), .72));
+    const sc = far && far.clean > .95 ? { ...far, clean: Math.min(.92, sc0.clean) } : sc0;
+    const stripes = n => n + ' ' + (n === 2 ? dir + 'ые полосы' : n < 5 ? dir + 'ые полосы' : dir + 'ых полос');
+    let pattern;
+    if (sc.clean > .93 && sc.n > 1) pattern = stripes(sc.n) + ': ' + sc.cols.map(nm).join(', ') + '.';
+    else if (sc.clean > .7 && sc.n > 1 && far && far.clean > .95) pattern = stripes(sc.n) + ' (' + sc.cols.map(nm).join(', ') + ') и рисунок поверх них.';
+    else if (sc.clean > .7 && sc.n === 1) pattern = 'Один цвет фона — ' + nm(sc.cols[0]) + ' — и рисунок поверх.';
+    else pattern = 'Это не простые полосы: крест, треугольник, круг, диагональ или другая фигура. Главный цвет — ' + nm(cnt.indexOf(Math.max(...cnt))) + '.';
+    return { img, ratio, colors, pattern };
   })();
   return flagCache[cc];
 }
@@ -3450,8 +3474,9 @@ function compareShapes(userRings, realRings) {
   return best;
 }
 
-function finishDraw() {
+function finishDraw(skip) {
   if (DR.locked) return;
+  DR.skip = skip === true;
   DR.locked = true;
   const cc = DR.cc;
   let sim, html;
@@ -3489,20 +3514,23 @@ function finishDraw() {
       <figure><img src="${flagSrc(cc)}" alt="Флаг: ${esc(countryName(cc))}"><figcaption>Настоящий</figcaption></figure>`;
   }
   // строгость зависит от сложности
+  if (DR.skip) { sim = 0; html = `<figure><img src="${flagSrc(cc)}" alt="Флаг: ${esc(countryName(cc))}"><figcaption>Вот такой флаг у страны «${esc(countryName(cc))}»</figcaption></figure>`; }
   const strict = { kids: -.08, easy: -.04, normal: 0, hard: .03, extreme: .06 }[DR.diff] || 0;
   const base = DR.what === 'flag' ? [.9, .78, .65, .5, .35] : [.82, .7, .58, .45, .3];
   const steps = base.map(v => 1 - Math.min(.99, v + strict));
   const t = answerTier(1 - sim, steps);
   const lo = DR.what === 'flag' ? .3 : .25, hi = 1 - steps[0];
   const pts = Math.round(5000 * Math.max(0, Math.min(1, (sim - lo) / (hi - lo))));
-  DR.score += pts;
-  DR.results.push({ cc, sim, pts, t });
+  const fine = DR.skip ? pts : Math.min(pts, (DR.hints || []).reduce((a, h) => a + ({ col: 800, pat: 800, peek: 1500 }[h] || 0), 0));
+  const got = DR.skip ? 0 : pts - fine;
+  DR.score += got;
+  DR.results.push({ cc, sim, pts: got, t, skip: DR.skip });
   dzSeen(DR.key, cc);
-  $('#dStage').hidden = true; $('#dBtns').hidden = true; $('#dFlagTools').hidden = true;
+  $('#dStage').hidden = true; $('#dBtns').hidden = true; $('#dFlagTools').hidden = true; $('#dHelp').hidden = true;
   $('#dPair').innerHTML = html; $('#dPair').className = 'd-pair ' + DR.what;
-  $('#dTier').textContent = t.t; $('#dTier').className = 'c-res-title ' + t.cls;
-  $('#dSim').innerHTML = `Сходство: <b>${Math.round(sim * 100)}%</b> · +${fmtInt(pts)} очков`;
-  $('#dFact').textContent = factFor(cc);
+  $('#dTier').textContent = DR.skip ? 'Не знаю' : t.t; $('#dTier').className = 'c-res-title ' + t.cls;
+  $('#dSim').innerHTML = DR.skip ? 'Ничего, теперь ты знаешь, как он выглядит!' : `Сходство: <b>${Math.round(sim * 100)}%</b> · +${fmtInt(got)} очков${fine ? ` <small>(подсказки −${fmtInt(fine)})</small>` : ''}`;
+  $('#dFact').textContent = DR.what === 'flag' ? (window.FLAG_FACTS?.[cc] || factFor(cc)) : factFor(cc);
   $('#dRes').hidden = false; $('#dNext').hidden = false;
   $('#dScore').textContent = fmtInt(DR.score);
 }
@@ -3512,13 +3540,24 @@ function endDraw() {
   $('#dPlay').hidden = true; $('#dEnd').hidden = false;
   const dn = (QDIFFS.find(d => d.id === DR.diff) || QDIFFS[2]).name;
   $('#dEndSub').textContent = (DR.what === 'flag' ? 'Флаги' : 'Контуры') + ' · ' + dn;
+  $('#dAgain').textContent = 'Ещё раз';
   $('#dEndScore').textContent = fmtInt(DR.score);
   const n = DR.results.length, avg = n ? DR.results.reduce((a, r) => a + r.sim, 0) / n : 0;
   $('#dEndVerdict').textContent = !n ? 'Ни одного рисунка.' : `Среднее сходство — ${Math.round(avg * 100)}%. ` + (avg > .8 ? 'Настоящий картограф!' : avg > .6 ? 'Очень похоже!' : avg > .45 ? 'Неплохо, узнаваемо.' : 'Попробуй ещё — с каждым разом выходит лучше.');
-  $('#dList').innerHTML = DR.results.map(r => `<li><img src="${flagSrc(r.cc)}" alt=""><span><b>${esc(countryName(r.cc))}</b> — ${esc(r.t.t)}<small>Сходство ${Math.round(r.sim * 100)}% · ${fmtInt(r.pts)} очков</small></span></li>`).join('');
+  $('#dList').innerHTML = DR.results.map(r => `<li><img src="${flagSrc(r.cc)}" alt=""><span><b>${esc(countryName(r.cc))}</b> — ${r.skip ? 'не знаю' : esc(r.t.t)}<small>${r.skip ? 'Пропущено' : `Сходство ${Math.round(r.sim * 100)}%`} · ${fmtInt(r.pts)} очков</small></span></li>`).join('');
 }
 
-$('#dGo').addEventListener('click', finishDraw);
+$('#dGo').addEventListener('click', () => finishDraw(false));
+$('#dSkip').addEventListener('click', () => finishDraw(true));
+const dHint = (kind, btn, fn) => { if (DR.locked || DR.hints.includes(kind) || !DR.flag) return; DR.hints.push(kind); $(btn).disabled = true; fn(); };
+$('#dHintCol').addEventListener('click', () => dHint('col', '#dHintCol', () => {
+  const need = DR.flag.colors.map(i => PALETTE[i][0]);
+  $$('#dPal .d-col').forEach(b => b.classList.toggle('need', need.includes(b.dataset.c)));
+  $('#dHintTxt').hidden = false;
+  $('#dHintTxt').textContent = 'Цвета флага: ' + DR.flag.colors.map(i => PALETTE[i][1]).join(', ') + '. Нужные кружки в палитре отмечены точкой.';
+}));
+$('#dHintPat').addEventListener('click', () => dHint('pat', '#dHintPat', () => { $('#dHintTxt').hidden = false; $('#dHintTxt').textContent = 'Узор: ' + DR.flag.pattern; }));
+$('#dHintPeek').addEventListener('click', () => dHint('peek', '#dHintPeek', () => flashPreview(2000, DR.seq)));
 $('#dNext').addEventListener('click', nextDraw);
 $('#dAgain').addEventListener('click', startDraw);
 $('#dQuit').addEventListener('click', endDraw);
