@@ -516,12 +516,16 @@ function refreshSetup() {
   const food = quiz && cfg.kind === 'food';
   const street = quiz && cfg.kind === 'street';
   const dog = quiz && cfg.kind === 'dog';
+  const sweet = quiz && cfg.kind === 'sweet';
+  const animal = quiz && cfg.kind === 'animal';
   const shape = quiz && cfg.kind === 'shape';
   $('#shapeAnsBlock').hidden = !shape;
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : street ? 'Страна по улице' : dog ? 'Угадай породу' : shape ? 'Страна по контуру' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : street ? 'Страна по улице' : dog ? 'Угадай породу' : sweet ? 'Страна по сладости' : animal ? 'Страна по животному' : shape ? 'Страна по контуру' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
     : shape ? 'Тебе покажут только очертания страны. На лёгких уровнях — настоящие границы вместе с соседями, на сложных — упрощённая фигура, а в Экстриме — гладкая форма совсем без углов. Карты нет — только фигура.'
+    : sweet ? 'Тебе покажут шоколадку, конфету или жвачку и её бренд. Отметь на карте страну, где этот бренд придумали. Чем выше сложность, тем больше подвохов: KitKat — не из Швейцарии, Kinder — не из Германии, а Mars и Twix — не из США! После ответа узнаешь город, год и чей бренд сейчас.'
+    : animal ? 'Тебе покажут фото дикого животного. Отметь на карте страну, где оно живёт в природе. На карте после ответа — все страны, где оно водится, и места, где его больше всего. На Экстриме названия животного не будет — только фото.'
     : dog ? 'Два этапа. Сначала по фото узнай породу собаки — выбери из вариантов, а на Экстриме напиши сам. Потом откроется карта: отметь страну, где эту породу вывели. Фото и названия — из Википедии, после ответа — интересный факт о породе.'
     : street ? 'Тебе покажут фото типичного жилого района: хрущёвки и сталинки в России, угловые османовские дома в Париже, узкие дома на каналах Амстердама, белый баухаус Тель-Авива… Узнай страну по домам и отметь её на карте. Только типичные дома и улицы — без дверей, подъездов и достопримечательностей.'
     : food ? 'Тебе покажут фото блюда. Отметь на карте страну, откуда оно. После ответа узнаешь название, какой народ его ест, из чего оно и что ещё едят у этого народа.'
@@ -537,18 +541,20 @@ function refreshSetup() {
   if (quiz) renderQDiffs();
   $('#qTimeRow').hidden = !quiz || cfg.unlimT;
   $('#qTime').value = qSeconds();
-  $('#regionBlock').hidden = friend || lang || fruit || car || people || food || street || dog;
+  $('#regionBlock').hidden = friend || lang || fruit || car || people || food || street || dog || sweet || animal;
   $('#moveBlock').hidden = quiz;
   $('#regionPills').innerHTML = REGIONS.filter(r => !(quiz && r[0] === 'ru')).map(r => `
     <label><input type="radio" name="region" value="${esc(r[0])}" ${r[0] === cfg.region ? 'checked' : ''}><span>${esc(r[1])}</span></label>`).join('');
   $('#moveNote').textContent = MOVES[cfg.move].note + (cfg.move === 'nm' && !useKey() ? ' Без ключа Google работает как «Застывший кадр».' : '');
   $('#unlimRTitle').textContent = friend ? 'Безлимит мест' : quiz ? 'Безлимит вопросов' : 'Безлимит раундов';
-  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : people ? 'Обычно — 10 народов' : food ? 'Обычно — 10 блюд' : street ? 'Обычно — 10 городов' : dog ? 'Обычно — 10 пород' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : people ? 'Обычно — 10 народов' : food ? 'Обычно — 10 блюд' : street ? 'Обычно — 10 городов' : dog ? 'Обычно — 10 пород' : sweet ? 'Обычно — 10 сладостей' : animal ? 'Обычно — 10 животных' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
   if (lang) $('#unlimRTitle').textContent = 'Безлимит слов';
   if (fruit) $('#unlimRTitle').textContent = 'Безлимит фруктов';
   if (food) $('#unlimRTitle').textContent = 'Безлимит блюд';
   if (street) $('#unlimRTitle').textContent = 'Безлимит городов';
   if (dog) $('#unlimRTitle').textContent = 'Безлимит пород';
+  if (sweet) $('#unlimRTitle').textContent = 'Безлимит сладостей';
+  if (animal) $('#unlimRTitle').textContent = 'Безлимит животных';
   if (people) $('#unlimRTitle').textContent = 'Безлимит народов';
   if (car) $('#unlimRTitle').textContent = 'Безлимит марок';
   $('#unlimTHint').textContent = quiz ? 'Иначе — сколько секунд выберешь ниже' : 'Обычно — 2:30 на раунд';
@@ -911,7 +917,7 @@ const QDIFFS = [
 const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world', diff: 'normal', seq: 0 };
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const flagSrc = cc => `flags/${cc}.svg`;
-const mapKind = () => ['lang', 'fruit', 'car', 'people', 'food', 'street', 'dog'].includes(cfg.kind);
+const mapKind = () => ['lang', 'fruit', 'car', 'people', 'food', 'street', 'dog', 'sweet', 'animal'].includes(cfg.kind);
 const timeKey = () => mapKind() ? 'lTime' : 'qTime';
 const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || (mapKind() ? 45 : 20)));
 
@@ -919,6 +925,8 @@ function renderQDiffs() {
   const LD = { kids: 'Самые известные языки: английский, китайский, японский…', easy: 'Известные языки разных стран', normal: 'Языки поменьше: от эстонского до зулу', hard: 'Языки народов без своих стран: баскский, маори, кечуа…', extreme: 'Редкие языки: айнский, ненецкий, чаморро…' };
   const HD = { kids: 'Известные страны, настоящие границы и соседи вокруг', easy: 'Настоящие границы с соседями, страны известнее', normal: 'Точный контур без соседей', hard: 'Упрощённый контур, без мелких островов, страны малоизвестные', extreme: 'Гладкая фигура без углов, только главный кусок страны' };
   const GD = { kids: 'Самые известные: лабрадор, мопс, такса — из 3 непохожих', easy: 'Известные породы, 4 варианта', normal: 'Шарпей, басенджи, бигль, борзая…', hard: 'Редкие породы, варианты похожие друг на друга', extreme: 'Самые редкие породы, название пишешь сам' };
+  const WD = { kids: 'Snickers, Nutella, Haribo, Toblerone… — без подвохов', easy: 'Известные бренды и первые подвохи: KitKat, Mars, Kinder', normal: 'Больше подвохов: Skittles, Milka, PEZ, Mentos…', hard: 'Много подвохов и американских брендов, которые не из США', extreme: 'Сплошные подвохи и редкие бренды со всего мира' };
+  const AD = { kids: 'Кенгуру, панда, коала, жираф, тигр…', easy: 'Плюс утконос, капибара, комодский варан, як…', normal: 'Окапи, квокка, аксолотль, сайгак, долгопят…', hard: 'Редкие: гелада, нарвал, зубр, викунья, саола…', extreme: 'Самые редкие, и названия животного не будет' };
   const SD = { kids: 'Самые узнаваемые: Россия, Франция, Нидерланды, Япония…', easy: 'Плюс Германия, Испания, Корея, Мексика, Сингапур…', normal: 'Плюс Польша, Швеция, Вена, Тбилиси, Ханой…', hard: 'Плюс Минск, Белград, Ташкент, Лагос, Лима…', extreme: 'Только сложные: Болгария, Иран, Индонезия, Чили…' };
   const ED = { kids: 'Пицца, суши, борщ, тако, плов…', easy: 'Фо, кимчи, гуляш, фейжоада, бешбармак…', normal: 'Инджера, джоллоф, асадо, ренданг, тажин…', hard: 'Бууз, момо, фуфу, амок, хоровац…', extreme: 'Хаукарль, строганина, балют, лютефиск…' };
   const PD = { kids: 'Японцы, масаи, инуиты, маори…', easy: 'Известные народы: казахи, тибетцы, зулусы…', normal: 'Грузины, якуты, сомалийцы, баски, кечуа…', hard: 'Буряты, навахо, йоруба, тувинцы…', extreme: 'Ненцы, айны, нивхи, лакота, гагаузы…' };
@@ -928,7 +936,7 @@ function renderQDiffs() {
   const DWF = { kids: 'Известные флаги; в палитре только нужные цвета', easy: 'Известные флаги; в палитре нужные цвета и пара лишних', normal: 'Флаги средней известности, все цвета', hard: 'Малоизвестные флаги, строже оценка', extreme: 'Самые малоизвестные флаги, очень строгая оценка' };
   const ZD = { kids: 'Известные страны, разница в размере заметная', easy: 'Известные страны и подсказка с числом', normal: 'Страны средней известности', hard: 'Малоизвестные; вторая страна повёрнута, без числа', extreme: 'Похожие по размеру, повёрнуты, без числа' };
   const MD = S.mode === 'flagdraw' ? DWF : S.mode === 'draw' ? DWD : S.mode === 'size' ? ZD : null;
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'dog' ? GD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'dog' ? GD[d.id] : cfg.kind === 'sweet' ? WD[d.id] : cfg.kind === 'animal' ? AD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -1963,7 +1971,7 @@ async function mqPhotos(item) {
     return u && !GRIM.test(nm) && !PEOPLE_BAD.test(nm) ? [u] : [];
   }
   const u = await mqImage(mqK().photo(item));
-  if (u && MQ.kind === 'dog' && GRIM.test(decodeURIComponent(u))) return [];
+  if (u && (MQ.kind === 'dog' || MQ.kind === 'animal') && GRIM.test(decodeURIComponent(u))) return [];
   return u ? [u] : [];
 }
 // Описание режимов
@@ -2046,6 +2054,43 @@ MQ_KINDS.dog = {
   cap: () => '',
 };
 // Варианты пород: на сложных уровнях — из той же группы (похожие)
+MQ_KINDS.sweet = {
+  data: () => window.SWEETS || [],
+  progLbl: 'Сладость',
+  ask: 'Из какой страны этот бренд?',
+  help: 'Нажми на карте на страну, где этот бренд придумали. Осторожно: бывают подвохи!',
+  placeholder: '',
+  // ярко — страна, где бренд придумали, красное пятно — его город, бледно — страна нынешнего владельца
+  zone: w => ({ states: { ...(w.ownerCc && w.ownerCc !== w.cc ? { [w.ownerCc]: .3 } : {}), [w.cc]: .75 }, areas: [[w.pt[0], w.pt[1], 60]] }),
+  photo: w => w.wiki,
+  cap: w => w.name,
+};
+MQ_KINDS.animal = {
+  data: () => window.ANIMALS || [],
+  progLbl: 'Животное',
+  ask: 'Где живёт это животное?',
+  help: 'Нажми на карте на страну, где это животное живёт в природе.',
+  placeholder: '',
+  zone: a => {
+    const states = {};
+    a.x.split(' ').filter(Boolean).forEach(c => { states[c] = .3; });
+    a.cc.split(' ').forEach((c, i) => { states[c] = i ? .6 : .8; });
+    return { states, areas: a.areas };
+  },
+  photo: a => a.wiki,
+  cap: a => MQ.diff === 'extreme' ? '' : a.name,
+};
+// Порядок в «сладостях»: чем сложнее, тем больше подвохов и американских брендов
+function sweetOrder(list, diff) {
+  const fUS = { kids: .1, easy: .2, normal: .3, hard: .4, extreme: .5 }[diff] ?? .3;
+  const fTrap = { kids: 0, easy: .3, normal: .45, hard: .6, extreme: .65 }[diff] ?? .4;
+  // четыре группы: американские / нет × подвох / нет; у каждой своя доля, внутри группы — поровну
+  const cell = x => (x.cc === 'us' ? 'u' : 'o') + (x.trap ? 't' : 'f');
+  const cnt = {}; list.forEach(x => { cnt[cell(x)] = (cnt[cell(x)] || 0) + 1; });
+  const share = c => (c[0] === 'u' ? fUS : 1 - fUS) * (c[1] === 't' ? fTrap : 1 - fTrap);
+  return list.map(x => [Math.pow(Math.random(), cnt[cell(x)] / Math.max(share(cell(x)), 1e-6)), x])
+    .sort((a, b) => b[0] - a[0]).map(e => e[1]);
+}
 function dogOptions(item) {
   const all = (window.DOGS || []).filter(d => d !== item && d.name !== item.name);
   const n = MQ.diff === 'kids' ? 2 : 3;
@@ -2089,6 +2134,7 @@ async function startMQ(kind) {
   let fresh = pool.filter(x => !seen.includes(x.id));
   if (fresh.length < Math.min(10, pool.length)) { fresh = pool; LS.set(key, []); }
   MQ.list = shuffle(fresh).concat(shuffle(pool.filter(x => !fresh.includes(x))));
+  if (kind === 'sweet') MQ.list = sweetOrder(fresh, MQ.diff).concat(sweetOrder(pool.filter(x => !fresh.includes(x)), MQ.diff));
   MQ.key = key;
   // у каждой страны 3 города — в каждой новой игре берём следующий
   if (kind === 'street') {
@@ -2270,7 +2316,8 @@ async function answerMQ(timeUp) {
   const item = MQ.cur, k = mqK(), g = MQ.guess;
   const z = k.zone(item);
   // светлые «исторические» страны пород рисуются, но в цель не засчитываются
-  const zs = MQ.kind === 'dog' ? { states: Object.fromEntries(Object.entries(z.states).filter(([, w]) => w >= .5)), areas: z.areas } : z;
+  const layered = ['dog', 'sweet', 'animal'].includes(MQ.kind);
+  const zs = layered ? { states: Object.fromEntries(Object.entries(z.states).filter(([, w]) => w >= .5)), areas: z.areas } : z;
   const res = g ? langDistance(D, g, zs) : { km: Infinity, near: null };
   const km = res.km;
   let pts = g ? Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 1000)) : 0;
@@ -2283,8 +2330,10 @@ async function answerMQ(timeUp) {
   pts += bonus;
   MQ.score += pts;
   MQ.results.push({ item, name: item.name, pts, km: g ? km : null, tr, dogOk: MQ.dogOk });
-  const bb = MQ.kind === 'dog' ? drawLangLayers(D, z, mqLayer, 1) : drawZone(D, z, '#4c8c00');
-  $('#mqLegend').hidden = MQ.kind !== 'dog';
+  const bb = layered ? drawLangLayers(D, z, mqLayer, 1) : drawZone(D, z, '#4c8c00');
+  const LEG = { dog: ['родина', 'где вывели'], sweet: ['чей бренд сейчас', 'где придумали'], animal: ['встречается', 'больше всего'] }[MQ.kind];
+  if (LEG) { $('#mqLegend').firstElementChild.textContent = LEG[0]; $('#mqLegend').lastElementChild.textContent = LEG[1]; }
+  $('#mqLegend').hidden = !layered;
   if (g && res.near && km > 0) L.polyline([g, res.near], { color: '#1d3a00', weight: 2, dashArray: '6 6', interactive: false }).addTo(mqLayer);
   if (g) bb.extend(g);
   if (bb.isValid()) mqmap.flyToBounds(bb.pad(.15), { ...mqPad(), duration: .6, maxZoom: 6 });
@@ -2349,6 +2398,28 @@ async function answerMQ(timeUp) {
     $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
     $('#mqInfo').innerHTML = `<b>Порода:</b> ${esc(item.name)} ${MQ.dogOk ? '✅' : '❌'}<br><b>Родина:</b> ${esc(item.cc.split(' ').map(countryName).join(', '))}`;
     $('#mqFact').textContent = '🐕 ' + item.fact;
+  } else if (MQ.kind === 'sweet') {
+    let clicked = '';
+    if (g && km > 0) {
+      const poly = D.polys.find(p => pc(p) && K.inPoly(K.normLng(g.lng), g.lat, p));
+      const there = poly && (window.SWEETS || []).filter(w => w.cc === pc(poly));
+      clicked = !poly ? '🌊 Ты нажал в море.' : `📍 Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` + (there && there.length ? ` Оттуда, например: ${esc(there.slice(0, 4).map(w => w.name).join(', '))}.` : ' Знаменитых сладостей оттуда в игре нет.');
+    }
+    $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
+    $('#mqInfo').innerHTML = `${item.trap ? '<b class="mq-trap">😈 Подвох!</b><br>' : ''}<b>${esc(item.name)}</b> — из страны <b>${esc(countryName(item.cc))}</b>.<br>${item.year ? `Появился в ${item.year} году, ` : 'Родом: '}${esc(item.city)}.<br><b>Чей бренд сейчас:</b> ${esc(item.owner)}${item.ownerCc && item.ownerCc !== item.cc ? ` (${esc(countryName(item.ownerCc))})` : ''}`;
+    $('#mqFact').textContent = '🍫 ' + item.fact;
+  } else if (MQ.kind === 'animal') {
+    let clicked = '';
+    if (g && km > 0) {
+      const poly = D.polys.find(p => pc(p) && K.inPoly(K.normLng(g.lng), g.lat, p));
+      const there = poly && (window.ANIMALS || []).filter(a => a !== item && a.cc.split(' ').includes(pc(poly)));
+      const rare = poly && item.x.split(' ').includes(pc(poly));
+      clicked = !poly ? '🌊 Ты нажал в море.' : `📍 Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` + (rare ? ' Там оно тоже встречается, но очень редко — не засчитано.' : there && there.length ? ` Там живут, например: ${esc(there.slice(0, 3).map(a => a.name.toLowerCase()).join(', '))}.` : '');
+    }
+    $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
+    const cs = item.cc.split(' ').map(countryName);
+    $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(item.name)}<br><b>Где живёт:</b> ${esc(cs.join(', '))}${item.x ? `<br><small>Реже — ${esc(item.x.split(' ').map(countryName).join(', '))}</small>` : ''}`;
+    $('#mqFact').textContent = '🐾 ' + item.fact;
   } else if (MQ.kind === 'car') {
     let clicked = '';
     if (g && km > 0) {
@@ -2391,6 +2462,8 @@ function endMQ() {
   else if (MQ.kind === 'food') $('#mqSum').innerHTML = `🍽️ Угадано блюд: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else if (MQ.kind === 'people') $('#mqSum').innerHTML = `🧭 Угадано народов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Идея — по мотивам игры EthnoGuessr. Названия и фото — из Википедии.</small>`;
   else if (MQ.kind === 'dog') $('#mqSum').innerHTML = `🐕 Узнано пород: <b>${MQ.results.filter(r => r.dogOk).length}</b> из ${MQ.results.length} · родина угадана: <b>${MQ.results.filter(r => r.km === 0).length}</b><br><small>Фото и названия — из Википедии.</small>`;
+  else if (MQ.kind === 'sweet') $('#mqSum').innerHTML = `🍫 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length} · подвохов разгадано: <b>${MQ.results.filter(r => r.km === 0 && r.item.trap).length}</b> из ${MQ.results.filter(r => r.item.trap).length}<br><small>Фото — из Википедии.</small>`;
+  else if (MQ.kind === 'animal') $('#mqSum').innerHTML = `🐾 Угадано животных: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Фото — из Википедии.</small>`;
   else if (MQ.kind === 'car') $('#mqSum').innerHTML = `🚗 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else $('#mqSum').innerHTML = `🍍 Угадано мест: <b>${MQ.results.filter(r => r.km === 0).length}</b> · названий: <b>${names}</b> · родства: <b>${rels}</b><br>Всего найдено фруктов: <b>${LS.get('fruitSeen', []).length}</b> из ${total}`;
   $('#mqList').innerHTML = MQ.results.map(r => `<li class="${r.km === 0 ? 'ok' : 'bad'}"><span>${esc(r.name || r.item.name)} <small class="tier-${r.km == null ? 'bad' : answerTier(r.km, ZONE_STEPS).cls}">· ${r.km == null ? 'без ответа' : answerTier(r.km, ZONE_STEPS).t.replace('!', '').toLowerCase()}</small></span><b>${r.pts.toLocaleString('ru-RU')}</b></li>`).join('')
