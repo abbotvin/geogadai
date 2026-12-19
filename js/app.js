@@ -148,7 +148,7 @@ const cfg = {
   qDiff: LS.get('qDiff', 'normal'),   // сложность викторины
   qTime: LS.get('qTime', 20),
   drawMode: LS.get('drawMode', 'memory'), // memory — по памяти, peek — сначала показать и запомнить
-  peekSec: LS.get('peekSec', 5),
+  peekSec: Math.min(1.6, Math.max(.5, +LS.get('peekSec', 1) || 1)),
   drawRel: LS.get('drawRel', 'solo'), // solo — одна страна, rel — нарисовать рядом с соседней // «Нарисуй страну»: shape — контур, flag — флаг
   artWhat: LS.get('artWhat', 'paint'),
   clothWhat: LS.get('clothWhat', 'nat'),
@@ -3298,7 +3298,7 @@ $('#unlimT').addEventListener('change', e => { cfg.unlimT = e.target.checked; LS
 $('#drawWhatBlock').addEventListener('change', e => {
   if (e.target.name === 'drawRel') { cfg.drawRel = e.target.value; LS.set('drawRel', cfg.drawRel); }
   if (e.target.name === 'drawMode') { cfg.drawMode = e.target.value; LS.set('drawMode', cfg.drawMode); refreshSetup(); }
-  if (e.target.id === 'peekSec') { cfg.peekSec = Math.min(60, Math.max(1, Math.round(+e.target.value) || 5)); e.target.value = cfg.peekSec; LS.set('peekSec', cfg.peekSec); }
+  if (e.target.id === 'peekSec') { cfg.peekSec = Math.min(1.6, Math.max(.5, Math.round((+String(e.target.value).replace(',', '.')) * 10) / 10 || 1)); e.target.value = cfg.peekSec; LS.set('peekSec', cfg.peekSec); }
 });
 $('#qDiffGrid').addEventListener('change', e => { if (e.target.name === 'qdiff') { cfg.qDiff = e.target.value; LS.set('qDiff', cfg.qDiff); } });
 $('#qTime').addEventListener('input', e => { const v = Math.round(+e.target.value); if (v >= 5 && v <= 600) { cfg[timeKey()] = v; LS.set(timeKey(), v); } });
@@ -3697,7 +3697,7 @@ async function nextDraw() {
     if (cfg.drawMode === 'peek') flashPreview(cfg.peekSec * 1000, seq);
   } else {
     $('#dHelp').textContent = DR.rel
-      ? `Серым показана страна «${countryName(DR.pairs[cc])}». Нарисуй рядом с ней страну «${countryName(cc)}» — там, где она на самом деле, и в настоящем размере. Можно в несколько касаний, острова — отдельными линиями.`
+      ? `Серым показана страна «${countryName(DR.pairs[cc])}». Нарисуй рядом с ней страну «${countryName(cc)}» — там, где она на самом деле, и в настоящем размере. Общую границу рисовать не нужно: начни линию от края серой страны и закончи на нём — граница дорисуется сама. Острова — отдельными линиями.`
       : 'Нарисуй контур пальцем или мышкой. Можно в несколько касаний: если начать рядом с концом линии, она продолжится. Острова — отдельными линиями. Размер и место на холсте не важны.';
     dCanvasSetup(600, 600);
     DR.geom = countryGeom(DR.D, cc, .1, 1.4);
@@ -3783,6 +3783,20 @@ function setDrawColor(c) {
 }
 
 /* --- рисование контура --- */
+// «рядом с соседней»: если линия начата и закончена у границы серой страны, общую границу дорисовываем сами
+function relClose(s) {
+  if (!DR.rel || !DR.relA || s.length < 3) return s;
+  const rings = DR.relA.parts.map(rs => rs[0].map(DR.relTf));
+  const near = p => { let best = { d: Infinity }; rings.forEach((r, ri) => r.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best.d) best = { d, ri, i }; })); return best; };
+  const a = near(s[0]), b = near(s[s.length - 1]);
+  if (a.d > 30 || b.d > 30 || a.ri !== b.ri || a.i === b.i) return s;
+  const rr = rings[a.ri], n = rr.length, fw = [], bw = [];
+  for (let i = b.i; ; i = (i + 1) % n) { fw.push(rr[i]); if (i === a.i) break; }
+  for (let i = b.i; ; i = (i - 1 + n) % n) { bw.push(rr[i]); if (i === a.i) break; }
+  // правильный кусок границы — тот, с которым фигура не захватывает саму серую страну (она меньше)
+  const pf = s.concat(fw), pb = s.concat(bw);
+  return ringArea(pf) <= ringArea(pb) ? pf : pb;
+}
 function drawStrokes(extra) {
   const cv = $('#dCanvas'), ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -3790,6 +3804,7 @@ function drawStrokes(extra) {
   DR.strokes.forEach((s, i) => {
     if (s.length < 2) return;
     const open = extra && i === DR.strokes.length - 1;
+    if (!open && DR.rel) s = relClose(s);
     ctx.beginPath(); s.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
     if (!open) { ctx.closePath(); ctx.fillStyle = 'rgba(255,210,63,.45)'; ctx.fill(); }
     ctx.strokeStyle = '#1d3a00'; ctx.lineWidth = 4; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke();
@@ -4042,7 +4057,7 @@ function finishDraw(skip) {
   const cc = DR.cc;
   let sim, html;
   if (DR.what === 'shape' && DR.rel) {
-    const user = DR.strokes.filter(s => s.length > 8);
+    const user = DR.strokes.filter(s => s.length > 8).map(relClose);
     sim = Math.sqrt(relIoU(user));
     const pa = geomPath(DR.relA.parts, DR.relTf), pb = geomPath(DR.relB.parts, DR.relTf);
     const pu = user.map(r => 'M' + r.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z').join('');
@@ -4640,6 +4655,12 @@ function renderEncCountry(idx, cats, isSeen) {
 }
 function openEnc() { ENC.cc = null; show('enc'); $('#encList').innerHTML = '<p class="note">Собираю энциклопедию…</p>'; renderEnc(); }
 $$('[data-open-enc]').forEach(b => b.addEventListener('click', openEnc));
+// категории режимов на главной: кнопка раскрывает свою панель, остальные сворачивает
+$$('[data-cat]').forEach(b => b.addEventListener('click', () => {
+  const open = b.getAttribute('aria-expanded') !== 'true';
+  $$('[data-cat]').forEach(o => { o.setAttribute('aria-expanded', 'false'); $('#cat-' + o.dataset.cat).hidden = true; });
+  if (open) { b.setAttribute('aria-expanded', 'true'); $('#cat-' + b.dataset.cat).hidden = false; }
+}));
 $('#encSearch').addEventListener('input', e => { ENC.q = e.target.value; ENC.cc = null; renderEnc(); });
 $('#encShowAll').addEventListener('change', e => { ENC.all = e.target.checked; renderEnc(); });
 $('#encConts').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) { ENC.cont = b.dataset.c; ENC.cc = null; renderEnc(); } });
