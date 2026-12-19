@@ -587,3 +587,45 @@ body.zooming { overflow: hidden; }
 #dCanvas.flag.grab { cursor: grabbing; }
 .mq-trap { color: #c2410c; font-size: 16px; }
 .mq-text { margin: 8px 0 4px; font-size: 15px; line-height: 1.45; }
+
+/* Все флаги */
+.fa-conts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fa-conts label { cursor: pointer; }
+.fa-conts input { position: absolute; opacity: 0; }
+.fa-conts span { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 99px; background: #fff; font-weight: 700; border: 2px solid transparent; }
+.fa-conts small { opacity: .6; font-weight: 600; }
+.fa-conts input:checked + span { background: var(--g5); color: var(--g9); border-color: var(--g9); }
+.fa-conts input:focus-visible + span { outline: 3px solid var(--g9); }
+.fa .wrap { max-width: 1200px; }
+.fa-bar { position: sticky; top: 0; z-index: 20; background: var(--y0); padding: 10px 0 8px; }
+.fa-form { position: relative; margin-top: 8px; }
+.fa-form input { width: 100%; font-size: 20px; padding: 14px 16px; border-radius: 14px; border: 3px solid var(--g9); background: #fff; }
+.fa-form input:disabled { opacity: .6; }
+.fa-msg { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 800; pointer-events: none; }
+.fa-msg.ok { color: #2f7d00; } .fa-msg.bad { color: #c2410c; }
+.fa-hintrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+.fa-hintrow img { height: 18px; vertical-align: middle; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.fa-hintrow #faSelTxt { margin-right: auto; }
+.fa-h { margin: 18px 0 8px; font-size: 18px; } .fa-h small { opacity: .55; }
+.fa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.fa-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; background: #fff; border: 2px solid transparent; cursor: pointer; font: inherit; box-shadow: var(--shadow); }
+.fa-card img { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: #eef3e2; border-radius: 4px; }
+.fa-name { font-size: 13px; font-weight: 700; min-height: 2.4em; display: grid; place-items: center; text-align: center; line-height: 1.2; color: #8a9a7a; word-break: break-word; }
+.fa-card.sel { border-color: #f5b800; }
+.fa-card.hinted .fa-name { color: #b07800; }
+.fa-card.ok { background: #e6f7cf; border-color: #7cc13b; cursor: default; }
+.fa-card.ok .fa-name { color: #1d3a00; }
+.fa-card.miss { background: #fde8e1; border-color: #f0a58c; }
+.fa-card.miss .fa-name { color: #c2410c; }
+.fa-end { margin: 6px 0 4px; text-align: center; }
+@media (max-width: 600px) { .fa-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); } .fa-form input { font-size: 17px; } }
+@media (max-width: 600px) {
+  .fa-bar { padding: 6px 0 6px; }
+  .fa .q-top { padding: 8px 12px; gap: 8px; }
+  .fa .q-top b { font-size: 18px; white-space: nowrap; }
+  .fa-form input { padding: 10px 12px; }
+  .fa-hintrow { gap: 6px; font-size: 12.5px; }
+  .fa-hintrow #faSelTxt { flex-basis: 100%; }
+  .fa-hintrow .chip { padding: 6px 10px; font-size: 13px; }
+  .fa-msg { font-size: 13px; }
+}

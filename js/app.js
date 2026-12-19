@@ -149,7 +149,9 @@ const cfg = {
   qTime: LS.get('qTime', 20),
   drawMode: LS.get('drawMode', 'memory'), // memory — по памяти, peek — сначала показать и запомнить
   peekSec: LS.get('peekSec', 5), // «Нарисуй страну»: shape — контур, flag — флаг
-  artWhat: LS.get('artWhat', 'paint'), // «Страна по картине»: paint — картины, book — книги
+  artWhat: LS.get('artWhat', 'paint'),
+  faConts: LS.get('faConts', ['world']), // «Все флаги»: world или список континентов
+  faMin: LS.get('faMin', 15),            // «Все флаги»: минут на всю игру (от 4) // «Страна по картине»: paint — картины, book — книги
   shapeAns: LS.get('shapeAns', 'opts'), // «Страна по контуру»: opts — 4 варианта, type — пишешь сам         // секунд на ответ в викторине
   lTime: LS.get('lTime', 45),         // секунд на ответ в «Месте по языку»
 };
@@ -184,6 +186,7 @@ const maps = {};
 window.ggMaps = maps; // для автотестов
 function show(id) {
   $$('.screen').forEach(s => { s.hidden = s.id !== id; });
+  if (id !== 'fa') document.dispatchEvent(new Event('fa-leave'));
   document.body.classList.toggle('in-game', ['game', 'result', 'circles', 'lang', 'mq'].includes(id));
   window.scrollTo(0, 0);
   requestAnimationFrame(() => Object.values(maps).forEach(m => m.invalidateSize()));
@@ -484,6 +487,18 @@ function refreshSetup() {
   $('#drawWhatBlock').hidden = !drawM;
   $('#peekRow').hidden = cfg.drawMode !== 'peek';
   $('#unlimT').closest('.toggle').hidden = drawM || S.mode === 'size';
+  $('#faBlock').hidden = S.mode !== 'flagall';
+  $('#unlimR').closest('.toggle').hidden = S.mode === 'flagall';
+  if (S.mode === 'flagall') {
+    $('#setupTitle').textContent = 'Все флаги';
+    $('#setupSub').textContent = 'Перед тобой сразу все флаги выбранных частей света — и никакой карты. Пиши названия стран в строку: угаданный флаг сразу подпишется. Порядок любой. Застрял — нажми на флаг и возьми подсказку.';
+    ['#kindBlock', '#diffBlock', '#qDiffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock', '#drawWhatBlock'].forEach(x => { $(x).hidden = true; });
+    renderFaSetup();
+    $('#unlimTHint').textContent = 'Иначе — сколько минут выберешь ниже';
+    $('#faTimeRow').hidden = cfg.unlimT;
+    $('#startBtn').textContent = 'Начать';
+    return;
+  }
   if (drawM || S.mode === 'size') {
     const dr = drawM, fl = S.mode === 'flagdraw';
     $('#setupTitle').textContent = fl ? 'Нарисуй флаг' : dr ? 'Нарисуй страну' : 'Размер страны';
@@ -3114,6 +3129,7 @@ $('#startBtn').addEventListener('click', () => {
   } else if (S.mode === 'circles') { startCircles(); }
   else if (S.mode === 'draw' || S.mode === 'flagdraw') { startDraw(); }
   else if (S.mode === 'size') { startSize(); }
+  else if (S.mode === 'flagall') { startFA(); }
   else if (cfg.kind === 'lang') { startLang(); }
   else if (MQ_KINDS[cfg.kind]) { startMQ(cfg.kind); }
   else if (cfg.kind !== 'pano') { startQuiz(); }
@@ -3991,4 +4007,165 @@ $('#zGo').addEventListener('click', answerSize);
 $('#zNext').addEventListener('click', nextSize);
 $('#zAgain').addEventListener('click', startSize);
 $('#zQuit').addEventListener('click', endSize);
+
+/* ================== Все флаги ================== */
+const FA_CONTS = ['Европа', 'Азия', 'Африка', 'Северная Америка', 'Южная Америка', 'Океания'];
+const FA = { list: [], done: new Set(), hints: 0, sel: null, timer: 0, end: 0, start: 0, over: true, hinted: {} };
+const faAll = () => dzCountries();
+const faSetOf = conts => conts.includes('world') ? faAll() : faAll().filter(cc => C.region(cc).some(r => conts.includes(r)));
+function renderFaSetup() {
+  const w = cfg.faConts.includes('world');
+  $('#faConts').innerHTML = [['world', 'Весь мир'], ...FA_CONTS.map(c => [c, c])].map(([v, t]) => {
+    const n = faSetOf([v]).length;
+    return `<label><input type="checkbox" value="${esc(v)}" ${(v === 'world' ? w : !w && cfg.faConts.includes(v)) ? 'checked' : ''}><span>${esc(t)} <small>${n}</small></span></label>`;
+  }).join('');
+  const n = faSetOf(cfg.faConts).length;
+  $('#faCount').textContent = `Флагов: ${n} · подсказок: ${faHintCount(n)}`;
+  $('#faMin').value = cfg.faMin;
+}
+const faHintCount = n => Math.max(3, Math.ceil(n / 12));
+$('#faConts').addEventListener('change', e => {
+  const v = e.target.value;
+  let list = cfg.faConts.filter(x => x !== 'world');
+  if (v === 'world') list = e.target.checked ? ['world'] : [];
+  else list = e.target.checked ? [...new Set([...list, v])] : list.filter(x => x !== v);
+  if (list.length === FA_CONTS.length) list = ['world'];
+  if (!list.length) list = ['world'];
+  cfg.faConts = list; LS.set('faConts', list); renderFaSetup();
+});
+$('#faMin').addEventListener('change', e => { cfg.faMin = Math.min(120, Math.max(4, Math.round(+e.target.value) || 15)); e.target.value = cfg.faMin; LS.set('faMin', cfg.faMin); });
+const faAnswers = cc => {
+  const list = [countryName(cc), ...(T.aliases[cc] || [])];
+  try { list.push(new Intl.DisplayNames(['ru'], { type: 'region' }).of(cc.toUpperCase())); } catch (e) { /* нет Intl */ }
+  return list.map(norm).filter(Boolean);
+};
+function startFA() {
+  const conts = cfg.faConts.includes('world') ? ['world'] : cfg.faConts;
+  FA.conts = conts;
+  FA.list = faSetOf(conts);
+  FA.ans = Object.fromEntries(FA.list.map(cc => [cc, faAnswers(cc)]));
+  FA.done = new Set(); FA.hinted = {}; FA.sel = null; FA.over = false;
+  FA.hints = faHintCount(FA.list.length);
+  FA.start = Date.now();
+  FA.end = cfg.unlimT ? 0 : FA.start + cfg.faMin * 60000;
+  // группы по частям света, внутри — по алфавиту не подсказываем: перемешиваем
+  const groups = conts.includes('world') || conts.length > 1
+    ? FA_CONTS.filter(c => conts.includes('world') || conts.includes(c)).map(c => [c, FA.list.filter(cc => C.region(cc)[0] === c || (C.region(cc).includes(c) && !(conts.includes('world') || conts.includes(C.region(cc)[0]))))])
+    : [[conts[0], FA.list]];
+  $('#faGrid').innerHTML = groups.filter(g => g[1].length).map(([name, list]) => `<h3 class="fa-h">${esc(name)} <small>${list.length}</small></h3><div class="fa-grid">` +
+    shuffle(list).map(cc => `<button class="fa-card" type="button" data-cc="${cc}"><img src="${flagSrc(cc)}" alt="" loading="lazy"><span class="fa-name">?</span></button>`).join('') + '</div>').join('');
+  $('#faEnd').hidden = true; $('#faBar').hidden = false;
+  $('#faIn').value = ''; $('#faIn').disabled = false; $('#faMsg').textContent = '';
+  faStatus(); faHintUi();
+  show('fa');
+  setTimeout(() => $('#faIn').focus({ preventScroll: true }), 50);
+  clearInterval(FA.timer);
+  FA.timer = setInterval(faTick, 250); faTick();
+}
+function faTick() {
+  const el = $('#faTime');
+  if (!FA.end) { el.textContent = fmtTime(Math.floor((Date.now() - FA.start) / 1000)); return; }
+  const left = Math.max(0, (FA.end - Date.now()) / 1000);
+  el.textContent = fmtTime(Math.ceil(left));
+  el.classList.toggle('low', left <= 30);
+  if (left <= 0) endFA(true);
+}
+function faStatus() {
+  $('#faScore').textContent = `${FA.done.size} / ${FA.list.length}`;
+  $('#faHints').textContent = FA.hints;
+}
+const faCard = cc => $(`#faGrid [data-cc="${cc}"]`);
+function faMark(cc) {
+  FA.done.add(cc);
+  const b = faCard(cc);
+  b.classList.add('ok'); b.classList.remove('sel');
+  b.querySelector('.fa-name').textContent = countryName(cc);
+  if (FA.sel === cc) { FA.sel = null; faHintUi(); }
+  faStatus();
+  if (FA.done.size === FA.list.length) endFA(false);
+}
+// ввод: точное совпадение засчитываем сразу, но если это начало другого названия («Нигер» → «Нигерия»), ждём Enter или паузу
+let faWait = 0;
+function faCheck(final) {
+  clearTimeout(faWait);
+  if (FA.over) return;
+  const t = norm($('#faIn').value);
+  if (!t) return;
+  const left = FA.list.filter(cc => !FA.done.has(cc));
+  let hit = left.find(cc => FA.ans[cc].includes(t));
+  if (!hit && final) hit = left.find(cc => FA.ans[cc].some(n => (n.length > 5 && lev(t, n) <= 1) || (n.length > 9 && lev(t, n) <= 2)));
+  if (!hit) {
+    if (final) {
+      const already = [...FA.done].find(cc => FA.ans[cc].includes(t));
+      const outside = !already && faAll().find(cc => !FA.list.includes(cc) && faAnswers(cc).includes(t));
+      faFlash(already ? `${countryName(already)} — уже есть!` : outside ? `${countryName(outside)} — не из этой части света` : 'Такой страны нет среди оставшихся', 'bad');
+    }
+    return;
+  }
+  const longer = left.some(cc => cc !== hit && FA.ans[cc].some(n => n.length > t.length && n.startsWith(t)));
+  if (longer && !final) { faWait = setTimeout(() => faCheck(true), 1100); return; }
+  faMark(hit);
+  faFlash(`✓ ${countryName(hit)}`, 'ok');
+  $('#faIn').value = '';
+}
+function faFlash(text, cls) {
+  const el = $('#faMsg');
+  el.textContent = text; el.className = 'fa-msg ' + cls;
+  clearTimeout(faFlash.t); faFlash.t = setTimeout(() => { el.textContent = ''; }, 1800);
+}
+function faHintUi() {
+  const cc = FA.sel;
+  $('#faHintRow').hidden = FA.over;
+  $('#faSelTxt').innerHTML = cc ? `Выбран флаг: <img src="${flagSrc(cc)}" alt="">` : 'Нажми на флаг, чтобы взять подсказку';
+  $$('#faHintRow [data-h]').forEach(b => { b.disabled = !cc || FA.hints <= 0 || (FA.hinted[cc] || []).includes(b.dataset.h); });
+}
+function faHint(kind) {
+  const cc = FA.sel;
+  if (!cc || FA.hints <= 0 || FA.over) return;
+  FA.hints--;
+  (FA.hinted[cc] = FA.hinted[cc] || []).push(kind);
+  const name = countryName(cc);
+  const nm = faCard(cc).querySelector('.fa-name');
+  const old = nm.dataset.h ? nm.dataset.h + ' · ' : '';
+  const add = kind === 'letter' ? name[0] + name.slice(1).replace(/[^\s-]/g, '·') : kind === 'cap' ? 'столица: ' + C.capitals[cc] : 'букв: ' + name.replace(/[\s-]/g, '').length;
+  nm.dataset.h = old + add; nm.textContent = nm.dataset.h;
+  faCard(cc).classList.add('hinted');
+  faStatus(); faHintUi();
+  $('#faIn').focus({ preventScroll: true });
+}
+function endFA(timeUp) {
+  if (FA.over) return;
+  FA.over = true;
+  clearInterval(FA.timer); clearTimeout(faWait);
+  $('#faIn').disabled = true;
+  FA.list.filter(cc => !FA.done.has(cc)).forEach(cc => { const b = faCard(cc); b.classList.add('miss'); b.querySelector('.fa-name').textContent = countryName(cc); });
+  $$('#faGrid .fa-card').forEach(b => b.classList.remove('sel'));
+  const n = FA.done.size, all = FA.list.length, pct = Math.round(n / all * 100);
+  const secs = Math.round((Date.now() - FA.start) / 1000);
+  const key = 'faBest_' + FA.conts.join('+');
+  const best = LS.get(key, null);
+  const better = !best || n > best.n || (n === best.n && secs < best.s);
+  if (better) LS.set(key, { n, s: secs });
+  $('#faEndTitle').textContent = n === all ? 'Все флаги угаданы! 🎉' : timeUp ? 'Время вышло!' : 'Игра окончена';
+  $('#faEndScore').textContent = `${n} из ${all}`;
+  $('#faEndSub').textContent = `${pct}% · за ${fmtTime(secs)}` + (better ? ' · это твой рекорд' : best ? ` · рекорд: ${best.n} за ${fmtTime(best.s)}` : '')
+    + (n < all ? '. Неугаданные флаги подписаны красным — посмотри на них.' : '');
+  $('#faEnd').hidden = false; faHintUi();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$('#faIn').addEventListener('input', () => faCheck(false));
+$('#faForm').addEventListener('submit', e => { e.preventDefault(); faCheck(true); });
+$('#faGrid').addEventListener('click', e => {
+  const b = e.target.closest('.fa-card');
+  if (!b || FA.over || FA.done.has(b.dataset.cc)) return;
+  $$('#faGrid .fa-card.sel').forEach(x => x.classList.remove('sel'));
+  FA.sel = FA.sel === b.dataset.cc ? null : b.dataset.cc;
+  if (FA.sel) b.classList.add('sel');
+  faHintUi();
+  $('#faIn').focus({ preventScroll: true });
+});
+$('#faHintRow').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) faHint(b.dataset.h); });
+$('#faGiveUp').addEventListener('click', () => endFA(false));
+$('#faAgain').addEventListener('click', () => startFA());
+document.addEventListener('fa-leave', () => { if (!FA.over) { clearInterval(FA.timer); clearTimeout(faWait); FA.over = true; } });
 }
