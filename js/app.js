@@ -422,9 +422,11 @@ function refreshSetup() {
   const fruit = quiz && cfg.kind === 'fruit';
   const car = quiz && cfg.kind === 'car';
   const people = quiz && cfg.kind === 'people';
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  const food = quiz && cfg.kind === 'food';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
+    : food ? 'Тебе покажут фото блюда. Отметь на карте страну, откуда оно. После ответа узнаешь название, какой народ его ест, из чего оно и что ещё едят у этого народа.'
     : people ? 'Тебе покажут фото народа — по одежде, лицам и обстановке отметь на карте, где он живёт. После ответа узнаешь, что это за народ и на каком языке он говорит. Идея — по мотивам игры EthnoGuessr; названия и фото — из Википедии.'
     : car ? 'Тебе покажут машину и её марку. Отметь на карте страну, где эту марку основали. После ответа — год основания, город и интересный факт.'
     : fruit ? 'Тебе покажут фото необычного фрукта. Отметь на карте, где он растёт. Если хочешь, напиши его название или кому он родственник — получишь бонус.'
@@ -437,15 +439,16 @@ function refreshSetup() {
   if (quiz) renderQDiffs();
   $('#qTimeRow').hidden = !quiz || cfg.unlimT;
   $('#qTime').value = qSeconds();
-  $('#regionBlock').hidden = friend || lang || fruit || car || people;
+  $('#regionBlock').hidden = friend || lang || fruit || car || people || food;
   $('#moveBlock').hidden = quiz;
   $('#regionPills').innerHTML = REGIONS.filter(r => !(quiz && r[0] === 'ru')).map(r => `
     <label><input type="radio" name="region" value="${esc(r[0])}" ${r[0] === cfg.region ? 'checked' : ''}><span>${esc(r[1])}</span></label>`).join('');
   $('#moveNote').textContent = MOVES[cfg.move].note + (cfg.move === 'nm' && !useKey() ? ' Без ключа Google работает как «Застывший кадр».' : '');
   $('#unlimRTitle').textContent = friend ? 'Безлимит мест' : quiz ? 'Безлимит вопросов' : 'Безлимит раундов';
-  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : people ? 'Обычно — 10 народов' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : people ? 'Обычно — 10 народов' : food ? 'Обычно — 10 блюд' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
   if (lang) $('#unlimRTitle').textContent = 'Безлимит слов';
   if (fruit) $('#unlimRTitle').textContent = 'Безлимит фруктов';
+  if (food) $('#unlimRTitle').textContent = 'Безлимит блюд';
   if (people) $('#unlimRTitle').textContent = 'Безлимит народов';
   if (car) $('#unlimRTitle').textContent = 'Безлимит марок';
   $('#unlimTHint').textContent = quiz ? 'Иначе — сколько секунд выберешь ниже' : 'Обычно — 2:30 на раунд';
@@ -798,16 +801,17 @@ const QDIFFS = [
 const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world', diff: 'normal', seq: 0 };
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const flagSrc = cc => `flags/${cc}.svg`;
-const mapKind = () => ['lang', 'fruit', 'car', 'people'].includes(cfg.kind);
+const mapKind = () => ['lang', 'fruit', 'car', 'people', 'food'].includes(cfg.kind);
 const timeKey = () => mapKind() ? 'lTime' : 'qTime';
 const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || (mapKind() ? 45 : 20)));
 
 function renderQDiffs() {
   const LD = { kids: 'Самые известные языки: английский, китайский, японский…', easy: 'Известные языки разных стран', normal: 'Языки поменьше: от эстонского до зулу', hard: 'Языки народов без своих стран: баскский, маори, кечуа…', extreme: 'Редкие языки: айнский, ненецкий, чаморро…' };
+  const ED = { kids: 'Пицца, суши, борщ, тако, плов…', easy: 'Фо, кимчи, гуляш, фейжоада, бешбармак…', normal: 'Инджера, джоллоф, асадо, ренданг, тажин…', hard: 'Бууз, момо, фуфу, амок, хоровац…', extreme: 'Хаукарль, строганина, балют, лютефиск…' };
   const PD = { kids: 'Японцы, масаи, инуиты, маори…', easy: 'Известные народы: казахи, тибетцы, зулусы…', normal: 'Грузины, якуты, сомалийцы, баски, кечуа…', hard: 'Буряты, навахо, йоруба, тувинцы…', extreme: 'Ненцы, айны, нивхи, лакота, гагаузы…' };
   const CD = { kids: 'Самые известные: Toyota, BMW, Ferrari, Лада…', easy: 'Известные марки: Audi, Honda, Volvo, УАЗ…', normal: 'Citroën, Subaru, Aston Martin, BYD, Dacia…', hard: 'Редкие: Koenigsegg, Tatra, Proton, Togg…', extreme: 'Самые редкие: Rimac, VinFast, Laraki, Spyker…' };
   const FD = { kids: 'Знакомые фрукты: манго, ананас, киви, кокос…', easy: 'Знакомые и не очень: личи, маракуйя, фейхоа', normal: 'Личи, папайя, рамбутан, дуриан, джекфрут…', hard: 'Тропические диковинки: мангостин, кивано, черимойя…', extreme: 'Совсем редкие: купуасу, акки, нони, чудо-ягода…' };
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : d.desc })).map(d => `
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -1566,30 +1570,55 @@ function mqImage(title) {
   return mqImgCache[title];
 }
 // Современное фото человека из народа с Wikimedia Commons
-const PEOPLE_BAD = /painting|drawing|engraving|lithograph|illustration|postcard|statue|sculpture|doll|museum|stamp|coin|banknote|map|flag|icon|logo|cartoon|anime|game|\b1[5-9]\d\d\b/i;
-function commonsPhoto(q) {
-  const key = 'c:' + q;
+// Не люди или не то время: картины, предметы, транспорт, здания
+const PEOPLE_BAD = /painting|drawing|engraving|lithograph|illustration|postcard|statue|sculpture|doll|mannequin|museum|stamp|coin|banknote|\bmap\b|flag|icon|logo|cartoon|anime|game|bus\b|tram|train|\bcar\b|truck|building|church|mosque|temple|cathedral|house|hall\b|street|market|restaurant|food|dish|grave|tomb|monument|memorial|statue|bust\b|painted|\b1[5-9]\d\d\b/i;
+const SEX_RE = { m: /\b(man|men|boy|boys|gentleman|elder|father|husband|warrior|herder|shepherd|horseman|groom)\b/i, w: /\b(woman|women|girl|girls|lady|ladies|mother|wife|bride)\b/i };
+function commonsSearch(q) {
+  const key = 'q:' + q;
   if (!mqImgCache[key]) {
-    mqImgCache[key] = wikiGet('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=25&prop=imageinfo&iiprop=url|extmetadata&iiextmetadatafilter=DateTimeOriginal|Categories&iiurlwidth=500&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap')).then(d => {
-      const pages = (d?.query?.pages || []).sort((a, b) => (a.index || 0) - (b.index || 0));
-      const ok = pages.filter(p => {
-        const ii = p.imageinfo?.[0];
-        if (!ii || !/\.jpe?g$/i.test(p.title)) return false;
-        if (PEOPLE_BAD.test(p.title) || PEOPLE_BAD.test(ii.extmetadata?.Categories?.value || '')) return false;
-        const y = +(String(ii.extmetadata?.DateTimeOriginal?.value || '').match(/(19|20)\d\d/) || [0])[0];
-        return !y || y >= 1995;
-      });
-      // берём случайное из первых удачных — чтобы фото менялись
-      const pick = ok.slice(0, 4)[Math.floor(Math.random() * Math.min(4, ok.length))];
-      return pick ? pick.imageinfo[0].thumburl : null;
-    });
+    mqImgCache[key] = wikiGet('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=40&prop=imageinfo&iiprop=url|extmetadata&iiextmetadatafilter=DateTimeOriginal|Categories&iiurlwidth=500&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'))
+      .then(d => (d?.query?.pages || []).sort((a, b) => (a.index || 0) - (b.index || 0)));
   }
+  return mqImgCache[key];
+}
+// Ищем фото мужчины (sex = 'm') или женщины ('w') из народа: в названии файла должны быть и народ, и человек
+async function commonsPerson(p, sex) {
+  const key = 'p:' + p.id + sex;
+  if (mqImgCache[key]) return mqImgCache[key];
+  const words = sex === 'm' ? ['man', 'men', 'boy'] : ['woman', 'women', 'girl'];
+  const adj = p.adj, adjRe = new RegExp('\\b' + adj.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(s|es)?\\b', 'i');
+  const good = (pg, needAdj) => {
+    const ii = pg.imageinfo?.[0], t = pg.title.replace(/^File:/, '').replace(/_/g, ' ');
+    if (!ii?.thumburl || !/\.jpe?g$/i.test(t)) return false;
+    if (needAdj && !adjRe.test(t)) return false;
+    if (!SEX_RE[sex].test(t)) return false;
+    if (sex === 'm' && SEX_RE.w.test(t) && !/\b(and|&)\b/i.test(t)) return false;
+    const cats = ii.extmetadata?.Categories?.value || '';
+    if (PEOPLE_BAD.test(t) || /paintings|drawings|sculptures|statues|postcards|engravings/i.test(cats)) return false;
+    const y = +(String(ii.extmetadata?.DateTimeOriginal?.value || '').match(/(19|20)\d\d/) || [0])[0];
+    return y ? y >= 1990 : !/\b1[5-9]\d\d\b/.test(t);
+  };
+  const score = pg => (/portrait|traditional|costume|dress|national|clothing|festival/i.test(pg.title) ? 2 : 0) + (/\b20[12]\d\b/.test(pg.title) ? 1 : 0);
+  const tries = [
+    [`intitle:"${adj}" intitle:${words[0]}`, true],
+    [`intitle:"${adj}" intitle:${words[2]}`, true],
+    [`intitle:"${adj}" intitle:${words[1]}`, true],
+    [`incategory:"${p.wiki}" intitle:${words[0]}`, false],
+    [`"${adj} ${words[0]}" portrait`, true],
+  ];
+  mqImgCache[key] = (async () => {
+    for (const [q, needAdj] of tries) {
+      const ok = (await commonsSearch(q)).filter(pg => good(pg, needAdj)).sort((a, b) => score(b) - score(a));
+      if (ok.length) { const top = ok.slice(0, 5); return top[Math.floor(Math.random() * top.length)].imageinfo[0].thumburl; }
+    }
+    return null;
+  })();
   return mqImgCache[key];
 }
 async function mqPhotos(item) {
   if (MQ.kind === 'people') {
-    const [m, w] = await Promise.all([commonsPhoto(`"${item.adj} man"`), commonsPhoto(`"${item.adj} woman"`)]);
-    const got = [m, w].filter(Boolean);
+    const [m, w] = await Promise.all([commonsPerson(item, 'm'), commonsPerson(item, 'w')]);
+    const got = [...new Set([m, w].filter(Boolean))];
     if (got.length) return got;
   }
   const u = await mqImage(mqK().photo(item));
@@ -1624,8 +1653,24 @@ MQ_KINDS.people = {
   ask: 'Где живёт этот народ?',
   help: 'Посмотри на одежду, лица и место на фото и нажми на карту там, где, по-твоему, живёт этот народ.',
   placeholder: '',
-  zone: p => langZones(window.LANGS.find(l => l.id === p.lang)),
+  zone: p => {
+    if (p.pts) return { states: {}, areas: p.pts };
+    const z = langZones(window.LANGS.find(l => l.id === p.lang));
+    const st = Object.entries(z.states).sort((a, b) => b[1] - a[1]);
+    const main = st.filter(([, sh]) => sh >= .5);
+    return { states: Object.fromEntries((main.length ? main : st.slice(0, 1)).map(([c]) => [c, 1])), areas: z.areas };
+  },
   photo: p => p.wiki,
+  cap: () => '',
+};
+MQ_KINDS.food = {
+  data: () => window.FOODS || [],
+  progLbl: 'Блюдо',
+  ask: 'Из какой страны это блюдо?',
+  help: 'Нажми на карте на страну (или край), откуда это блюдо.',
+  placeholder: '',
+  zone: f => ({ states: Object.fromEntries(f.cc.split(' ').filter(Boolean).map(c => [c, 1])), areas: f.pts || [] }),
+  photo: f => f.wiki,
   cap: () => '',
 };
 const mqK = () => MQ_KINDS[MQ.kind];
@@ -1818,6 +1863,20 @@ async function answerMQ(timeUp) {
     $('#mqGuess').innerHTML = near; $('#mqGuess').hidden = !near;
     $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(item.name)}<br><b>Язык:</b> ${esc(lang.name)}. ${esc(lang.about)}${inf ? `<br><b>Семья:</b> ${esc(inf[0])}.` : ''}`;
     $('#mqFact').textContent = inf ? '💡 ' + inf[2] : '';
+  } else if (MQ.kind === 'food') {
+    let clicked = '';
+    if (g && km > 0) {
+      const poly = D.polys.find(p => pc(p) && K.inPoly(K.normLng(g.lng), g.lat, p));
+      if (!poly) clicked = '🌊 Ты нажал в море — там едят разве что рыбу.';
+      else {
+        const there = (window.FOODS || []).filter(f => f.cc.split(' ').includes(pc(poly)));
+        clicked = `📍 Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` + (there.length ? ` Там едят, например: ${esc(there.slice(0, 3).map(f => f.name.toLowerCase()).join(', '))}.` : '');
+      }
+    }
+    $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
+    const cs = Object.keys(z.states).map(countryName);
+    $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(item.name)}<br><b>Кто ест:</b> ${esc(item.people)}${cs.length ? ` (${esc(cs.join(', '))})` : ''}<br><b>Что это:</b> ${esc(item.desc)}`;
+    $('#mqFact').textContent = `🍽️ Ещё у этого народа едят: ${item.other}.`;
   } else if (MQ.kind === 'car') {
     let clicked = '';
     if (g && km > 0) {
@@ -1856,7 +1915,8 @@ function endMQ() {
   $('#mqEndScore').textContent = MQ.score.toLocaleString('ru-RU');
   const names = MQ.results.filter(r => r.tr === 'name').length, rels = MQ.results.filter(r => r.tr === 'rel').length;
   const total = (window.FRUITS || []).length;
-  if (MQ.kind === 'people') $('#mqSum').innerHTML = `🧭 Угадано народов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Идея — по мотивам игры EthnoGuessr. Названия и фото — из Википедии.</small>`;
+  if (MQ.kind === 'food') $('#mqSum').innerHTML = `🍽️ Угадано блюд: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
+  else if (MQ.kind === 'people') $('#mqSum').innerHTML = `🧭 Угадано народов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Идея — по мотивам игры EthnoGuessr. Названия и фото — из Википедии.</small>`;
   else if (MQ.kind === 'car') $('#mqSum').innerHTML = `🚗 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else $('#mqSum').innerHTML = `🍍 Угадано мест: <b>${MQ.results.filter(r => r.km === 0).length}</b> · названий: <b>${names}</b> · родства: <b>${rels}</b><br>Всего найдено фруктов: <b>${LS.get('fruitSeen', []).length}</b> из ${total}`;
   $('#mqList').innerHTML = MQ.results.map(r => `<li class="${r.km === 0 ? 'ok' : 'bad'}"><span>${esc(r.item.name)}</span><b>${r.pts.toLocaleString('ru-RU')}</b></li>`).join('')

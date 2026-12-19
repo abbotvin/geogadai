@@ -479,8 +479,8 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 #mqRes { max-height: calc(100vh - 160px); overflow: auto; }
 #mqNext { position: sticky; bottom: 0; box-shadow: 0 -8px 16px #fff; }
 @media (max-width: 700px) { #mqRes { max-height: 55vh; } .mq-photo img { max-height: 22vh; } }
-#setup .seg.six, #setup .seg.seven { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 620px) { #setup .seg.six, #setup .seg.seven { grid-template-columns: 1fr 1fr; } }
+#setup .seg.six, #setup .seg.seven, #setup .seg.eight { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 620px) { #setup .seg.six, #setup .seg.seven, #setup .seg.eight { grid-template-columns: 1fr 1fr; } }
 .mq-imgs { display: grid; gap: 8px; }
 .mq-photo.two .mq-imgs { grid-template-columns: 1fr 1fr; }
 .mq-photo.two img { aspect-ratio: 3 / 4; object-fit: cover; max-height: 36vh; }
