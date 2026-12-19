@@ -37,6 +37,12 @@ function destination(p, km, brg) {
   const lo2 = lo + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
   return { lat: la2 / r, lng: ((lo2 / r + 540) % 360) - 180 };
 }
+// Направление (в градусах) из точки a на точку b — чтобы камера смотрела на достопримечательность
+function bearing(a, b) {
+  const r = Math.PI / 180, la1 = a.lat * r, la2 = b.lat * r, dl = (b.lng - a.lng) * r;
+  const y = Math.sin(dl) * Math.cos(la2), x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dl);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
 const offsetKm = (p, km) => destination(p, Math.random() * km, Math.random() * 360);
 const scoreFor = km => Math.round(5000 * Math.exp(-km / 1492.7));
 // Внутри города счёт строже: шкала зависит от размера области
@@ -261,7 +267,8 @@ function regionLists() {
   const any = f([...G.landmarks, ...G.easy, ...G.medium, ...G.geographer]);
   const pick = a => { const x = f(a); return x.length >= 3 ? x : (any.length ? any : a); };
   return {
-    landmarks: pick(G.landmarks), easy: pick(G.easy), medium: pick(G.medium), geographer: pick(G.geographer),
+    // без ключа нельзя проверить панораму — места среди леса и гор не берём
+    landmarks: pick(useKey() ? G.landmarks : G.landmarks.filter(l => !l[6])), easy: pick(G.easy), medium: pick(G.medium), geographer: pick(G.geographer),
     boxMedium: fb(G.boxMedium), boxGeographer: fb(G.boxGeographer),
   };
 }
@@ -277,15 +284,21 @@ function pickCurated(diff, used) {
   let free = pool.filter(p => !used.some(u => haversine(u, { lat: p[0], lng: p[1] }) < 5));
   if (!free.length) free = pool;
   const p = rnd(free);
+  if (diff === 'landmarks' && p[4] !== undefined) {
+    // встаём на улицу рядом и смотрим на памятник
+    const view = { lat: p[4], lng: p[5] }, tgt = { lat: p[0], lng: p[1] };
+    const same = haversine(view, tgt) < .03;
+    return { lat: view.lat, lng: view.lng, cc: p[2], name: p[3], country: regionName(p[2]), heading: same ? Math.random() * 360 : bearing(view, tgt), landmark: true, target: tgt };
+  }
   return { lat: p[0], lng: p[1], cc: p[2], name: p[3], country: regionName(p[2]), heading: Math.random() * 360, landmark: diff === 'landmarks' };
 }
 
 async function genKeyOnce(diff) {
   const kind = diff === 'standard' ? (Math.random() < .5 ? 'easy' : 'medium') : diff;
-  let target, radius, cc = null, name = null, lm = false;
+  let target, radius, cc = null, name = null, lm = false, look = null;
   const R = regionLists();
   if (kind === 'landmarks') {
-    const c = rnd(R.landmarks); target = { lat: c[0], lng: c[1] }; radius = 250; cc = c[2]; name = c[3]; lm = true;
+    const c = rnd(R.landmarks); target = { lat: c[4] ?? c[0], lng: c[5] ?? c[1] }; look = { lat: c[0], lng: c[1] }; radius = 150; cc = c[2]; name = c[3]; lm = true;
   } else if (kind === 'easy') {
     const c = rnd(R.easy); target = offsetKm({ lat: c[0], lng: c[1] }, 2.5); radius = 800; cc = c[2];
   } else if (kind === 'medium') {
@@ -295,9 +308,11 @@ async function genKeyOnce(diff) {
     if (Math.random() < .3 || !R.boxGeographer.length) { const c = rnd(R.geographer); target = offsetKm({ lat: c[0], lng: c[1] }, 25); radius = 10000; cc = c[2]; }
     else { const b = wrnd(R.boxGeographer); target = { lat: b[1] + Math.random() * (b[3] - b[1]), lng: b[2] + Math.random() * (b[4] - b[2]) }; radius = 50000; cc = b[0]; }
   }
-  const data = await findOfficialPano(target, radius);
+  // у достопримечательности ищем только совсем рядом — иначе её не будет видно
+  const data = await findOfficialPano(target, radius, !lm);
   const ll = data.location.latLng;
-  const heading = lm ? gm.geometry.spherical.computeHeading(ll, new gm.LatLng(target.lat, target.lng)) : Math.random() * 360;
+  if (lm && haversine({ lat: ll.lat(), lng: ll.lng() }, look) > .6) throw new Error('landmark not visible');
+  const heading = lm ? gm.geometry.spherical.computeHeading(ll, new gm.LatLng(look.lat, look.lng)) : Math.random() * 360;
   return { lat: ll.lat(), lng: ll.lng(), pano: data.location.pano, heading, cc, name: lm ? name : null, landmark: lm, country: lm ? regionName(cc) : null };
 }
 
@@ -306,13 +321,13 @@ async function genKeyOnce(diff) {
 function isOfficial(data) {
   return /google/i.test(data?.copyright || '') && (data?.links?.length || 0) > 0;
 }
-async function findOfficialPano(location, radius) {
+async function findOfficialPano(location, radius, wide = true) {
   const SRC = gm.StreetViewSource;
   const source = SRC.GOOGLE || SRC.OUTDOOR;
   const tries = [
     { radius, preference: gm.StreetViewPreference.NEAREST },
-    { radius, preference: gm.StreetViewPreference.BEST },
-    { radius: radius * 3, preference: gm.StreetViewPreference.BEST },
+    { radius: radius * 2, preference: gm.StreetViewPreference.NEAREST },
+    ...(wide ? [{ radius: radius * 3, preference: gm.StreetViewPreference.BEST }] : []),
   ];
   for (const t of tries) {
     try {
@@ -328,6 +343,16 @@ async function genLocation(diff, used) {
   if (useKey()) {
     for (let i = 0; i < 25; i++) {
       try { const loc = await genKeyOnce(diff); if (!tooClose(loc, used)) return loc; } catch { /* пробуем снова */ }
+    }
+    // запасные места тоже проверяем: только настоящая панорама, по которой можно ходить
+    for (let i = 0; i < 12; i++) {
+      const loc = pickCurated(diff, used);
+      try {
+        const data = await findOfficialPano(loc, loc.landmark ? 200 : 1500, !loc.landmark);
+        const ll = data.location.latLng;
+        const tgt = loc.target || loc;
+        return { ...loc, lat: ll.lat(), lng: ll.lng(), pano: data.location.pano, heading: loc.landmark ? bearing({ lat: ll.lat(), lng: ll.lng() }, tgt) : loc.heading };
+      } catch { /* следующее место */ }
     }
   }
   return pickCurated(diff, used);
@@ -578,7 +603,11 @@ function showPano(loc) {
     div.querySelector('.blocked')?.remove();
     if (!pano) pano = new gm.StreetViewPanorama(div, PANO_OPTS());
     pano.setOptions(moveOpts(m));
-    if (loc.pano) pano.setPano(loc.pano); else pano.setPosition({ lat: loc.lat, lng: loc.lng });
+    if (loc.pano) pano.setPano(loc.pano);
+    else {
+      pano.setPosition({ lat: loc.lat, lng: loc.lng });
+      findOfficialPano({ lat: loc.lat, lng: loc.lng }, 100, false).then(d => { if (S.loc === loc) { loc.pano = d.location.pano; pano.setPano(loc.pano); } }).catch(() => {});
+    }
     pano.setPov({ heading: loc.heading || 0, pitch: 0 });
     pano.setZoom(0);
     pano.setVisible(true);
@@ -1563,7 +1592,8 @@ function mqImage(title) {
       if (src && !/flag|map|locat|coat|emblem|\.svg/i.test(decodeURIComponent(src))) return src;
       const m = await wikiGet('https://en.wikipedia.org/api/rest_v1/page/media-list/' + wikiPath(title));
       const it = (m?.items || []).find(i => i.type === 'image' && /\.jpe?g$/i.test(i.title || '') && !PHOTO_BAD.test(i.title) && !/flag|map/i.test(i.title));
-      const u = it?.srcset?.[0]?.src || src;
+      // забракованную картинку (флаг, карту, логотип) не возвращаем
+      const u = it?.srcset?.[it.srcset.length - 1]?.src;
       return u ? (u.startsWith('//') ? 'https:' + u : u) : null;
     });
   }
@@ -1736,14 +1766,15 @@ function nextMQ() {
   $('#mq .mq-photo').classList.remove('two');
   $('#mqPhotoNote').hidden = true;
   const want = item.id;
-  mqPhotos(item).then(list => {
+  // показываем только те фото, что реально загрузились (битые не оставляют пустых рамок)
+  mqPhotos(item).then(list => Promise.all(list.map(u => preloadImg(u).then(ok => ok && u)))).then(list => {
     if (MQ.cur?.id !== want) return;
+    list = list.filter(Boolean);
     if (!list.length) { $('#mqPhotoNote').hidden = false; return; }
     list.forEach((src, i) => {
       const im = imgs[i];
       im.hidden = false;
       im.onload = () => { im.style.visibility = ''; };
-      im.onerror = () => { if (i === 0) $('#mqPhotoNote').hidden = false; im.hidden = i > 0; };
       im.src = src;
     });
     $('#mq .mq-photo').classList.toggle('two', list.length > 1);
