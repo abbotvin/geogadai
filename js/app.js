@@ -4513,7 +4513,12 @@ $('#fQuit').addEventListener('click', endFacts);
 const TP = { idx: -1, score: 0, results: [], cur: null, locked: true, diff: 'normal' };
 const TP_LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [3, 4] };
 const tpLimit = () => cfg.unlimR ? Infinity : 5;
-const tpAll = () => TP.all || (TP.all = (window.TOPS || []).map((x, i) => ({ ...x, id: i })));
+// топ можно задать прямо срезом скрытого списка: { list, from, to }
+const tpAll = () => TP.all || (TP.all = (window.TOPS || []).map((x, i) => {
+  const L = x.list && (window.TOP_LISTS || {})[x.list];
+  const items = x.items || (L ? L.slice((x.from || 1) - 1, x.to) : []);
+  return { ...x, items, id: i };
+}).filter(x => x.items.length));
 function topMakeList() {
   const lv = TP_LEVELS[TP.diff] || [0, 1, 2, 3, 4];
   let pool = tpAll().filter(x => lv.includes(x.lvl));
