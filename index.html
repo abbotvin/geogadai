@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=1797668043">
+<link rel="stylesheet" href="css/style.css?v=1797668311">
 </head>
 <body>
 
@@ -247,6 +247,16 @@
           <label><input type="radio" name="drawWhat" value="shape"><span>Контур страны</span></label>
           <label><input type="radio" name="drawWhat" value="flag"><span>Флаг с цветами</span></label>
         </div>
+        <h2 class="h3">Как рисуем</h2>
+        <div class="seg" role="radiogroup" aria-label="Как рисуем">
+          <label><input type="radio" name="drawMode" value="memory"><span>По памяти</span></label>
+          <label><input type="radio" name="drawMode" value="peek"><span>Запомнить и нарисовать</span></label>
+        </div>
+        <label class="time-row" id="peekRow" hidden>
+          <span>Секунд на запоминание</span>
+          <input type="number" id="peekSec" min="1" max="60" step="1" inputmode="numeric">
+          <small>от 1 до 60</small>
+        </label>
       </div>
 
       <div id="shapeAnsBlock" hidden>
@@ -777,20 +787,20 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=1797668043"></script>
-<script src="js/data.js?v=1797668043"></script>
-<script src="js/countries.js?v=1797668043"></script>
-  <script src="js/circles.js?v=1797668043"></script>
-  <script src="js/langs.js?v=1797668043"></script>
-  <script src="js/langmore.js?v=1797668043"></script>
-  <script src="js/streets.js?v=1797668043"></script>
-  <script src="js/foods.js?v=1797668043"></script>
-  <script src="js/peoples.js?v=1797668043"></script>
-  <script src="js/cars.js?v=1797668043"></script>
-  <script src="js/fruits.js?v=1797668043"></script>
-  <script src="js/langwords.js?v=1797668043"></script>
-  <script src="js/more.js?v=1797668043"></script>
-  <script src="js/trivia.js?v=1797668043"></script>
-<script src="js/app.js?v=1797668043"></script>
+<script src="js/config.js?v=1797668311"></script>
+<script src="js/data.js?v=1797668311"></script>
+<script src="js/countries.js?v=1797668311"></script>
+  <script src="js/circles.js?v=1797668311"></script>
+  <script src="js/langs.js?v=1797668311"></script>
+  <script src="js/langmore.js?v=1797668311"></script>
+  <script src="js/streets.js?v=1797668311"></script>
+  <script src="js/foods.js?v=1797668311"></script>
+  <script src="js/peoples.js?v=1797668311"></script>
+  <script src="js/cars.js?v=1797668311"></script>
+  <script src="js/fruits.js?v=1797668311"></script>
+  <script src="js/langwords.js?v=1797668311"></script>
+  <script src="js/more.js?v=1797668311"></script>
+  <script src="js/trivia.js?v=1797668311"></script>
+<script src="js/app.js?v=1797668311"></script>
 </body>
 </html>

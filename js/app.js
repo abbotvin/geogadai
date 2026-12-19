@@ -147,7 +147,9 @@ const cfg = {
   move: LS.get('move', 'move'),       // move | nm | nmpz
   qDiff: LS.get('qDiff', 'normal'),   // сложность викторины
   qTime: LS.get('qTime', 20),
-  drawWhat: LS.get('drawWhat', 'shape'), // «Нарисуй страну»: shape — контур, flag — флаг
+  drawWhat: LS.get('drawWhat', 'shape'),
+  drawMode: LS.get('drawMode', 'memory'), // memory — по памяти, peek — сначала показать и запомнить
+  peekSec: LS.get('peekSec', 5), // «Нарисуй страну»: shape — контур, flag — флаг
   shapeAns: LS.get('shapeAns', 'opts'), // «Страна по контуру»: opts — 4 варианта, type — пишешь сам         // секунд на ответ в викторине
   lTime: LS.get('lTime', 45),         // секунд на ответ в «Месте по языку»
 };
@@ -466,6 +468,8 @@ function openSetup(mode, kind) {
   if (kind) { cfg.kind = kind; LS.set('kind', kind); }
   if (mode === 'friend') cfg.kind = 'pano';
   $$('input[name=drawWhat]').forEach(r => { r.checked = r.value === cfg.drawWhat; });
+  $$('input[name=drawMode]').forEach(r => { r.checked = r.value === cfg.drawMode; });
+  $('#peekSec').value = cfg.peekSec;
   if (mode === 'circles') { $('#unlimR').checked = cfg.unlimR; $('#unlimT').checked = cfg.unlimT; refreshSetup(); show('setup'); return; }
   $$('input[name=kind]').forEach(r => { r.checked = r.value === cfg.kind; });
   $$('input[name=shapeAns]').forEach(r => { r.checked = r.value === cfg.shapeAns; });
@@ -478,12 +482,13 @@ function openSetup(mode, kind) {
 
 function refreshSetup() {
   $('#drawWhatBlock').hidden = S.mode !== 'draw';
+  $('#peekRow').hidden = cfg.drawMode !== 'peek';
   $('#unlimT').closest('.toggle').hidden = S.mode === 'draw' || S.mode === 'size';
   if (S.mode === 'draw' || S.mode === 'size') {
     const dr = S.mode === 'draw';
     $('#setupTitle').textContent = dr ? 'Нарисуй страну' : 'Размер страны';
     $('#setupSub').textContent = dr
-      ? (cfg.drawWhat === 'flag' ? 'Тебе назовут страну — нарисуй её флаг: полосы, заливка, круги, звёзды и треугольники нужного цвета. Игра сравнит каждый уголок с настоящим флагом.' : 'Тебе назовут страну — нарисуй её контур по памяти, как можно похожее. Размер и место на холсте не важны: игра сама наложит рисунок на настоящую форму и покажет сходство.')
+      ? (cfg.drawWhat === 'flag' ? 'Тебе назовут страну — нарисуй её флаг: полосы, заливка, круги, звёзды и треугольники нужного цвета. Игра сравнит каждый уголок с настоящим флагом.' : 'Тебе назовут страну — нарисуй её контур как можно похожее: по памяти или сначала запомни настоящий контур за выбранные секунды. Размер и место на холсте не важны: игра сама наложит рисунок на настоящую форму и покажет сходство.')
       : 'Две страны в одном масштабе, как на глобусе — без искажений карты. Растяни вторую страну так, чтобы её размер был настоящим по сравнению с первой. На сложных уровнях вторая страна повёрнута, а подсказки с числом нет.';
     ['#kindBlock', '#diffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock'].forEach(x => { $(x).hidden = true; });
     $('#qDiffBlock').hidden = false; renderQDiffs();
@@ -916,8 +921,8 @@ function renderQDiffs() {
   const PD = { kids: 'Японцы, масаи, инуиты, маори…', easy: 'Известные народы: казахи, тибетцы, зулусы…', normal: 'Грузины, якуты, сомалийцы, баски, кечуа…', hard: 'Буряты, навахо, йоруба, тувинцы…', extreme: 'Ненцы, айны, нивхи, лакота, гагаузы…' };
   const CD = { kids: 'Самые известные: Toyota, BMW, Ferrari, Лада…', easy: 'Известные марки: Audi, Honda, Volvo, УАЗ…', normal: 'Citroën, Subaru, Aston Martin, BYD, Dacia…', hard: 'Редкие: Koenigsegg, Tatra, Proton, Togg…', extreme: 'Самые редкие: Rimac, VinFast, Laraki, Spyker…' };
   const FD = { kids: 'Знакомые фрукты: манго, ананас, киви, кокос…', easy: 'Знакомые и не очень: личи, маракуйя, фейхоа', normal: 'Личи, папайя, рамбутан, дуриан, джекфрут…', hard: 'Тропические диковинки: мангостин, кивано, черимойя…', extreme: 'Совсем редкие: купуасу, акки, нони, чудо-ягода…' };
-  const DWD = { kids: 'Известные страны; настоящий контур покажут на 4 секунды', easy: 'Известные страны; контур мелькнёт на секунду', normal: 'Страны средней известности, по памяти', hard: 'Малоизвестные страны, строже оценка', extreme: 'Самые малоизвестные, очень строгая оценка' };
-  const DWF = { kids: 'Известные флаги; покажут на 3 секунды, только нужные цвета', easy: 'Известные флаги; в палитре нужные цвета и пара лишних', normal: 'Флаги средней известности, все цвета', hard: 'Малоизвестные флаги, строже оценка', extreme: 'Самые малоизвестные флаги, очень строгая оценка' };
+  const DWD = { kids: 'Самые известные страны, мягкая оценка', easy: 'Известные страны', normal: 'Страны средней известности', hard: 'Малоизвестные страны, строже оценка', extreme: 'Самые малоизвестные, очень строгая оценка' };
+  const DWF = { kids: 'Известные флаги; в палитре только нужные цвета', easy: 'Известные флаги; в палитре нужные цвета и пара лишних', normal: 'Флаги средней известности, все цвета', hard: 'Малоизвестные флаги, строже оценка', extreme: 'Самые малоизвестные флаги, очень строгая оценка' };
   const ZD = { kids: 'Известные страны, разница в размере заметная', easy: 'Известные страны и подсказка с числом', normal: 'Страны средней известности', hard: 'Малоизвестные; вторая страна повёрнута, без числа', extreme: 'Похожие по размеру, повёрнуты, без числа' };
   const MD = S.mode === 'draw' ? (cfg.drawWhat === 'flag' ? DWF : DWD) : S.mode === 'size' ? ZD : null;
   $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
@@ -1282,6 +1287,8 @@ const SHAPE_STYLE = {
   extreme: { nb: 0, tol: .035, smooth: 4, isl: 1 }, reveal: { nb: 1, tol: 0, smooth: 0, isl: .002 },
 };
 const ringArea = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(a / 2); };
+// Средняя долгота кольца по кругу — чтобы страны через линию перемены дат (Россия, Фиджи) не разваливались
+const lngCenter = r => { let x = 0, y = 0; r.forEach(p => { x += Math.cos(p[0] * Math.PI / 180); y += Math.sin(p[0] * Math.PI / 180); }); return Math.atan2(y, x) * 180 / Math.PI; };
 const mainPoly = ps => ps.reduce((m, p) => ringArea(p.rings[0]) > ringArea(m.rings[0]) ? p : m);
 // Размер страны в градусах (по самому большому куску) — чтобы не загадывать точки размером с пиксель
 function shapeSize(D, cc) {
@@ -1318,12 +1325,12 @@ function drawShape(D, cc, mode) {
   const mine = D.polys.filter(p => pc(p) === cc);
   if (!mine.length) { svg.innerHTML = ''; return; }
   const main = mainPoly(mine);
-  const lng0 = (main.bbox[0] + main.bbox[2]) / 2, lat0 = (main.bbox[1] + main.bbox[3]) / 2;
+  const lng0 = main.bbox[2] - main.bbox[0] > 180 ? lngCenter(main.rings[0]) : (main.bbox[0] + main.bbox[2]) / 2, lat0 = (main.bbox[1] + main.bbox[3]) / 2;
   const k = Math.cos(Math.max(-70, Math.min(70, lat0)) * Math.PI / 180);
   const wrap = x => { let d = x - lng0; while (d > 180) d -= 360; while (d < -180) d += 360; return d; };
   const proj = r => r.map(([x, y]) => [wrap(x) * k, -y]);
   const big = ringArea(proj(main.rings[0]));
-  const mb = main.bbox, size = Math.max((mb[2] - mb[0]) * k, mb[3] - mb[1]);
+  const mpr = proj(main.rings[0]), size = Math.max(Math.max(...mpr.map(p => p[0])) - Math.min(...mpr.map(p => p[0])), Math.max(...mpr.map(p => p[1])) - Math.min(...mpr.map(p => p[1])));
   const cen = r => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length];
   const c0 = cen(proj(main.rings[0]));
   // острова меньше порога не рисуем; на сложных уровнях убираем и далёкие владения (как Аляска у США)
@@ -2841,7 +2848,11 @@ $('#logoLink').addEventListener('click', e => { e.preventDefault(); S.preset = n
 $('#diffGrid').addEventListener('change', e => { if (e.target.name === 'diff') { cfg.diff = e.target.value; LS.set('diff', cfg.diff); } });
 $('#unlimR').addEventListener('change', e => { cfg.unlimR = e.target.checked; LS.set('unlimR', cfg.unlimR); });
 $('#unlimT').addEventListener('change', e => { cfg.unlimT = e.target.checked; LS.set('unlimT', cfg.unlimT); refreshSetup(); });
-$('#drawWhatBlock').addEventListener('change', e => { if (e.target.name === 'drawWhat') { cfg.drawWhat = e.target.value; LS.set('drawWhat', cfg.drawWhat); refreshSetup(); } });
+$('#drawWhatBlock').addEventListener('change', e => {
+  if (e.target.name === 'drawWhat') { cfg.drawWhat = e.target.value; LS.set('drawWhat', cfg.drawWhat); refreshSetup(); }
+  if (e.target.name === 'drawMode') { cfg.drawMode = e.target.value; LS.set('drawMode', cfg.drawMode); refreshSetup(); }
+  if (e.target.id === 'peekSec') { cfg.peekSec = Math.min(60, Math.max(1, Math.round(+e.target.value) || 5)); e.target.value = cfg.peekSec; LS.set('peekSec', cfg.peekSec); }
+});
 $('#qDiffGrid').addEventListener('change', e => { if (e.target.name === 'qdiff') { cfg.qDiff = e.target.value; LS.set('qDiff', cfg.qDiff); } });
 $('#qTime').addEventListener('input', e => { const v = Math.round(+e.target.value); if (v >= 5 && v <= 600) { cfg[timeKey()] = v; LS.set(timeKey(), v); } });
 $('#qTime').addEventListener('change', e => { const k = timeKey(); cfg[k] = e.target.value; cfg[k] = qSeconds(); e.target.value = cfg[k]; LS.set(k, cfg[k]); });
@@ -3137,7 +3148,7 @@ function countryGeom(D, cc, isl = .01, far = 1.6) {
   const mine = D.polys.filter(p => pc(p) === cc);
   if (!mine.length) return null;
   const main = mainPoly(mine);
-  const lng0 = (main.bbox[0] + main.bbox[2]) / 2;
+  const lng0 = main.bbox[2] - main.bbox[0] > 180 ? lngCenter(main.rings[0]) : (main.bbox[0] + main.bbox[2]) / 2;
   const wrap = x => { let d = x - lng0; while (d > 180) d -= 360; while (d < -180) d += 360; return d; };
   const R = 111.32;
   const proj = r => r.map(([x, y]) => [wrap(x) * Math.cos(y * Math.PI / 180) * R, -y * R]);
@@ -3221,14 +3232,13 @@ async function nextDraw() {
     }
     $('#dPal').innerHTML = pal.map(i => `<button class="d-col" type="button" data-c="${PALETTE[i][0]}" style="background:${PALETTE[i][0]}" title="${PALETTE[i][1]}" aria-label="${PALETTE[i][1]}"></button>`).join('');
     setDrawColor(PALETTE[pal.find(i => i === 2) ?? pal[0]][0]);
-    if (DR.diff === 'kids') flashPreview(3000, seq);
+    if (cfg.drawMode === 'peek') flashPreview(cfg.peekSec * 1000, seq);
   } else {
     $('#dHelp').textContent = 'Нарисуй контур пальцем или мышкой. Можно в несколько касаний: если начать рядом с концом линии, она продолжится. Острова — отдельными линиями. Размер и место на холсте не важны.';
     dCanvasSetup(600, 600);
     DR.geom = countryGeom(DR.D, cc, .1, 1.4);
     drawStrokes();
-    if (DR.diff === 'kids') flashPreview(4000, seq);
-    else if (DR.diff === 'easy') flashPreview(1500, seq);
+    if (cfg.drawMode === 'peek') flashPreview(cfg.peekSec * 1000, seq);
   }
 }
 
@@ -3239,7 +3249,10 @@ function flashPreview(ms, seq) {
   DR.locked = true;
   if (DR.what === 'flag') ctx.drawImage(DR.flag.img, 0, 0, cv.width, cv.height);
   else { const g = DR.geom, t = fitTf(g.box, cv.width, cv.height, .12); ctx.fillStyle = 'rgba(140,211,23,.5)'; ctx.strokeStyle = '#4c8c00'; ctx.lineWidth = 2; ctx.fill(new Path2D(geomPath(g.parts, t)), 'evenodd'); ctx.stroke(new Path2D(geomPath(g.parts, t))); }
-  $('#dCount').hidden = false; $('#dCount').textContent = 'Запоминай!';
+  $('#dCount').hidden = false;
+  const end = Date.now() + ms;
+  const tick = () => { if (seq === DR.seq && DR.locked) { $('#dCount').textContent = 'Запоминай! ' + Math.max(1, Math.ceil((end - Date.now()) / 1000)); requestAnimationFrame(tick); } };
+  tick();
   setTimeout(() => {
     if (seq !== DR.seq) return;
     ctx.putImageData(snap, 0, 0); DR.locked = false; $('#dCount').hidden = true;
@@ -3440,7 +3453,7 @@ function finishDraw() {
     const res = compareShapes(user, real);
     // круг тоже немного похож на любую страну — считаем сходство сверх того, что дал бы просто круг
     const circ = compareShapes([[...Array(48)].map((_, i) => [Math.cos(i / 48 * Math.PI * 2) * 100, Math.sin(i / 48 * Math.PI * 2) * 100])], real).iou * .85;
-    sim = Math.max(0, (res.iou - circ) / (1 - circ));
+    sim = Math.sqrt(Math.max(0, (res.iou - circ) / (1 - circ)));
     // рисуем рядом: настоящий контур и твой поверх него
     const { nu, nr, S, N } = res.view, k = 600 / N;
     const fr = p => [300 + p[0] * S * k, 300 + p[1] * S * k];
@@ -3468,11 +3481,11 @@ function finishDraw() {
       <figure><img src="${flagSrc(cc)}" alt="Флаг: ${esc(countryName(cc))}"><figcaption>Настоящий</figcaption></figure>`;
   }
   // строгость зависит от сложности
-  const strict = { kids: -.12, easy: -.06, normal: 0, hard: .04, extreme: .08 }[DR.diff] || 0;
-  const base = DR.what === 'flag' ? [.95, .85, .74, .6, .45] : [.75, .62, .5, .38, .25];
+  const strict = { kids: -.08, easy: -.04, normal: 0, hard: .03, extreme: .06 }[DR.diff] || 0;
+  const base = DR.what === 'flag' ? [.9, .78, .65, .5, .35] : [.82, .7, .58, .45, .3];
   const steps = base.map(v => 1 - Math.min(.99, v + strict));
   const t = answerTier(1 - sim, steps);
-  const lo = DR.what === 'flag' ? .35 : .08, hi = 1 - steps[0];
+  const lo = DR.what === 'flag' ? .3 : .25, hi = 1 - steps[0];
   const pts = Math.round(5000 * Math.max(0, Math.min(1, (sim - lo) / (hi - lo))));
   DR.score += pts;
   DR.results.push({ cc, sim, pts, t });
