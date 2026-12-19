@@ -2926,30 +2926,53 @@ window.addEventListener('hashchange', routeHash);
 
 /* ================== Увеличение фото ================== */
 // Нажми на любое фото (народ, еда, фрукт, машина, дом, столица) — откроется на весь экран.
-// Колёсико или два пальца — увеличить, тянуть — двигать, двойное нажатие — приблизить/отдалить.
+// Два пальца / колёсико / кнопки + и − — увеличить, тянуть — двигать, двойное нажатие — приблизить,
+// ✕, Esc, нажатие мимо фото или смахивание вниз — закрыть.
 (() => {
-  const box = $('#zoom'), img = $('#zoomImg');
-  let sc = 1, tx = 0, ty = 0, moved = false;
+  const box = $('#zoom'), img = $('#zoomImg'), lvl = $('#zoomLvl');
+  let sc = 1, tx = 0, ty = 0, moved = false, start = null, lastTap = 0, anim = false;
   const pts = new Map();
-  let start = null;
-  const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${sc})`; };
-  const clamp = () => { sc = Math.min(6, Math.max(1, sc)); if (sc === 1) { tx = 0; ty = 0; } };
-  const zoomAt = (f, cx, cy) => {
-    const r = box.getBoundingClientRect(), ox = cx - r.left - r.width / 2, oy = cy - r.top - r.height / 2;
-    const ns = Math.min(6, Math.max(1, sc * f)), k = ns / sc;
-    tx = ox - (ox - tx) * k; ty = oy - (oy - ty) * k; sc = ns; clamp(); apply();
+  const apply = () => {
+    img.style.transition = anim ? 'transform .18s ease-out' : 'none';
+    img.style.transform = `translate(${tx}px, ${ty}px) scale(${sc})`;
+    lvl.textContent = Math.round(sc * 100) + '%';
+    box.classList.toggle('zoomed', sc > 1.01);
+    $('#zoomOut').disabled = sc <= 1.01; $('#zoomIn').disabled = sc >= 5.99;
   };
-  const open = src => { img.src = src; sc = 1; tx = 0; ty = 0; apply(); box.hidden = false; document.body.classList.add('zooming'); };
-  const close = () => { box.hidden = true; img.removeAttribute('src'); document.body.classList.remove('zooming'); };
+  // не даём утащить фото за край экрана
+  const limit = () => {
+    const w = img.offsetWidth * sc, h = img.offsetHeight * sc, mx = Math.max(0, (w - innerWidth) / 2 + 40), my = Math.max(0, (h - innerHeight) / 2 + 40);
+    tx = Math.max(-mx, Math.min(mx, tx)); ty = Math.max(-my, Math.min(my, ty));
+  };
+  const zoomAt = (f, cx = innerWidth / 2, cy = innerHeight / 2) => {
+    const ns = Math.min(6, Math.max(1, sc * f)), k = ns / sc, ox = cx - innerWidth / 2, oy = cy - innerHeight / 2;
+    tx = ox - (ox - tx) * k; ty = oy - (oy - ty) * k; sc = ns;
+    if (sc === 1) { tx = 0; ty = 0; }
+    limit(); apply();
+  };
+  const smooth = fn => { anim = true; fn(); setTimeout(() => { anim = false; }, 200); };
+  const open = src => { img.src = src; sc = 1; tx = 0; ty = 0; box.style.opacity = ''; apply(); box.hidden = false; document.body.classList.add('zooming'); $('#zoomClose').focus({ preventScroll: true }); };
+  const close = () => { box.hidden = true; img.removeAttribute('src'); document.body.classList.remove('zooming'); pts.clear(); };
   document.addEventListener('click', e => {
     const t = e.target.closest('.mq-photo img, .q-photo img, img.zoomable');
     if (t && t.src && !t.hidden) { e.preventDefault(); open(t.currentSrc || t.src); }
   });
-  $('#zoomX').addEventListener('click', e => { e.stopPropagation(); close(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) close(); });
-  box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
-  box.addEventListener('dblclick', e => { if (sc > 1) { sc = 1; clamp(); apply(); } else zoomAt(2.5, e.clientX, e.clientY); });
+  // кнопки работают сами по себе — жесты их не перехватывают
+  $('#zoomX').addEventListener('click', close);
+  $('#zoomClose').addEventListener('click', close);
+  $('#zoomIn').addEventListener('click', () => smooth(() => zoomAt(1.6)));
+  $('#zoomOut').addEventListener('click', () => smooth(() => zoomAt(1 / 1.6)));
+  $('#zoomReset').addEventListener('click', () => smooth(() => { sc = 1; tx = 0; ty = 0; apply(); }));
+  document.addEventListener('keydown', e => {
+    if (box.hidden) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === '+' || e.key === '=') smooth(() => zoomAt(1.6));
+    else if (e.key === '-') smooth(() => zoomAt(1 / 1.6));
+  });
+  box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0025)), e.clientX, e.clientY); }, { passive: false });
+  const onUi = e => e.target.closest('button, .zoom-bar');
   box.addEventListener('pointerdown', e => {
+    if (onUi(e)) return;
     box.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = false;
     start = { sc, tx, ty, pts: new Map(pts) };
   });
@@ -2959,20 +2982,31 @@ window.addEventListener('hashchange', routeHash);
     const a = [...pts.values()], b = [...start.pts.values()];
     if (a.length >= 2 && b.length >= 2) {
       const d0 = Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]) || 1, d1 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
-      const cx = (a[0][0] + a[1][0]) / 2, cy = (a[0][1] + a[1][1]) / 2;
-      sc = start.sc; tx = start.tx; ty = start.ty; zoomAt(d1 / d0, cx, cy); moved = true;
+      sc = start.sc; tx = start.tx; ty = start.ty; zoomAt(d1 / d0, (a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2); moved = true;
     } else if (a.length === 1 && b.length === 1) {
       const dx = a[0][0] - b[0][0], dy = a[0][1] - b[0][1];
-      if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
-      if (sc > 1) { tx = start.tx + dx; ty = start.ty + dy; apply(); }
+      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+      if (sc > 1) { tx = start.tx + dx; ty = start.ty + dy; limit(); apply(); }
+      else if (dy > 0) { ty = dy; img.style.transition = 'none'; img.style.transform = `translate(0, ${dy}px)`; box.style.opacity = String(Math.max(.4, 1 - dy / 500)); }
     }
   });
   const up = e => {
+    if (!pts.has(e.pointerId)) return;
+    const p0 = start?.pts.get(e.pointerId), last = pts.get(e.pointerId);
     pts.delete(e.pointerId);
     start = { sc, tx, ty, pts: new Map(pts) };
-    // нажатие мимо фото без перетаскивания — закрыть
-    const r = img.getBoundingClientRect(), inImg = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!pts.size && !moved && !inImg) close();
+    if (pts.size) return;
+    // смахнули вниз без увеличения — закрыть
+    if (sc === 1 && p0 && last && last[1] - p0[1] > 110) { close(); return; }
+    if (sc === 1) smooth(() => { tx = 0; ty = 0; box.style.opacity = ''; apply(); });
+    if (moved) return;
+    // двойное нажатие — приблизить / вернуть
+    const now = Date.now();
+    if (now - lastTap < 320) { lastTap = 0; smooth(() => (sc > 1.01 ? (sc = 1, tx = 0, ty = 0, apply()) : zoomAt(2.5, e.clientX, e.clientY))); return; }
+    lastTap = now;
+    // одно нажатие мимо фото — закрыть
+    const r = img.getBoundingClientRect();
+    if (sc <= 1.01 && !(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)) setTimeout(() => { if (lastTap === now) close(); }, 330);
   };
   box.addEventListener('pointerup', up);
   box.addEventListener('pointercancel', up);
