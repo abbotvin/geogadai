@@ -227,8 +227,33 @@ const googleReachable = Promise.race([
 const BLOCK_MSG = `<div class="blocked"><b>Панорамы здесь не открываются</b>
   <p>Внутри артефакта Claude браузер блокирует Google Street View — так устроена защита артефактов. Карта, подсказки и очки работают, но чтобы видеть улицы, откройте сайт по обычной ссылке (например, на GitHub Pages).</p></div>`;
 
-const embedUrl = (lat, lng, h = 0) =>
-  `https://maps.google.com/maps?layer=c&cbll=${lat},${lng}&cbp=12,${Math.round(h)},0,0,0&source=embed&output=svembed&hl=ru`;
+const embedUrl = (lat, lng, h = 0, pano = '') =>
+  `https://maps.google.com/maps?layer=c${pano ? '&panoid=' + encodeURIComponent(pano) : ''}&cbll=${lat},${lng}&cbp=12,${Math.round(h)},0,0,0&source=embed&output=svembed&hl=ru`;
+
+// Проверка панорамы без ключа: тот же сервис Google, через который ищет панорамы сама карта.
+// Берём только официальные панорамы Google (тип 2) с соседними точками — по ним можно ходить.
+// Пользовательские фото-сферы, офисы и кабинеты (тип 10) сюда не попадают.
+const SV_RPC = 'https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/SingleImageSearch';
+let freeBroken = false;
+async function freePano(lat, lng, radius) {
+  const body = JSON.stringify([['apiv3'], [[null, null, lat, lng], Math.round(radius)], [null, ['en', 'US'], null, null, null, null, null, null, [2], null, [[[2, true, 2]]]], [[1, 2, 3, 4, 8, 6]]]);
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch(SV_RPC, { method: 'POST', headers: { 'content-type': 'application/json+protobuf' }, body, signal: ctl.signal });
+    if (!r.ok) throw new Error('sv ' + r.status);
+    const d = (await r.json())?.[1];
+    if (!d) return null;                                   // рядом нет официальной панорамы
+    const id = d[1]?.[1], ll = d[5]?.[0]?.[1]?.[0], links = d[5]?.[0]?.[3]?.[0] || [];
+    if (d[1]?.[0] !== 2 || !id || !ll || !/google/i.test(JSON.stringify(d[4] || ''))) return null;
+    if (links.filter(x => x?.[0]?.[0] === 2).length < 2) return null;   // одиночная точка — ходить некуда
+    return { pano: id, lat: ll[2], lng: ll[3] };
+  } finally { clearTimeout(to); }
+}
+// Ищем всё шире; null — не нашли, исключение — сервис недоступен
+async function freePanoNear(lat, lng, radii) {
+  for (const r of radii) { const f = await freePano(lat, lng, r); if (f) return f; }
+  return null;
+}
 
 /* ================== OpenStreetMap Nominatim ================== */
 let nomLast = 0;
@@ -272,7 +297,7 @@ function regionLists() {
   const pick = a => { const x = f(a); return x.length >= 3 ? x : (any.length ? any : a); };
   return {
     // без ключа нельзя проверить панораму — места среди леса и гор не берём
-    landmarks: pick(useKey() ? G.landmarks : G.landmarks.filter(l => !l[6])), easy: pick(G.easy), medium: pick(G.medium), geographer: pick(G.geographer),
+    landmarks: pick(useKey() || !freeBroken ? G.landmarks : G.landmarks.filter(l => !l[6])), easy: pick(G.easy), medium: pick(G.medium), geographer: pick(G.geographer),
     boxMedium: fb(G.boxMedium), boxGeographer: fb(G.boxGeographer),
   };
 }
@@ -357,6 +382,18 @@ async function genLocation(diff, used) {
         const tgt = loc.target || loc;
         return { ...loc, lat: ll.lat(), lng: ll.lng(), pano: data.location.pano, heading: loc.landmark ? bearing({ lat: ll.lat(), lng: ll.lng() }, tgt) : loc.heading };
       } catch { /* следующее место */ }
+    }
+  } else if (!freeBroken) {
+    // без ключа: каждое место проверяем — только официальная панорама Google, по которой можно ходить
+    for (let i = 0; i < 15; i++) {
+      const loc = pickCurated(diff, used);
+      try {
+        const f = await freePanoNear(loc.lat, loc.lng, loc.landmark ? [60, 150, 300] : [300, 1500, 5000]);
+        if (!f) continue;
+        const tgt = loc.target;
+        if (loc.landmark && tgt && haversine(f, tgt) > 1) continue;   // памятника отсюда не видно
+        return { ...loc, lat: f.lat, lng: f.lng, pano: f.pano, heading: tgt ? bearing(f, tgt) : loc.heading };
+      } catch (e) { freeBroken = true; break; }   // сервис не отвечает — показываем как раньше
     }
   }
   return pickCurated(diff, used);
@@ -565,6 +602,9 @@ async function nextRound() {
       await googleReady;
       if (useKey()) {
         try { const data = await findOfficialPano({ lat: loc.lat, lng: loc.lng }, 100); loc.pano = data.location.pano; } catch { /* покажем по координатам */ }
+      } else {
+        // место от друга: ищем рядом настоящую панораму Google, а не фото из кабинета
+        try { const f = await freePanoNear(loc.lat, loc.lng, [50, 150, 400]); if (f) Object.assign(loc, { lat: f.lat, lng: f.lng, pano: f.pano }); } catch { /* как есть */ }
       }
       await googleReachable;
     } else {
@@ -623,7 +663,7 @@ function showPano(loc) {
     div.innerHTML = BLOCK_MSG;
   } else {
     div.hidden = true; fr.hidden = false;
-    fr.src = embedUrl(loc.lat, loc.lng, loc.heading);
+    fr.src = embedUrl(loc.lat, loc.lng, loc.heading, loc.pano);
   }
 }
 
@@ -2387,8 +2427,23 @@ async function pickCandidate(ll) {
       checks.push(['bad', 'Рядом нет панорам Google Street View, по которым можно ходить (пользовательские фото-сферы не подходят). Кликни ближе к дороге — на карте это обычно населённые пункты и трассы.']);
     }
   } else {
-    showPreview(cand);
-    checks.push(['warn', 'Без ключа Google игра не может проверить, есть ли тут панорама. Посмотри превью: если оно пустое — выбери точку на дороге.']);
+    let f, broken = false;
+    try { f = await freePanoNear(ll.lat, ll.lng, area === 'city' ? [80, 150] : d === 'landmarks' ? [100, 200] : [300, 1000]); } catch { broken = true; }
+    if (seq !== checkSeq) return;
+    if (f) {
+      cand.lat = f.lat; cand.lng = f.lng; cand.pano = f.pano;
+      cand.heading = d === 'landmarks' ? bearing(f, ll) : 0;
+      candMarker.setLatLng([cand.lat, cand.lng]);
+      showPreview(cand);
+      checks.push(['ok', 'Панорама Google найдена, по ней можно ходить. Точку передвинули на дорогу.']);
+    } else if (broken) {
+      showPreview(cand);
+      checks.push(['warn', 'Не получилось проверить панораму. Посмотри превью: если оно пустое или это фото из помещения — выбери точку на дороге.']);
+    } else {
+      hasPano = false;
+      $('#bprev').innerHTML = '<p>Здесь нет панорам Google</p>';
+      checks.push(['bad', 'Рядом нет панорам Google Street View, по которым можно ходить (фото из кабинетов и пользовательские фото-сферы не подходят). Кликни ближе к дороге.']);
+    }
   }
 
   // 2. Что вокруг — по данным OpenStreetMap
@@ -2464,7 +2519,7 @@ function showPreview(c, panoId) {
     box.innerHTML = BLOCK_MSG;
   } else {
     prevPano = null;
-    box.innerHTML = `<iframe title="Превью панорамы" src="${esc(embedUrl(c.lat, c.lng, 0))}" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+    box.innerHTML = `<iframe title="Превью панорамы" src="${esc(embedUrl(c.lat, c.lng, c.heading || 0, c.pano))}" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
   }
 }
 
