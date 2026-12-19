@@ -487,11 +487,15 @@ function refreshSetup() {
   $('#drawWhatBlock').hidden = !drawM;
   $('#peekRow').hidden = cfg.drawMode !== 'peek';
   $('#unlimT').closest('.toggle').hidden = drawM || S.mode === 'size';
-  $('#faBlock').hidden = S.mode !== 'flagall';
-  $('#unlimR').closest('.toggle').hidden = S.mode === 'flagall';
-  if (S.mode === 'flagall') {
-    $('#setupTitle').textContent = 'Все флаги';
-    $('#setupSub').textContent = 'Перед тобой сразу все флаги выбранных частей света — и никакой карты. Пиши названия стран в строку: угаданный флаг сразу подпишется. Порядок любой. Застрял — нажми на флаг и возьми подсказку.';
+  const faM = S.mode === 'flagall' || S.mode === 'capall';
+  $('#faBlock').hidden = !faM;
+  $('#unlimR').closest('.toggle').hidden = faM;
+  if (faM) {
+    const capM = S.mode === 'capall';
+    $('#setupTitle').textContent = capM ? 'Все столицы' : 'Все флаги';
+    $('#setupSub').textContent = capM
+      ? 'Перед тобой сразу все страны выбранных частей света — флаг и название, и никакой карты. Под каждым флагом впиши столицу этой страны. Порядок любой: нажимай на любую карточку. Застрял — возьми подсказку.'
+      : 'Перед тобой сразу все флаги выбранных частей света — и никакой карты. Пиши названия стран в строку: угаданный флаг сразу подпишется. Порядок любой. Застрял — нажми на флаг и возьми подсказку.';
     ['#kindBlock', '#diffBlock', '#qDiffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock', '#drawWhatBlock'].forEach(x => { $(x).hidden = true; });
     renderFaSetup();
     $('#unlimTHint').textContent = 'Иначе — сколько минут выберешь ниже';
@@ -3129,7 +3133,7 @@ $('#startBtn').addEventListener('click', () => {
   } else if (S.mode === 'circles') { startCircles(); }
   else if (S.mode === 'draw' || S.mode === 'flagdraw') { startDraw(); }
   else if (S.mode === 'size') { startSize(); }
-  else if (S.mode === 'flagall') { startFA(); }
+  else if (S.mode === 'flagall' || S.mode === 'capall') { startFA(); }
   else if (cfg.kind === 'lang') { startLang(); }
   else if (MQ_KINDS[cfg.kind]) { startMQ(cfg.kind); }
   else if (cfg.kind !== 'pano') { startQuiz(); }
@@ -4020,7 +4024,7 @@ function renderFaSetup() {
     return `<label><input type="checkbox" value="${esc(v)}" ${(v === 'world' ? w : !w && cfg.faConts.includes(v)) ? 'checked' : ''}><span>${esc(t)} <small>${n}</small></span></label>`;
   }).join('');
   const n = faSetOf(cfg.faConts).length;
-  $('#faCount').textContent = `Флагов: ${n} · подсказок: ${faHintCount(n)}`;
+  $('#faCount').textContent = `${S.mode === 'capall' ? 'Стран' : 'Флагов'}: ${n} · подсказок: ${faHintCount(n)}`;
   $('#faMin').value = cfg.faMin;
 }
 const faHintCount = n => Math.max(3, Math.ceil(n / 12));
@@ -4039,11 +4043,15 @@ const faAnswers = cc => {
   try { list.push(new Intl.DisplayNames(['ru'], { type: 'region' }).of(cc.toUpperCase())); } catch (e) { /* нет Intl */ }
   return list.map(norm).filter(Boolean);
 };
+const faCap = () => FA.what === 'capital';
+const faWord = cc => faCap() ? C.capitals[cc] : countryName(cc);
+const capAnswers = cc => [C.capitals[cc], ...(T.aliases[C.capitals[cc]] || [])].map(norm).filter(Boolean);
 function startFA() {
+  FA.what = S.mode === 'capall' ? 'capital' : 'flag';
   const conts = cfg.faConts.includes('world') ? ['world'] : cfg.faConts;
   FA.conts = conts;
   FA.list = faSetOf(conts);
-  FA.ans = Object.fromEntries(FA.list.map(cc => [cc, faAnswers(cc)]));
+  FA.ans = Object.fromEntries(FA.list.map(cc => [cc, faCap() ? capAnswers(cc) : faAnswers(cc)]));
   FA.done = new Set(); FA.hinted = {}; FA.sel = null; FA.over = false;
   FA.hints = faHintCount(FA.list.length);
   FA.start = Date.now();
@@ -4053,12 +4061,17 @@ function startFA() {
     ? FA_CONTS.filter(c => conts.includes('world') || conts.includes(c)).map(c => [c, FA.list.filter(cc => C.region(cc)[0] === c || (C.region(cc).includes(c) && !(conts.includes('world') || conts.includes(C.region(cc)[0]))))])
     : [[conts[0], FA.list]];
   $('#faGrid').innerHTML = groups.filter(g => g[1].length).map(([name, list]) => `<h3 class="fa-h">${esc(name)} <small>${list.length}</small></h3><div class="fa-grid">` +
-    shuffle(list).map(cc => `<button class="fa-card" type="button" data-cc="${cc}"><img src="${flagSrc(cc)}" alt="" loading="lazy"><span class="fa-name">?</span></button>`).join('') + '</div>').join('');
+    shuffle(list).map(cc => faCap()
+      ? `<div class="fa-card cap" data-cc="${cc}"><img src="${flagSrc(cc)}" alt="" loading="lazy"><b class="fa-cn">${esc(countryName(cc))}</b><input class="fa-ci" type="text" placeholder="Столица" aria-label="Столица: ${esc(countryName(cc))}" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="next"><span class="fa-name"></span></div>`
+      : `<button class="fa-card" type="button" data-cc="${cc}"><img src="${flagSrc(cc)}" alt="" loading="lazy"><span class="fa-name">?</span></button>`).join('') + '</div>').join('');
+  $('#fa').classList.toggle('capm', faCap());
+  $('#faForm').hidden = faCap();
+  $('#faHintRow [data-h=cap]').textContent = faCap() ? 'Первые 3 буквы' : 'Столица';
   $('#faEnd').hidden = true; $('#faBar').hidden = false;
   $('#faIn').value = ''; $('#faIn').disabled = false; $('#faMsg').textContent = '';
   faStatus(); faHintUi();
   show('fa');
-  setTimeout(() => $('#faIn').focus({ preventScroll: true }), 50);
+  setTimeout(() => (faCap() ? $('#faGrid .fa-ci') : $('#faIn')).focus({ preventScroll: true }), 50);
   clearInterval(FA.timer);
   FA.timer = setInterval(faTick, 250); faTick();
 }
@@ -4078,8 +4091,10 @@ const faCard = cc => $(`#faGrid [data-cc="${cc}"]`);
 function faMark(cc) {
   FA.done.add(cc);
   const b = faCard(cc);
-  b.classList.add('ok'); b.classList.remove('sel');
-  b.querySelector('.fa-name').textContent = countryName(cc);
+  b.classList.add('ok'); b.classList.remove('sel', 'hinted');
+  b.querySelector('.fa-name').textContent = faWord(cc);
+  const ci = b.querySelector('.fa-ci');
+  if (ci) { ci.value = faWord(cc); ci.disabled = true; }
   if (FA.sel === cc) { FA.sel = null; faHintUi(); }
   faStatus();
   if (FA.done.size === FA.list.length) endFA(false);
@@ -4116,7 +4131,7 @@ function faFlash(text, cls) {
 function faHintUi() {
   const cc = FA.sel;
   $('#faHintRow').hidden = FA.over;
-  $('#faSelTxt').innerHTML = cc ? `Выбран флаг: <img src="${flagSrc(cc)}" alt="">` : 'Нажми на флаг, чтобы взять подсказку';
+  $('#faSelTxt').innerHTML = cc ? `Выбран${faCap() ? 'а страна' : ' флаг'}: <img src="${flagSrc(cc)}" alt="">${faCap() ? ' ' + esc(countryName(cc)) : ''}` : faCap() ? 'Нажми на поле под флагом — и бери подсказку для этой столицы' : 'Нажми на флаг, чтобы взять подсказку';
   $$('#faHintRow [data-h]').forEach(b => { b.disabled = !cc || FA.hints <= 0 || (FA.hinted[cc] || []).includes(b.dataset.h); });
 }
 function faHint(kind) {
@@ -4124,32 +4139,35 @@ function faHint(kind) {
   if (!cc || FA.hints <= 0 || FA.over) return;
   FA.hints--;
   (FA.hinted[cc] = FA.hinted[cc] || []).push(kind);
-  const name = countryName(cc);
+  const name = faWord(cc);
   const nm = faCard(cc).querySelector('.fa-name');
   const old = nm.dataset.h ? nm.dataset.h + ' · ' : '';
-  const add = kind === 'letter' ? name[0] + name.slice(1).replace(/[^\s-]/g, '·') : kind === 'cap' ? 'столица: ' + C.capitals[cc] : 'букв: ' + name.replace(/[\s-]/g, '').length;
+  const add = kind === 'letter' ? name[0] + name.slice(1).replace(/[^\s-]/g, '·') : kind === 'cap' ? (faCap() ? name.slice(0, 3) + '…' : 'столица: ' + C.capitals[cc]) : 'букв: ' + name.replace(/[\s-]/g, '').length;
   nm.dataset.h = old + add; nm.textContent = nm.dataset.h;
   faCard(cc).classList.add('hinted');
   faStatus(); faHintUi();
-  $('#faIn').focus({ preventScroll: true });
+  (faCap() ? faCard(cc).querySelector('.fa-ci') : $('#faIn')).focus({ preventScroll: true });
 }
 function endFA(timeUp) {
   if (FA.over) return;
   FA.over = true;
   clearInterval(FA.timer); clearTimeout(faWait);
   $('#faIn').disabled = true;
-  FA.list.filter(cc => !FA.done.has(cc)).forEach(cc => { const b = faCard(cc); b.classList.add('miss'); b.querySelector('.fa-name').textContent = countryName(cc); });
+  FA.list.filter(cc => !FA.done.has(cc)).forEach(cc => {
+    const b = faCard(cc); b.classList.add('miss'); b.querySelector('.fa-name').textContent = faWord(cc);
+    const ci = b.querySelector('.fa-ci'); if (ci) ci.disabled = true;
+  });
   $$('#faGrid .fa-card').forEach(b => b.classList.remove('sel'));
   const n = FA.done.size, all = FA.list.length, pct = Math.round(n / all * 100);
   const secs = Math.round((Date.now() - FA.start) / 1000);
-  const key = 'faBest_' + FA.conts.join('+');
+  const key = (faCap() ? 'capBest_' : 'faBest_') + FA.conts.join('+');
   const best = LS.get(key, null);
   const better = !best || n > best.n || (n === best.n && secs < best.s);
   if (better) LS.set(key, { n, s: secs });
-  $('#faEndTitle').textContent = n === all ? 'Все флаги угаданы! 🎉' : timeUp ? 'Время вышло!' : 'Игра окончена';
+  $('#faEndTitle').textContent = n === all ? (faCap() ? 'Все столицы угаданы! 🎉' : 'Все флаги угаданы! 🎉') : timeUp ? 'Время вышло!' : 'Игра окончена';
   $('#faEndScore').textContent = `${n} из ${all}`;
   $('#faEndSub').textContent = `${pct}% · за ${fmtTime(secs)}` + (better ? ' · это твой рекорд' : best ? ` · рекорд: ${best.n} за ${fmtTime(best.s)}` : '')
-    + (n < all ? '. Неугаданные флаги подписаны красным — посмотри на них.' : '');
+    + (n < all ? (faCap() ? '. Неугаданные столицы подписаны красным — посмотри на них.' : '. Неугаданные флаги подписаны красным — посмотри на них.') : '');
   $('#faEnd').hidden = false; faHintUi();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -4158,12 +4176,48 @@ $('#faForm').addEventListener('submit', e => { e.preventDefault(); faCheck(true)
 $('#faGrid').addEventListener('click', e => {
   const b = e.target.closest('.fa-card');
   if (!b || FA.over || FA.done.has(b.dataset.cc)) return;
+  if (faCap()) { if (!e.target.closest('.fa-ci')) b.querySelector('.fa-ci').focus(); return; }
   $$('#faGrid .fa-card.sel').forEach(x => x.classList.remove('sel'));
   FA.sel = FA.sel === b.dataset.cc ? null : b.dataset.cc;
   if (FA.sel) b.classList.add('sel');
   faHintUi();
   $('#faIn').focus({ preventScroll: true });
 });
+// «Все столицы»: поле под каждым флагом
+function faSelect(cc) {
+  $$('#faGrid .fa-card.sel').forEach(x => x.classList.remove('sel'));
+  FA.sel = cc;
+  if (cc) faCard(cc).classList.add('sel');
+  faHintUi();
+}
+function faNext(cc) {
+  const ins = $$('#faGrid .fa-ci').filter(i => !i.disabled);
+  if (!ins.length) return;
+  const all = $$('#faGrid .fa-ci');
+  const i = all.indexOf(faCard(cc).querySelector('.fa-ci'));
+  const nx = all.slice(i + 1).find(x => !x.disabled) || ins[0];
+  nx.focus({ preventScroll: true });
+  nx.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function faCapCheck(inp, final) {
+  if (FA.over) return;
+  const cc = inp.closest('.fa-card').dataset.cc;
+  if (FA.done.has(cc)) return;
+  const t = norm(inp.value);
+  if (!t) { if (final) faNext(cc); return; }
+  const ok = FA.ans[cc].includes(t) || (final && FA.ans[cc].some(n => (n.length > 5 && lev(t, n) <= 1) || (n.length > 9 && lev(t, n) <= 2)));
+  if (ok) { faMark(cc); faNext(cc); return; }
+  if (final) {
+    const b = faCard(cc);
+    b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
+    const other = FA.list.find(c => c !== cc && FA.ans[c].includes(t)) || faAll().find(c => c !== cc && capAnswers(c).includes(t));
+    b.querySelector('.fa-name').textContent = other ? `Это столица: ${countryName(other)}` : 'Не то — попробуй ещё';
+    clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('wrong'); if (!FA.done.has(cc) && !FA.over) b.querySelector('.fa-name').textContent = b.querySelector('.fa-name').dataset.h || ''; }, 1800);
+  }
+}
+$('#faGrid').addEventListener('input', e => { if (e.target.classList.contains('fa-ci')) faCapCheck(e.target, false); });
+$('#faGrid').addEventListener('keydown', e => { if (e.target.classList.contains('fa-ci') && e.key === 'Enter') { e.preventDefault(); faCapCheck(e.target, true); } });
+$('#faGrid').addEventListener('focusin', e => { if (e.target.classList.contains('fa-ci')) faSelect(e.target.closest('.fa-card').dataset.cc); });
 $('#faHintRow').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) faHint(b.dataset.h); });
 $('#faGiveUp').addEventListener('click', () => endFA(false));
 $('#faAgain').addEventListener('click', () => startFA());

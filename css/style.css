@@ -629,3 +629,17 @@ body.zooming { overflow: hidden; }
   .fa-hintrow .chip { padding: 6px 10px; font-size: 13px; }
   .fa-msg { font-size: 13px; }
 }
+
+/* Все столицы */
+.fa-card.cap { cursor: default; }
+.fa-cn { font-size: 13px; line-height: 1.2; text-align: center; min-height: 2.4em; display: grid; place-items: center; }
+.fa-ci { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; font-weight: 700; padding: 7px 8px; border-radius: 8px; border: 2px solid #c9d8b0; background: #fbfdf6; text-align: center; color: var(--g9); }
+.fa-ci:focus { outline: none; border-color: #f5b800; background: #fff; }
+.fa-ci:disabled { background: transparent; border-color: transparent; color: #1d3a00; opacity: 1; }
+.fa-card.cap .fa-name { min-height: 1.2em; font-size: 12px; }
+.fa-card.cap.ok .fa-name { display: none; }
+.fa-card.miss .fa-ci { display: none; }
+.fa-card.wrong { animation: faShake .35s; border-color: #f0a58c; }
+@keyframes faShake { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.fa.capm .fa-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+@media (max-width: 600px) { .fa.capm .fa-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
