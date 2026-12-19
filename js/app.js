@@ -2044,6 +2044,7 @@ async function streetPhoto(item) {
   }
   return [];
 }
+const MONEY_LOCAL = ['rub', 'usd'];
 async function mqPhotos(item) {
   if (MQ.kind === 'street') return streetPhoto(item);
   if (MQ.kind === 'cloth') return item.figs.map(f => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.clothSVG(f)));
@@ -2056,6 +2057,8 @@ async function mqPhotos(item) {
     const nm = u ? decodeURIComponent(u) : '';
     return u && !GRIM.test(nm) && !PEOPLE_BAD.test(nm) ? [u] : [];
   }
+  // купюры, на которых название страны размыто заранее, лежат на сайте
+  if (MQ.kind === 'money' && MONEY_LOCAL.includes(item.id)) return ['data/money/' + item.id + '.jpg'];
   const u = await mqImage(mqK().photo(item));
   if (u && ['dog', 'animal', 'holiday'].includes(MQ.kind) && GRIM.test(decodeURIComponent(u))) return [];
   return u ? [u] : [];
