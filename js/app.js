@@ -150,6 +150,7 @@ const cfg = {
   drawMode: LS.get('drawMode', 'memory'), // memory — по памяти, peek — сначала показать и запомнить
   peekSec: LS.get('peekSec', 5), // «Нарисуй страну»: shape — контур, flag — флаг
   artWhat: LS.get('artWhat', 'paint'),
+  clothWhat: LS.get('clothWhat', 'nat'),
   faConts: LS.get('faConts', ['world']), // «Все флаги»: world или список континентов
   faMin: LS.get('faMin', 15),            // «Все флаги»: минут на всю игру (от 4) // «Страна по картине»: paint — картины, book — книги
   shapeAns: LS.get('shapeAns', 'opts'), // «Страна по контуру»: opts — 4 варианта, type — пишешь сам         // секунд на ответ в викторине
@@ -496,7 +497,7 @@ function refreshSetup() {
     $('#setupSub').textContent = capM
       ? 'Перед тобой сразу все страны выбранных частей света — флаг и название, и никакой карты. Под каждым флагом впиши столицу этой страны. Порядок любой: нажимай на любую карточку. Застрял — возьми подсказку.'
       : 'Перед тобой сразу все флаги выбранных частей света — и никакой карты. Пиши названия стран в строку: угаданный флаг сразу подпишется. Порядок любой. Застрял — нажми на флаг и возьми подсказку.';
-    ['#kindBlock', '#diffBlock', '#qDiffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock', '#drawWhatBlock'].forEach(x => { $(x).hidden = true; });
+    ['#kindBlock', '#diffBlock', '#qDiffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock', '#clothWhatBlock', '#drawWhatBlock'].forEach(x => { $(x).hidden = true; });
     renderFaSetup();
     $('#unlimTHint').textContent = 'Иначе — сколько минут выберешь ниже';
     $('#faTimeRow').hidden = cfg.unlimT;
@@ -509,7 +510,7 @@ function refreshSetup() {
     $('#setupSub').textContent = dr
       ? (fl ? 'Тебе назовут страну — нарисуй её флаг: полосы, заливка, круги, звёзды и треугольники нужного цвета. Игра сравнит каждый уголок с настоящим флагом. Если не помнишь — возьми подсказку (цвета, узор или подглядеть) или нажми «Не знаю». После каждого флага — интересный факт о нём.' : 'Тебе назовут страну — нарисуй её контур как можно похожее: по памяти или сначала запомни настоящий контур за выбранные секунды. Размер и место на холсте не важны: игра сама наложит рисунок на настоящую форму и покажет сходство.')
       : 'Две страны в одном масштабе, как на глобусе — без искажений карты. Растяни вторую страну так, чтобы её размер был настоящим по сравнению с первой. На сложных уровнях вторая страна повёрнута, а подсказки с числом нет.';
-    ['#kindBlock', '#diffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock'].forEach(x => { $(x).hidden = true; });
+    ['#kindBlock', '#diffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock', '#clothWhatBlock'].forEach(x => { $(x).hidden = true; });
     $('#qDiffBlock').hidden = false; renderQDiffs();
     $('#unlimRTitle').textContent = fl ? 'Безлимит флагов' : dr ? 'Безлимит рисунков' : 'Безлимит вопросов';
     $('#unlimRHint').textContent = fl ? 'Обычно — 8 флагов' : dr ? 'Обычно — 5 рисунков' : 'Обычно — 10 вопросов';
@@ -542,16 +543,22 @@ function refreshSetup() {
   const art = quiz && cfg.kind === 'art';
   const book = art && cfg.artWhat === 'book';
   $('#artWhatBlock').hidden = !art;
+  const cloth = quiz && cfg.kind === 'cloth';
+  const clothTyp = cloth && cfg.clothWhat === 'typ';
+  $('#clothWhatBlock').hidden = !cloth;
+  $$('input[name=clothWhat]').forEach(x => { x.checked = x.value === cfg.clothWhat; });
   $$('input[name=artWhat]').forEach(x => { x.checked = x.value === cfg.artWhat; });
   const shape = quiz && cfg.kind === 'shape';
   $('#shapeAnsBlock').hidden = !shape;
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : street ? 'Страна по улице' : dog ? 'Угадай породу' : sweet ? 'Страна по сладости' : animal ? 'Страна по животному' : holiday ? 'Страна по празднику' : art ? (book ? 'Страна по книге' : 'Страна по картине') : shape ? 'Страна по контуру' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : street ? 'Страна по улице' : dog ? 'Угадай породу' : sweet ? 'Страна по сладости' : animal ? 'Страна по животному' : holiday ? 'Страна по празднику' : cloth ? (clothTyp ? 'Страна по типичной одежде' : 'Страна по национальному костюму') : art ? (book ? 'Страна по книге' : 'Страна по картине') : shape ? 'Страна по контуру' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
     : shape ? 'Тебе покажут только очертания страны. На лёгких уровнях — настоящие границы вместе с соседями, на сложных — упрощённая фигура, а в Экстриме — гладкая форма совсем без углов. Карты нет — только фигура.'
     : holiday ? 'Тебе назовут праздник и коротко расскажут, как его отмечают (без названия страны). Если есть фото праздника — покажут и его. Отметь на карте, где его празднуют. После ответа узнаешь, когда он бывает, и интересный факт.'
-    : book ? 'Тебе покажут обложку книги. Отметь на карте страну, где книгу написали. Осторожно: бывает, что писатель сочинял книгу вдали от родины! После ответа — автор, год, о чём книга и что ещё он написал.'
-    : art ? 'Тебе покажут знаменитую картину. Отметь на карте страну, где её написали. Осторожно: художники часто работали в чужих странах! После ответа — название, художник, год, смысл картины и другие его работы.'
+    : clothTyp ? 'Тебе покажут нарисованного человечка в типичной одежде, в которой ходят по улицам: спортивный костюм гопника, носки с сандалиями, длинный пуховик до пят, футболка сборной… Отметь страну на карте. После ответа — что это за наряд и интересный факт.'
+    : cloth ? 'Тебе покажут нарисованного человечка в национальном костюме: кимоно, килт, сари, вышиванка, мариньер с беретом и багетом… Отметь страну на карте. После ответа — название наряда и интересный факт.'
+    : book ? 'Тебе покажут обложку книги. Отметь на карте страну, откуда писатель. Важна родина автора, а не где он писал: «Маленького принца» француз написал в Нью-Йорке! Напишешь имя автора — получишь +1500. После ответа — автор, год, о чём книга и что ещё он написал.'
+    : art ? 'Тебе покажут знаменитую картину. Отметь на карте страну, откуда художник. Важна родина автора, а не где он писал: голландец Ван Гог работал во Франции! Напишешь имя художника — получишь +1500. После ответа — название, художник, год, смысл картины и другие его работы.'
     : sweet ? 'Тебе покажут шоколадку, конфету или жвачку и её бренд. Отметь на карте страну, где этот бренд придумали. Чем выше сложность, тем больше подвохов: KitKat — не из Швейцарии, Kinder — не из Германии, а Mars и Twix — не из США! После ответа узнаешь город, год и чей бренд сейчас.'
     : animal ? 'Тебе покажут фото дикого животного. Отметь на карте страну, где оно живёт в природе. На карте после ответа — все страны, где оно водится, и места, где его больше всего. На Экстриме названия животного не будет — только фото.'
     : dog ? 'Два этапа. Сначала по фото узнай породу собаки — выбери из вариантов, а на Экстриме напиши сам. Потом откроется карта: отметь страну, где эту породу вывели. Фото и названия — из Википедии, после ответа — интересный факт о породе.'
@@ -947,7 +954,7 @@ const QDIFFS = [
 const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world', diff: 'normal', seq: 0 };
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const flagSrc = cc => `flags/${cc}.svg`;
-const mapKind = () => ['lang', 'fruit', 'car', 'people', 'food', 'street', 'dog', 'sweet', 'animal', 'holiday', 'art'].includes(cfg.kind);
+const mapKind = () => ['lang', 'fruit', 'car', 'people', 'food', 'street', 'dog', 'sweet', 'animal', 'holiday', 'art', 'cloth'].includes(cfg.kind);
 const timeKey = () => mapKind() ? 'lTime' : 'qTime';
 const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || (mapKind() ? 45 : 20)));
 
@@ -958,6 +965,9 @@ function renderQDiffs() {
   const WD = { kids: 'Snickers, Nutella, Haribo, Toblerone… — без подвохов', easy: 'Известные бренды и первые подвохи: KitKat, Mars, Kinder', normal: 'Больше подвохов: Skittles, Milka, PEZ, Mentos…', hard: 'Много подвохов и американских брендов, которые не из США', extreme: 'Сплошные подвохи и редкие бренды со всего мира' };
   const AD = { kids: 'Кенгуру, панда, коала, жираф, тигр…', easy: 'Плюс утконос, капибара, комодский варан, як…', normal: 'Окапи, квокка, аксолотль, сайгак, долгопят…', hard: 'Редкие: гелада, нарвал, зубр, викунья, саола…', extreme: 'Самые редкие, и названия животного не будет' };
   const HOD = { kids: 'Праздник Весны, Хэллоуин, Масленица, Холи…', easy: 'Плюс Сонгкран, Томатина, Навруз, Наадам…', normal: 'Чхусок, Обон, Синтерклас, Фальяс, Инти Райми…', hard: 'Ночь Бёрнса, Тимкат, Понгал, Джанкану…', extreme: 'Самые редкие праздники со всего мира' };
+  const CLD = cfg.clothWhat === 'typ'
+    ? { kids: 'Гопник, джентльмен с зонтом, футболка сборной Бразилии', easy: 'Плюс матроска, носки с сандалиями, всё оранжевое…', normal: 'Сарариман, свитер с узором, гавайская рубашка…', hard: 'Длинный пуховик, пижама на улице, панамская шляпа…', extreme: 'Самые хитрые наряды' }
+    : { kids: 'Кимоно, килт, сари, сомбреро, вышиванка…', easy: 'Плюс ханбок, ципао, гаучо, аозай…', normal: 'Бунад, чоха, дээл, гхо, кенте…', hard: 'Ак-калпак, матьо, гакти саамов, уасо…', extreme: 'Самые редкие костюмы' };
   const PTD = cfg.artWhat === 'book'
     ? { kids: 'Гарри Поттер, Пиноккио, Винни-Пух, Пеппи…', easy: 'Плюс Маленький принц, Дон Кихот, Хайди…', normal: 'Старик и море, Книга джунглей, Бэмби…', hard: 'Плюс Повесть о Гэндзи, Швейк, Камо грядеши…', extreme: 'Самые редкие книги разных стран' }
     : { kids: 'Мона Лиза, Звёздная ночь, Крик, Богатыри… Название картины видно', easy: 'Известные картины, название видно', normal: 'Без названия: Ночной дозор, Поцелуй, Менины…', hard: 'Без названия, много подвохов', extreme: 'Самые сложные картины разных стран, без названия' };
@@ -970,7 +980,7 @@ function renderQDiffs() {
   const DWF = { kids: 'Известные флаги; в палитре только нужные цвета', easy: 'Известные флаги; в палитре нужные цвета и пара лишних', normal: 'Флаги средней известности, все цвета', hard: 'Малоизвестные флаги, строже оценка', extreme: 'Самые малоизвестные флаги, очень строгая оценка' };
   const ZD = { kids: 'Известные страны, разница в размере заметная', easy: 'Известные страны и подсказка с числом', normal: 'Страны средней известности', hard: 'Малоизвестные; вторая страна повёрнута, без числа', extreme: 'Похожие по размеру, повёрнуты, без числа' };
   const MD = S.mode === 'flagdraw' ? DWF : S.mode === 'draw' ? DWD : S.mode === 'size' ? ZD : null;
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'dog' ? GD[d.id] : cfg.kind === 'sweet' ? WD[d.id] : cfg.kind === 'animal' ? AD[d.id] : cfg.kind === 'holiday' ? HOD[d.id] : cfg.kind === 'art' ? PTD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'dog' ? GD[d.id] : cfg.kind === 'sweet' ? WD[d.id] : cfg.kind === 'animal' ? AD[d.id] : cfg.kind === 'holiday' ? HOD[d.id] : cfg.kind === 'art' ? PTD[d.id] : cfg.kind === 'cloth' ? CLD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -1999,6 +2009,7 @@ async function streetPhoto(item) {
 }
 async function mqPhotos(item) {
   if (MQ.kind === 'street') return streetPhoto(item);
+  if (MQ.kind === 'cloth') return item.figs.map(f => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.clothSVG(f)));
   if (MQ.kind === 'people') {
     const [m, w] = await Promise.all([commonsPerson(item, 'm'), commonsPerson(item, 'w')]);
     const got = [...new Set([m, w].filter(Boolean))];
@@ -2133,17 +2144,54 @@ MQ_KINDS.holiday = {
   photo: h => h.wiki,
   cap: h => h.name,
 };
+MQ_KINDS.cloth = {
+  data: () => (window.CLOTHES || []).filter(c => c.what === MQ.clothWhat),
+  get progLbl() { return 'Наряд'; },
+  get ask() { return MQ.clothWhat === 'typ' ? 'В какой стране так ходят?' : 'Чей это национальный костюм?'; },
+  get help() { return 'Рассмотри одежду, шапку и то, что человечек держит в руках, и нажми на карте на страну.'; },
+  placeholder: '',
+  zone: c => {
+    const states = {};
+    c.x.split(' ').filter(Boolean).forEach(x => { states[x] = .3; });
+    c.cc.split(' ').forEach((x, i) => { states[x] = i ? .6 : .8; });
+    return { states, areas: c.areas || [] };
+  },
+  photo: () => '',
+  cap: () => '',
+};
 MQ_KINDS.art = {
   data: () => MQ.artWhat === 'book' ? window.BOOKS || [] : window.PAINTINGS || [],
   get progLbl() { return MQ.artWhat === 'book' ? 'Книга' : 'Картина'; },
-  get ask() { return MQ.artWhat === 'book' ? 'В какой стране написали эту книгу?' : 'В какой стране написали эту картину?'; },
-  get help() { return 'Нажми на карте на страну, где ' + (MQ.artWhat === 'book' ? 'писатель сочинял эту книгу.' : 'художник написал эту картину.') + ' Осторожно: бывают подвохи!'; },
-  placeholder: '',
-  // ярко — где создана, красное пятно — город, бледно — родина автора, если она другая
-  zone: a => ({ states: { ...(a.nat ? { [a.nat]: .3 } : {}), [a.cc]: .75 }, areas: [[a.pt[0], a.pt[1], 50]] }),
+  get ask() { return MQ.artWhat === 'book' ? 'Из какой страны писатель?' : 'Из какой страны художник?'; },
+  get help() { return 'Нажми на карте на страну, откуда ' + (MQ.artWhat === 'book' ? 'писатель' : 'художник') + '. Важна родина автора, а не где он работал! Можно ещё написать имя автора — за это +1500.'; },
+  placeholder: 'Автор (не обязательно)',
+  // ярко — страна(ы) автора (засчитываются), бледно — где создана, если в другой стране
+  zone: a => {
+    const au = artAuthors(a), states = {};
+    if (!au.includes(a.cc)) states[a.cc] = .3;
+    au.forEach((c, i) => { states[c] = i ? .6 : .8; });
+    return { states, areas: au.includes(a.cc) ? [[a.pt[0], a.pt[1], 50]] : [] };
+  },
   photo: a => a.wiki,
   cap: a => MQ.artWhat === 'book' || ['kids', 'easy'].includes(MQ.diff) ? a.name : '',
 };
+// Страны автора картины/книги: nat (через пробел), если работа создана не на родине, иначе cc
+const artAuthors = a => (a.nat || a.cc).split(' ').filter(Boolean);
+// Бонус за имя автора: любое значимое слово из имени (фамилия, имя)
+const ART_STOP = new Set(['старший', 'младший', 'братья', 'народные', 'сказки', 'неизвестный', 'византийский', 'мастер', 'ашанти', 'ван', 'фон', 'дер', 'дела', 'санти']);
+function authorText(a, text) {
+  const t = String(text || '').toLowerCase().replace(/ё/g, 'е');
+  if (!norm(t)) return null;
+  const words = s => s.toLowerCase().replace(/ё/g, 'е').replace(/\(.*?\)/g, ' ').split(/[^a-zа-я]+/).filter(w => w.length >= 3 && !ART_STOP.has(w));
+  const au = words(a.author);
+  if (!au.length) return 'miss';
+  const full = norm(a.author.replace(/\(.*?\)/g, ''));
+  if (norm(t) === full || (norm(t).length >= 6 && lev(norm(t), full) <= 2)) return 'name';
+  const ok = words(t).some(w => au.some(x => w === x || (x.length >= 5 && lev(w, x) <= (x.length > 7 ? 2 : 1))));
+  // «Ван Гог», «да Винчи» — короткие фамилии с частицей пишем целиком
+  if (ok || (/\b(ван|да|де|фон) /.test(a.author.toLowerCase()) && t.replace(/[^a-zа-я]/g, '').includes(norm(a.author.toLowerCase().match(/(?:ван|да|де|фон) [а-я]+/)[0])))) return 'name';
+  return 'miss';
+}
 // Порядок в «сладостях»: чем сложнее, тем больше подвохов и американских брендов
 function sweetOrder(list, diff) {
   const fUS = { kids: .1, easy: .2, normal: .3, hard: .4, extreme: .5 }[diff] ?? .3;
@@ -2191,10 +2239,11 @@ async function startMQ(kind) {
   MQ.kind = kind;
   MQ.diff = cfg.qDiff;
   MQ.artWhat = cfg.artWhat;
+  MQ.clothWhat = cfg.clothWhat;
   const lv = MQ_LEVELS[MQ.diff] || [0, 1, 2, 3];
   MQ.streetPano = false;   // только фото типичных домов, без панорам
   const pool = mqK().data().filter(x => lv.includes(x.lvl) && (kind !== 'street' || (MQ.streetPano ? x.pts.length : x.vars.length)));
-  const key = 'mqSeen_' + kind + (kind === 'art' ? MQ.artWhat : '') + '_' + MQ.diff;
+  const key = 'mqSeen_' + kind + (kind === 'art' ? MQ.artWhat : kind === 'cloth' ? MQ.clothWhat : '') + '_' + MQ.diff;
   let seen = LS.get(key, []);
   let fresh = pool.filter(x => !seen.includes(x.id));
   if (fresh.length < Math.min(10, pool.length)) { fresh = pool; LS.set(key, []); }
@@ -2273,6 +2322,7 @@ function nextMQ() {
   imgs.forEach(im => { im.removeAttribute('src'); im.style.visibility = 'hidden'; im.hidden = true; });
   imgs[0].hidden = false;
   $('#mq .mq-photo').classList.remove('two');
+  $('#mq .mq-photo').classList.toggle('cloth', MQ.kind === 'cloth');
   $('#mqPhotoNote').hidden = true;
   const want = item.id;
   const fr = $('#mqPano'), fig = $('#mq .mq-photo');
@@ -2384,7 +2434,7 @@ async function answerMQ(timeUp) {
   const item = MQ.cur, k = mqK(), g = MQ.guess;
   const z = k.zone(item);
   // светлые «исторические» страны пород рисуются, но в цель не засчитываются
-  const layered = ['dog', 'sweet', 'animal', 'holiday', 'art'].includes(MQ.kind);
+  const layered = ['dog', 'sweet', 'animal', 'holiday', 'art', 'cloth'].includes(MQ.kind);
   const zs = layered ? { states: Object.fromEntries(Object.entries(z.states).filter(([, w]) => w >= .5)), areas: z.areas } : z;
   const res = g ? langDistance(D, g, zs) : { km: Infinity, near: null };
   const km = res.km;
@@ -2393,13 +2443,13 @@ async function answerMQ(timeUp) {
   if (MQ.hint && g) pts = Math.max(0, pts - 1000);
   // бонус за название / родство
   const typed = $('#mqInput').value.trim();
-  const tr = MQ.kind === 'fruit' ? fruitText(item, typed) : null;
+  const tr = MQ.kind === 'fruit' ? fruitText(item, typed) : MQ.kind === 'art' ? authorText(item, typed) : null;
   const bonus = tr === 'name' ? 1500 : tr === 'rel' ? 1000 : 0;
   pts += bonus;
   MQ.score += pts;
   MQ.results.push({ item, name: item.name, pts, km: g ? km : null, tr, dogOk: MQ.dogOk });
   const bb = layered ? drawLangLayers(D, z, mqLayer, 1) : drawZone(D, z, '#4c8c00');
-  const LEG = { dog: ['родина', 'где вывели'], sweet: ['чей бренд сейчас', 'где придумали'], animal: ['встречается', 'больше всего'], holiday: ['тоже отмечают', 'главное место'], art: ['родина автора', 'где создана'] }[MQ.kind];
+  const LEG = { dog: ['родина', 'где вывели'], sweet: ['чей бренд сейчас', 'где придумали'], animal: ['встречается', 'больше всего'], holiday: ['тоже отмечают', 'главное место'], art: ['где создана', 'страна автора'], cloth: ['тоже так ходят', 'чей наряд'] }[MQ.kind];
   if (LEG) { $('#mqLegend').firstElementChild.textContent = LEG[0]; $('#mqLegend').lastElementChild.textContent = LEG[1]; }
   $('#mqLegend').hidden = !layered;
   if (g && res.near && km > 0) L.polyline([g, res.near], { color: '#1d3a00', weight: 2, dashArray: '6 6', interactive: false }).addTo(mqLayer);
@@ -2414,7 +2464,8 @@ async function answerMQ(timeUp) {
   // Что написал игрок
   let typedHtml = '';
   if (typed) {
-    typedHtml = tr === 'name' ? `✍️ «${esc(typed)}» — верно, это название! <b>+1500</b>`
+    typedHtml = MQ.kind === 'art' ? (tr === 'name' ? `✍️ «${esc(typed)}» — верно, это автор! <b>+1500</b>` : `✍️ «${esc(typed)}» — нет, автор: ${esc(item.author)}.`)
+      : tr === 'name' ? `✍️ «${esc(typed)}» — верно, это название! <b>+1500</b>`
       : tr === 'rel' ? `✍️ «${esc(typed)}» — верно, это его родня! <b>+1000</b>`
       : `✍️ «${esc(typed)}» — не угадал ни название, ни родство.`;
   }
@@ -2487,16 +2538,28 @@ async function answerMQ(timeUp) {
     $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
     $('#mqInfo').innerHTML = `<b>${esc(item.name)}</b> — ${esc(item.cc.split(' ').map(countryName).join(', '))}${item.x ? `<br><small>Ещё отмечают: ${esc(item.x.split(' ').map(countryName).join(', '))}</small>` : ''}<br><b>Когда:</b> ${esc(item.when)}`;
     $('#mqFact').textContent = '🎉 ' + item.fact;
+  } else if (MQ.kind === 'cloth') {
+    let clicked = '';
+    if (g && km > 0) {
+      const poly = D.polys.find(p => pc(p) && K.inPoly(K.normLng(g.lng), g.lat, p));
+      const there = poly && mqK().data().filter(c => c !== item && c.cc.split(' ').includes(pc(poly)));
+      clicked = !poly ? '🌊 Ты нажал в море — там разве что в купальнике.' : `📍 Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` + (item.x.split(' ').includes(pc(poly)) ? ' Там тоже так одеваются, но это не родина наряда.' : there && there.length ? ` Там носят: ${esc(there.slice(0, 2).map(c => c.name.toLowerCase()).join('; '))}.` : '');
+    }
+    $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
+    $('#mqInfo').innerHTML = `<b>${esc(item.name)}</b> — ${esc(item.cc.split(' ').map(countryName).join(', '))}.<br>${esc(item.desc)}`;
+    $('#mqFact').textContent = '💡 ' + item.fact;
   } else if (MQ.kind === 'art') {
     let clicked = '';
     const bk = MQ.artWhat === 'book';
     if (g && km > 0) {
       const poly = D.polys.find(p => pc(p) && K.inPoly(K.normLng(g.lng), g.lat, p));
-      const there = poly && mqK().data().filter(a => a !== item && a.cc === pc(poly));
-      clicked = !poly ? '🌊 Ты нажал в море.' : `📍 Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` + (item.nat && item.nat === pc(poly) ? ' Это родина автора, но создана работа в другой стране — подвох!' : there && there.length ? ` Там ${bk ? 'написали' : 'создали'}, например: ${esc(there.slice(0, 3).map(a => '«' + a.name + '»').join(', '))}.` : '');
+      const there = poly && mqK().data().filter(a => a !== item && artAuthors(a).includes(pc(poly)));
+      clicked = !poly ? '🌊 Ты нажал в море.' : `📍 Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` + (item.nat && item.cc === pc(poly) ? ` Здесь ${bk ? 'книгу написали' : 'картину создали'}, но сам автор из другой страны!` : there && there.length ? ` Оттуда, например, авторы: ${esc([...new Set(there.map(a => a.author))].slice(0, 3).join(', '))}.` : '');
     }
+    if (typed) clicked = [$('#mqGuess').innerHTML, clicked].filter(Boolean).join('<br>');
     $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
-    $('#mqInfo').innerHTML = `${item.nat ? '<b class="mq-trap">😈 Подвох!</b><br>' : ''}<b>«${esc(item.name)}»</b><br><b>${bk ? 'Писатель' : 'Художник'}:</b> ${esc(item.author)}${item.nat ? ` (родом: ${esc(countryName(item.nat))})` : ''}<br><b>${bk ? 'Написана' : 'Написана'}:</b> ${esc(item.year)}, ${esc(item.city)} — ${esc(countryName(item.cc))}<br><b>${bk ? 'О чём' : 'Смысл'}:</b> ${esc(item.about)}`;
+    const au = artAuthors(item);
+    $('#mqInfo').innerHTML = `${item.nat ? '<b class="mq-trap">😈 Подвох!</b> Работа создана не на родине автора.<br>' : ''}<b>«${esc(item.name)}»</b><br><b>${bk ? 'Писатель' : 'Художник'}:</b> ${esc(item.author)} — <b>${esc(au.map(countryName).join(' / '))}</b><br><b>${bk ? 'Написана' : 'Написана'}:</b> ${esc(item.year)}, ${esc(item.city)} — ${esc(countryName(item.cc))}<br><b>${bk ? 'О чём' : 'Смысл'}:</b> ${esc(item.about)}`;
     $('#mqFact').textContent = (bk ? '📚 Другие книги: ' : '🖼️ Другие работы: ') + item.other;
   } else if (MQ.kind === 'animal') {
     let clicked = '';
@@ -2554,7 +2617,8 @@ function endMQ() {
   else if (MQ.kind === 'dog') $('#mqSum').innerHTML = `🐕 Узнано пород: <b>${MQ.results.filter(r => r.dogOk).length}</b> из ${MQ.results.length} · родина угадана: <b>${MQ.results.filter(r => r.km === 0).length}</b><br><small>Фото и названия — из Википедии.</small>`;
   else if (MQ.kind === 'sweet') $('#mqSum').innerHTML = `🍫 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length} · подвохов разгадано: <b>${MQ.results.filter(r => r.km === 0 && r.item.trap).length}</b> из ${MQ.results.filter(r => r.item.trap).length}<br><small>Фото — из Википедии.</small>`;
   else if (MQ.kind === 'holiday') $('#mqSum').innerHTML = `🎉 Угадано праздников: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
-  else if (MQ.kind === 'art') $('#mqSum').innerHTML = `${MQ.artWhat === 'book' ? '📚 Угадано книг' : '🖼️ Угадано картин'}: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}${MQ.results.some(r => r.item.nat) ? ` · подвохов разгадано: <b>${MQ.results.filter(r => r.km === 0 && r.item.nat).length}</b> из ${MQ.results.filter(r => r.item.nat).length}` : ''}<br><small>${MQ.artWhat === 'book' ? 'Обложки' : 'Картины'} — из Википедии.</small>`;
+  else if (MQ.kind === 'art') $('#mqSum').innerHTML = `${MQ.artWhat === 'book' ? '📚 Угадано книг' : '🖼️ Угадано картин'}: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}${MQ.results.some(r => r.item.nat) ? ` · подвохов разгадано: <b>${MQ.results.filter(r => r.km === 0 && r.item.nat).length}</b> из ${MQ.results.filter(r => r.item.nat).length}` : ''} · авторов названо: <b>${names}</b><br><small>${MQ.artWhat === 'book' ? 'Обложки' : 'Картины'} — из Википедии.</small>`;
+  else if (MQ.kind === 'cloth') $('#mqSum').innerHTML = `${MQ.clothWhat === 'typ' ? '👕' : '👘'} Угадано нарядов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Человечков нарисовала сама игра.</small>`;
   else if (MQ.kind === 'animal') $('#mqSum').innerHTML = `🐾 Угадано животных: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Фото — из Википедии.</small>`;
   else if (MQ.kind === 'car') $('#mqSum').innerHTML = `🚗 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else $('#mqSum').innerHTML = `🍍 Угадано мест: <b>${MQ.results.filter(r => r.km === 0).length}</b> · названий: <b>${names}</b> · родства: <b>${rels}</b><br>Всего найдено фруктов: <b>${LS.get('fruitSeen', []).length}</b> из ${total}`;
@@ -3102,6 +3166,7 @@ googleReady.then(updateBadge);
 
 $$('[data-mode]').forEach(b => b.addEventListener('click', () => openSetup(b.dataset.mode, b.dataset.mode === 'standard' ? (b.dataset.kind || 'pano') : null)));
 $$('input[name=artWhat]').forEach(x => x.addEventListener('change', () => { cfg.artWhat = x.value; LS.set('artWhat', cfg.artWhat); refreshSetup(); }));
+$$('input[name=clothWhat]').forEach(x => x.addEventListener('change', () => { cfg.clothWhat = x.value; LS.set('clothWhat', cfg.clothWhat); refreshSetup(); }));
 $$('input[name=shapeAns]').forEach(r => r.addEventListener('change', () => { cfg.shapeAns = r.value; LS.set('shapeAns', cfg.shapeAns); }));
 $$('input[name=kind]').forEach(r => r.addEventListener('change', () => { cfg.kind = r.value; LS.set('kind', cfg.kind); refreshSetup(); }));
 $$('input[name=move]').forEach(r => r.addEventListener('change', () => { cfg.move = r.value; LS.set('move', cfg.move); refreshSetup(); }));
