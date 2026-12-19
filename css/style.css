@@ -524,3 +524,50 @@ body.zooming { overflow: hidden; }
 .mq-photo.pano .mq-imgs { display: none; }
 .mq-photo.pano::after { content: "🖐 крути панораму и ходи по улице"; }
 @media (max-width: 700px) { .mq-pano { height: 30vh; } }
+
+/* ---------- Нарисуй страну ---------- */
+.d-card .q-name { margin: 2px 0 6px; }
+.d-help { margin: 0 auto 12px; max-width: 520px; font-size: 14px; }
+.d-stage { position: relative; margin: 0 auto; max-width: 520px; }
+#dCanvas { display: block; width: 100%; height: auto; aspect-ratio: auto; background: #eaf6d6; border-radius: 16px; touch-action: none; cursor: crosshair; box-shadow: inset 0 0 0 2px #c8f27a; }
+#dCanvas.flag { background: #fff; border-radius: 4px; box-shadow: 0 0 0 2px #1d3a00, 0 6px 16px rgba(29,58,0,.15); }
+.d-count { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: var(--g9); color: var(--y); font-weight: 800; padding: 6px 14px; border-radius: 999px; pointer-events: none; }
+.d-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.d-btns .btn { min-width: 120px; }
+.d-tools { display: grid; gap: 10px; margin: 0 auto 12px; max-width: 560px; }
+.d-pal { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.d-col { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #c9d3bb; cursor: pointer; padding: 0; }
+.d-col.on { outline: 3px solid var(--g9); outline-offset: 2px; transform: scale(1.08); }
+.d-tbar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.d-tool { font: 700 14px var(--ff); border: 2px solid #dfe9cf; background: #fff; color: var(--g9); border-radius: 12px; min-height: 42px; padding: 6px 12px; cursor: pointer; }
+.d-tool.on { background: var(--g5); border-color: var(--g5); }
+.d-size { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 14px; }
+.d-size input { accent-color: var(--g7); width: 160px; }
+.d-res { margin-top: 6px; }
+.d-pair { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.d-pair figure { margin: 0; flex: 1 1 200px; max-width: 280px; }
+.d-pair figure img { width: 100%; display: block; border-radius: 4px; box-shadow: 0 0 0 2px #1d3a00; background: #fff; }
+.d-pair figcaption { font-size: 13px; margin-top: 6px; opacity: .75; }
+.d-pair.shape { flex-direction: column; align-items: center; }
+.d-cmp { width: 100%; max-width: 420px; background: #eaf6d6; border-radius: 16px; }
+.d-cmp .real { fill: rgba(140,211,23,.55); stroke: #2a5205; stroke-width: 3; fill-rule: evenodd; stroke-linejoin: round; }
+.d-cmp .mine { fill: rgba(255,210,63,.35); stroke: #d0501f; stroke-width: 4; stroke-linejoin: round; stroke-dasharray: 10 6; }
+.d-leg { display: flex; gap: 16px; justify-content: center; font-size: 13px; margin: 6px 0 0; }
+.d-leg span::before { content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; }
+.lg-real::before { background: rgba(140,211,23,.8); border: 2px solid #2a5205; }
+.lg-mine::before { background: rgba(255,210,63,.6); border: 2px dashed #d0501f; }
+.d-sim { font-size: 16px; margin: 4px 0; }
+/* ---------- Размер страны ---------- */
+.z-legend { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; font-weight: 800; margin: 4px 0 8px; }
+.z-legend span::before { content: ""; display: inline-block; width: 16px; height: 16px; border-radius: 5px; margin-right: 7px; vertical-align: -3px; }
+.z-a::before { background: #8cd317; border: 2px solid #2a5205; }
+.z-b::before { background: #ffd23f; border: 2px solid #a07800; }
+.z-svg { display: block; width: 100%; height: min(48vh, 400px); min-height: 260px; background: #eaf6fb; border-radius: 16px; }
+.z-svg path { vector-effect: non-scaling-stroke; stroke-linejoin: round; fill-rule: evenodd; }
+.z-svg .za { fill: #8cd317; stroke: #2a5205; stroke-width: 1.5; }
+.z-svg .zb { fill: rgba(255,210,63,.85); stroke: #a07800; stroke-width: 1.5; }
+.z-svg .zt { fill: none; stroke: #d0501f; stroke-width: 2.5; stroke-dasharray: 7 5; }
+.z-ctl { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; }
+.z-ctl input { flex: 1; accent-color: var(--g7); min-height: 36px; }
+.z-ctl .d-tool { width: 46px; font-size: 22px; padding: 0; }
+.z-read { font-size: 15px; margin: 6px 0 12px; min-height: 22px; }

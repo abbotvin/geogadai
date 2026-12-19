@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=1797666851">
+<link rel="stylesheet" href="css/style.css?v=1797667454">
 </head>
 <body>
 
@@ -45,9 +45,11 @@
             <button class="btn big outline" data-mode="standard" data-kind="food" type="button">Страна по еде</button>
             <button class="btn big outline" data-mode="standard" data-kind="street" type="button">Страна по улице</button>
             <button class="btn big outline" data-mode="standard" data-kind="shape" type="button">Страна по контуру</button>
+            <button class="btn big outline" data-mode="draw" type="button">Нарисуй страну</button>
+            <button class="btn big outline" data-mode="size" type="button">Размер страны</button>
           </div>
           <ul class="facts">
-            <li><b>11</b> режимов</li>
+            <li><b>13</b> режимов</li>
             <li><b>2:30</b> на раунд</li>
             <li><b>5</b> подсказок на игру</li>
             <li><b>5000</b> очков максимум</li>
@@ -91,7 +93,7 @@
 
     <div class="modes">
       <div class="wrap">
-        <h2>Одиннадцать способов играть</h2>
+        <h2>Тринадцать способов играть</h2>
         <div class="mode-grid four">
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M24 10v14l9 6" stroke="#1d3a00" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
@@ -159,6 +161,18 @@
             <p>Только очертания страны — от настоящих границ с соседями до гладкой фигуры без углов. С вариантами или впиши ответ сам.</p>
             <button class="btn yellow" data-mode="standard" data-kind="shape" type="button">Угадать</button>
           </article>
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M13 33c3-9 6-14 10-15s4 6 8 4 3-8 5-9" fill="none" stroke="#1d3a00" stroke-width="3" stroke-linecap="round"/><path d="M30 36l8-8 3 3-8 8h-3z" fill="#1d3a00"/></svg></div>
+            <h3>Нарисуй страну</h3>
+            <p>Нарисуй по памяти контур страны — или её флаг красками, заливкой, полосами и звёздами. Игра сравнит с настоящим.</p>
+            <button class="btn yellow" data-mode="draw" type="button">Рисовать</button>
+          </article>
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><rect x="10" y="18" width="13" height="13" rx="2" fill="#1d3a00"/><rect x="26" y="13" width="13" height="18" rx="2" fill="none" stroke="#1d3a00" stroke-width="3"/><path d="M12 37h26" stroke="#1d3a00" stroke-width="3" stroke-linecap="round"/></svg></div>
+            <h3>Размер страны</h3>
+            <p>Две страны в одном масштабе. Растяни вторую так, чтобы её размер был настоящим по сравнению с первой.</p>
+            <button class="btn yellow" data-mode="size" type="button">Сравнить</button>
+          </article>
         </div>
       </div>
     </div>
@@ -225,6 +239,14 @@
       <div id="qDiffBlock" hidden>
         <h2 class="h3">Сложность</h2>
         <div class="diff-grid five" id="qDiffGrid" role="radiogroup" aria-label="Сложность викторины"></div>
+      </div>
+
+      <div id="drawWhatBlock" hidden>
+        <h2 class="h3">Что рисуем</h2>
+        <div class="seg" role="radiogroup" aria-label="Что рисуем">
+          <label><input type="radio" name="drawWhat" value="shape"><span>Контур страны</span></label>
+          <label><input type="radio" name="drawWhat" value="flag"><span>Флаг с цветами</span></label>
+        </div>
       </div>
 
       <div id="shapeAnsBlock" hidden>
@@ -532,6 +554,107 @@
     </div>
   </section>
 
+  <!-- НАРИСУЙ СТРАНУ -->
+  <section class="screen quiz" id="draw" hidden>
+    <div class="wrap narrow">
+      <div class="q-top">
+        <div><small>Рисунок</small><b id="dProg">1 / 5</b></div>
+        <div><small>Очки</small><b id="dScore">0</b></div>
+        <button class="chip dark" id="dQuit" type="button">Закончить</button>
+      </div>
+      <div id="dPlay">
+        <div class="q-card d-card">
+          <p class="q-ask" id="dAsk">Нарисуй контур страны</p>
+          <h2 class="q-name" id="dName"></h2>
+          <p class="note d-help" id="dHelp"></p>
+          <div class="d-tools" id="dFlagTools" hidden>
+            <div class="d-pal" id="dPal" role="radiogroup" aria-label="Цвет"></div>
+            <div class="d-tbar" role="radiogroup" aria-label="Инструмент">
+              <button class="d-tool on" data-tool="rect" type="button" title="Прямоугольник — для полос">▬ Полоса</button>
+              <button class="d-tool" data-tool="fill" type="button" title="Заливка">🪣 Заливка</button>
+              <button class="d-tool" data-tool="brush" type="button" title="Кисть">🖌 Кисть</button>
+              <button class="d-tool" data-tool="circle" type="button" title="Круг">● Круг</button>
+              <button class="d-tool" data-tool="star" type="button" title="Звезда">★ Звезда</button>
+              <button class="d-tool" data-tool="tri" type="button" title="Треугольник от края">◀ Треугольник</button>
+            </div>
+            <label class="d-size">Толщина кисти <input type="range" id="dBrush" min="3" max="60" value="14"></label>
+          </div>
+          <div class="d-stage" id="dStage">
+            <canvas id="dCanvas" width="600" height="600" aria-label="Холст для рисования"></canvas>
+            <span class="d-count" id="dCount" hidden></span>
+          </div>
+          <div class="d-res" id="dRes" hidden>
+            <div class="d-pair" id="dPair"></div>
+            <h3 class="c-res-title" id="dTier"></h3>
+            <p class="d-sim" id="dSim"></p>
+            <p class="q-fact" id="dFact"></p>
+          </div>
+          <div class="d-btns" id="dBtns">
+            <button class="btn outline-dark" id="dUndo" type="button">↶ Отменить</button>
+            <button class="btn outline-dark" id="dClear" type="button">Очистить</button>
+            <button class="btn green" id="dGo" type="button" disabled>Готово</button>
+          </div>
+        </div>
+        <button class="btn big yellow wide" id="dNext" type="button" hidden>Дальше</button>
+      </div>
+      <div id="dEnd" hidden>
+        <div class="q-card">
+          <p class="q-ask" id="dEndSub">Итог</p>
+          <h2 class="q-total"><span id="dEndScore">0</span> <small>очков</small></h2>
+          <p id="dEndVerdict"></p>
+        </div>
+        <ul class="q-mistakes d-list" id="dList"></ul>
+        <div class="hero-btns">
+          <button class="btn yellow" id="dAgain" type="button">Ещё раз</button>
+          <button class="btn outline-dark" data-go="home" type="button">Меню</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- РАЗМЕР СТРАНЫ -->
+  <section class="screen quiz" id="size" hidden>
+    <div class="wrap narrow">
+      <div class="q-top">
+        <div><small>Вопрос</small><b id="zProg">1 / 10</b></div>
+        <div><small>Очки</small><b id="zScore">0</b></div>
+        <button class="chip dark" id="zQuit" type="button">Закончить</button>
+      </div>
+      <div id="zPlay">
+        <div class="q-card z-card">
+          <p class="q-ask" id="zAsk">Растяни вторую страну до её настоящего размера</p>
+          <div class="z-legend"><span class="z-a" id="zA"></span><span class="z-b" id="zB"></span></div>
+          <svg class="z-svg" id="zSvg" role="img" aria-label="Две страны в одном масштабе"></svg>
+          <div class="z-ctl" id="zCtl">
+            <button class="d-tool" id="zMinus" type="button" aria-label="Меньше">−</button>
+            <input type="range" id="zRange" min="-2400" max="2400" value="0" step="1" aria-label="Размер второй страны">
+            <button class="d-tool" id="zPlus" type="button" aria-label="Больше">+</button>
+          </div>
+          <p class="z-read" id="zRead"></p>
+          <div class="d-res" id="zRes" hidden>
+            <h3 class="c-res-title" id="zTier"></h3>
+            <p class="d-sim" id="zSim"></p>
+            <p class="q-fact" id="zFact"></p>
+          </div>
+          <button class="btn green wide" id="zGo" type="button">Ответить</button>
+        </div>
+        <button class="btn big yellow wide" id="zNext" type="button" hidden>Дальше</button>
+      </div>
+      <div id="zEnd" hidden>
+        <div class="q-card">
+          <p class="q-ask" id="zEndSub">Итог</p>
+          <h2 class="q-total"><span id="zEndScore">0</span> <small>очков</small></h2>
+          <p id="zEndVerdict"></p>
+        </div>
+        <ul class="q-mistakes d-list" id="zList"></ul>
+        <div class="hero-btns">
+          <button class="btn yellow" id="zAgain" type="button">Ещё раз</button>
+          <button class="btn outline-dark" data-go="home" type="button">Меню</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- СКОЛЬКО В КРУГЕ -->
   <section class="screen circles" id="circles" hidden>
     <div id="cmap" class="c-map"></div>
@@ -654,20 +777,20 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=1797666851"></script>
-<script src="js/data.js?v=1797666851"></script>
-<script src="js/countries.js?v=1797666851"></script>
-  <script src="js/circles.js?v=1797666851"></script>
-  <script src="js/langs.js?v=1797666851"></script>
-  <script src="js/langmore.js?v=1797666851"></script>
-  <script src="js/streets.js?v=1797666851"></script>
-  <script src="js/foods.js?v=1797666851"></script>
-  <script src="js/peoples.js?v=1797666851"></script>
-  <script src="js/cars.js?v=1797666851"></script>
-  <script src="js/fruits.js?v=1797666851"></script>
-  <script src="js/langwords.js?v=1797666851"></script>
-  <script src="js/more.js?v=1797666851"></script>
-  <script src="js/trivia.js?v=1797666851"></script>
-<script src="js/app.js?v=1797666851"></script>
+<script src="js/config.js?v=1797667454"></script>
+<script src="js/data.js?v=1797667454"></script>
+<script src="js/countries.js?v=1797667454"></script>
+  <script src="js/circles.js?v=1797667454"></script>
+  <script src="js/langs.js?v=1797667454"></script>
+  <script src="js/langmore.js?v=1797667454"></script>
+  <script src="js/streets.js?v=1797667454"></script>
+  <script src="js/foods.js?v=1797667454"></script>
+  <script src="js/peoples.js?v=1797667454"></script>
+  <script src="js/cars.js?v=1797667454"></script>
+  <script src="js/fruits.js?v=1797667454"></script>
+  <script src="js/langwords.js?v=1797667454"></script>
+  <script src="js/more.js?v=1797667454"></script>
+  <script src="js/trivia.js?v=1797667454"></script>
+<script src="js/app.js?v=1797667454"></script>
 </body>
 </html>

@@ -147,6 +147,7 @@ const cfg = {
   move: LS.get('move', 'move'),       // move | nm | nmpz
   qDiff: LS.get('qDiff', 'normal'),   // сложность викторины
   qTime: LS.get('qTime', 20),
+  drawWhat: LS.get('drawWhat', 'shape'), // «Нарисуй страну»: shape — контур, flag — флаг
   shapeAns: LS.get('shapeAns', 'opts'), // «Страна по контуру»: opts — 4 варианта, type — пишешь сам         // секунд на ответ в викторине
   lTime: LS.get('lTime', 45),         // секунд на ответ в «Месте по языку»
 };
@@ -464,6 +465,7 @@ function openSetup(mode, kind) {
   S.city = null;
   if (kind) { cfg.kind = kind; LS.set('kind', kind); }
   if (mode === 'friend') cfg.kind = 'pano';
+  $$('input[name=drawWhat]').forEach(r => { r.checked = r.value === cfg.drawWhat; });
   if (mode === 'circles') { $('#unlimR').checked = cfg.unlimR; $('#unlimT').checked = cfg.unlimT; refreshSetup(); show('setup'); return; }
   $$('input[name=kind]').forEach(r => { r.checked = r.value === cfg.kind; });
   $$('input[name=shapeAns]').forEach(r => { r.checked = r.value === cfg.shapeAns; });
@@ -475,6 +477,21 @@ function openSetup(mode, kind) {
 }
 
 function refreshSetup() {
+  $('#drawWhatBlock').hidden = S.mode !== 'draw';
+  $('#unlimT').closest('.toggle').hidden = S.mode === 'draw' || S.mode === 'size';
+  if (S.mode === 'draw' || S.mode === 'size') {
+    const dr = S.mode === 'draw';
+    $('#setupTitle').textContent = dr ? 'Нарисуй страну' : 'Размер страны';
+    $('#setupSub').textContent = dr
+      ? (cfg.drawWhat === 'flag' ? 'Тебе назовут страну — нарисуй её флаг: полосы, заливка, круги, звёзды и треугольники нужного цвета. Игра сравнит каждый уголок с настоящим флагом.' : 'Тебе назовут страну — нарисуй её контур по памяти, как можно похожее. Размер и место на холсте не важны: игра сама наложит рисунок на настоящую форму и покажет сходство.')
+      : 'Две страны в одном масштабе, как на глобусе — без искажений карты. Растяни вторую страну так, чтобы её размер был настоящим по сравнению с первой. На сложных уровнях вторая страна повёрнута, а подсказки с числом нет.';
+    ['#kindBlock', '#diffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock'].forEach(x => { $(x).hidden = true; });
+    $('#qDiffBlock').hidden = false; renderQDiffs();
+    $('#unlimRTitle').textContent = dr ? 'Безлимит рисунков' : 'Безлимит вопросов';
+    $('#unlimRHint').textContent = dr ? 'Обычно — 5 рисунков' : 'Обычно — 10 вопросов';
+    $('#startBtn').textContent = dr ? 'Рисовать' : 'Начать';
+    return;
+  }
   if (S.mode === 'circles') {
     $('#setupTitle').textContent = 'Сколько в круге?';
     $('#setupSub').textContent = 'Рисуй круги на карте мира так, чтобы выполнить задание: собрать жителей, города, столицы или страны. Задания не повторяются, пока не пройдёшь все.';
@@ -899,7 +916,11 @@ function renderQDiffs() {
   const PD = { kids: 'Японцы, масаи, инуиты, маори…', easy: 'Известные народы: казахи, тибетцы, зулусы…', normal: 'Грузины, якуты, сомалийцы, баски, кечуа…', hard: 'Буряты, навахо, йоруба, тувинцы…', extreme: 'Ненцы, айны, нивхи, лакота, гагаузы…' };
   const CD = { kids: 'Самые известные: Toyota, BMW, Ferrari, Лада…', easy: 'Известные марки: Audi, Honda, Volvo, УАЗ…', normal: 'Citroën, Subaru, Aston Martin, BYD, Dacia…', hard: 'Редкие: Koenigsegg, Tatra, Proton, Togg…', extreme: 'Самые редкие: Rimac, VinFast, Laraki, Spyker…' };
   const FD = { kids: 'Знакомые фрукты: манго, ананас, киви, кокос…', easy: 'Знакомые и не очень: личи, маракуйя, фейхоа', normal: 'Личи, папайя, рамбутан, дуриан, джекфрут…', hard: 'Тропические диковинки: мангостин, кивано, черимойя…', extreme: 'Совсем редкие: купуасу, акки, нони, чудо-ягода…' };
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
+  const DWD = { kids: 'Известные страны; настоящий контур покажут на 4 секунды', easy: 'Известные страны; контур мелькнёт на секунду', normal: 'Страны средней известности, по памяти', hard: 'Малоизвестные страны, строже оценка', extreme: 'Самые малоизвестные, очень строгая оценка' };
+  const DWF = { kids: 'Известные флаги; покажут на 3 секунды, только нужные цвета', easy: 'Известные флаги; в палитре нужные цвета и пара лишних', normal: 'Флаги средней известности, все цвета', hard: 'Малоизвестные флаги, строже оценка', extreme: 'Самые малоизвестные флаги, очень строгая оценка' };
+  const ZD = { kids: 'Известные страны, разница в размере заметная', easy: 'Известные страны и подсказка с числом', normal: 'Страны средней известности', hard: 'Малоизвестные; вторая страна повёрнута, без числа', extreme: 'Похожие по размеру, повёрнуты, без числа' };
+  const MD = S.mode === 'draw' ? (cfg.drawWhat === 'flag' ? DWF : DWD) : S.mode === 'size' ? ZD : null;
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -2770,6 +2791,7 @@ $('#logoLink').addEventListener('click', e => { e.preventDefault(); S.preset = n
 $('#diffGrid').addEventListener('change', e => { if (e.target.name === 'diff') { cfg.diff = e.target.value; LS.set('diff', cfg.diff); } });
 $('#unlimR').addEventListener('change', e => { cfg.unlimR = e.target.checked; LS.set('unlimR', cfg.unlimR); });
 $('#unlimT').addEventListener('change', e => { cfg.unlimT = e.target.checked; LS.set('unlimT', cfg.unlimT); refreshSetup(); });
+$('#drawWhatBlock').addEventListener('change', e => { if (e.target.name === 'drawWhat') { cfg.drawWhat = e.target.value; LS.set('drawWhat', cfg.drawWhat); refreshSetup(); } });
 $('#qDiffGrid').addEventListener('change', e => { if (e.target.name === 'qdiff') { cfg.qDiff = e.target.value; LS.set('qDiff', cfg.qDiff); } });
 $('#qTime').addEventListener('input', e => { const v = Math.round(+e.target.value); if (v >= 5 && v <= 600) { cfg[timeKey()] = v; LS.set(timeKey(), v); } });
 $('#qTime').addEventListener('change', e => { const k = timeKey(); cfg[k] = e.target.value; cfg[k] = qSeconds(); e.target.value = cfg[k]; LS.set(k, cfg[k]); });
@@ -2779,6 +2801,8 @@ $('#startBtn').addEventListener('click', () => {
     if (places.length > placeLimit()) places = places.slice(0, placeLimit());
     openBuilder();
   } else if (S.mode === 'circles') { startCircles(); }
+  else if (S.mode === 'draw') { startDraw(); }
+  else if (S.mode === 'size') { startSize(); }
   else if (cfg.kind === 'lang') { startLang(); }
   else if (MQ_KINDS[cfg.kind]) { startMQ(cfg.kind); }
   else if (cfg.kind !== 'pano') { startQuiz(); }
@@ -3041,4 +3065,526 @@ window.addEventListener('hashchange', routeHash);
   box.addEventListener('pointerup', up);
   box.addEventListener('pointercancel', up);
 })();
+
+/* ================== Общее для «Нарисуй страну» и «Размер страны» ================== */
+const fameOf = cc => { const t = (T.tiers?.flag || []).findIndex(l => l.split(' ').includes(cc)); return t < 0 ? 3 : t; };
+const DZ_LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [3] };
+const dzCountries = () => Object.keys(C.capitals).concat(['il']).filter((c, i, a) => a.indexOf(c) === i);
+// Не повторять страны, пока не пройдены все этой сложности
+function dzPick(key, pool, n) {
+  let seen = LS.get(key, []);
+  let fresh = pool.filter(c => !seen.includes(c));
+  if (fresh.length < Math.min(n, pool.length)) { seen = []; fresh = pool; }
+  const list = shuffle(fresh);
+  LS.set(key, seen);
+  return list;
+}
+const dzSeen = (key, cc) => { const s = LS.get(key, []); if (!s.includes(cc)) { s.push(cc); LS.set(key, s); } };
+
+// Контур страны в километрах в синусоидальной (равновеликой) проекции с центром в стране.
+// parts — куски (каждый — список колец: внешнее + дыры), area — площадь показанных кусков в км²
+function countryGeom(D, cc, isl = .01, far = 1.6) {
+  const mine = D.polys.filter(p => pc(p) === cc);
+  if (!mine.length) return null;
+  const main = mainPoly(mine);
+  const lng0 = (main.bbox[0] + main.bbox[2]) / 2;
+  const wrap = x => { let d = x - lng0; while (d > 180) d -= 360; while (d < -180) d += 360; return d; };
+  const R = 111.32;
+  const proj = r => r.map(([x, y]) => [wrap(x) * Math.cos(y * Math.PI / 180) * R, -y * R]);
+  const mp = main.rings.map(proj);
+  const big = ringArea(mp[0]);
+  const bb = r => { let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity; r.forEach(([x, y]) => { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }); return [w, s, e, n]; };
+  const mb = bb(mp[0]), size = Math.max(mb[2] - mb[0], mb[3] - mb[1]);
+  const cen = r => { const b = bb(r); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; };
+  const c0 = cen(mp[0]);
+  let parts = mine.map(p => p.rings.map(proj)).filter(rs => {
+    if (ringArea(rs[0]) < big * isl) return false;
+    if (rs[0].some((q, i) => i && Math.abs(q[0] - rs[0][i - 1][0]) > 5000)) return false;   // кусок перескочил через край карты
+    const c = cen(rs[0]); return Math.hypot(c[0] - c0[0], c[1] - c0[1]) < size * far + 300;
+  });
+  if (!parts.length) parts = [mp];
+  let area = 0; parts.forEach(rs => rs.forEach((r, i) => { area += i ? -ringArea(r) : ringArea(r); }));
+  let box = [Infinity, Infinity, -Infinity, -Infinity];
+  parts.forEach(rs => { const b = bb(rs[0]); box = [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])]; });
+  return { parts, area, box };
+}
+const geomPath = (parts, f = p => p) => parts.map(rs => rs.map(r => 'M' + r.map(p => { const q = f(p); return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join('L') + 'Z').join('')).join('');
+const fmtArea = a => a >= 1e6 ? (a / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' млн км²' : fmtInt(a < 1000 ? Math.round(a) : Math.round(a / 100) * 100) + ' км²';
+const fmtRatio = r => { const v = r >= 1 ? r : 1 / r; return v < 1.05 ? 'примерно такая же' : (r >= 1 ? 'больше' : 'меньше') + ' в ' + v.toLocaleString('ru-RU', { maximumFractionDigits: v < 10 ? 1 : 0 }) + ' раза'; };
+
+/* ================== Нарисуй страну ================== */
+const DR = { list: [], idx: -1, score: 0, results: [], what: 'shape', diff: 'normal', cc: null, strokes: [], locked: true, hist: [], tool: 'rect', color: '#d81e2a', flag: null, seq: 0 };
+const dLimit = () => cfg.unlimR ? Infinity : 5;
+const PALETTE = [['#ffffff', 'белый'], ['#000000', 'чёрный'], ['#d81e2a', 'красный'], ['#8a1538', 'бордовый'], ['#ff7f1a', 'оранжевый'], ['#ffd200', 'жёлтый'],
+  ['#7ac143', 'салатовый'], ['#009a44', 'зелёный'], ['#00573f', 'тёмно-зелёный'], ['#74b4e8', 'голубой'], ['#0052b4', 'синий'], ['#012169', 'тёмно-синий'],
+  ['#6a2c91', 'фиолетовый'], ['#8b4513', 'коричневый'], ['#9e9e9e', 'серый']];
+const hex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const PAL_RGB = PALETTE.map(p => hex2rgb(p[0]));
+const nearestPal = (r, g, b, pal = PAL_RGB) => { let m = Infinity, k = 0; for (let i = 0; i < pal.length; i++) { const q = pal[i], d = (q[0] - r) ** 2 * .3 + (q[1] - g) ** 2 * .59 + (q[2] - b) ** 2 * .11; if (d < m) { m = d; k = i; } } return k; };
+
+async function startDraw() {
+  DR.what = cfg.drawWhat; DR.diff = cfg.qDiff;
+  DR.idx = -1; DR.score = 0; DR.results = [];
+  show('draw');
+  $('#dEnd').hidden = true; $('#dPlay').hidden = false;
+  $('#dAsk').textContent = 'Загружаем…'; $('#dName').textContent = '';
+  let D; try { D = await loadCircData(); } catch { toast('Карта стран не загрузилась. Обнови страницу.'); return; }
+  DR.D = D;
+  const lv = DZ_LEVELS[DR.diff] || [0, 1, 2, 3];
+  let pool = dzCountries().filter(cc => lv.includes(fameOf(cc)));
+  if (DR.what === 'shape') pool = pool.filter(cc => shapeSize(D, cc) >= 1.2);
+  DR.key = 'drawSeen_' + DR.what + '_' + DR.diff;
+  DR.list = dzPick(DR.key, pool, 5);
+  nextDraw();
+}
+
+function dCanvasSetup(w, h) {
+  const cv = $('#dCanvas'); cv.width = w; cv.height = h;
+  cv.classList.toggle('flag', DR.what === 'flag');
+  return cv.getContext('2d', { willReadFrequently: true });
+}
+
+async function nextDraw() {
+  DR.idx++;
+  if (DR.idx >= Math.min(dLimit(), DR.list.length)) { endDraw(); return; }
+  const cc = DR.cc = DR.list[DR.idx % DR.list.length], seq = ++DR.seq;
+  DR.strokes = []; DR.hist = []; DR.locked = false;
+  $('#dProg').textContent = `${DR.idx + 1} / ${isFinite(dLimit()) ? Math.min(dLimit(), DR.list.length) : '∞'}`;
+  $('#dScore').textContent = fmtInt(DR.score);
+  $('#dAsk').textContent = DR.what === 'flag' ? 'Нарисуй флаг страны' : 'Нарисуй контур страны';
+  $('#dName').textContent = countryName(cc);
+  $('#dRes').hidden = true; $('#dNext').hidden = true; $('#dBtns').hidden = false; $('#dStage').hidden = false;
+  $('#dGo').disabled = DR.what === 'shape';
+  $('#dFlagTools').hidden = DR.what !== 'flag';
+  if (DR.what === 'flag') {
+    $('#dHelp').textContent = 'Выбери цвет и инструмент. «Полоса» — тяни прямоугольник, «Заливка» — закрась область, «Треугольник» — тяни от края флага.';
+    const fl = await loadFlag(cc); if (seq !== DR.seq) return;
+    DR.flag = fl;
+    const W = 600, H = Math.round(W / fl.ratio);
+    const ctx = dCanvasSetup(W, H);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    // На лёгких уровнях — только цвета этого флага и пара лишних
+    let pal = PALETTE.map((p, i) => i);
+    if (DR.diff === 'kids' || DR.diff === 'easy') {
+      const extra = shuffle(pal.filter(i => !fl.colors.includes(i))).slice(0, DR.diff === 'kids' ? 1 : 3);
+      pal = [...fl.colors, ...extra].sort((a, b) => a - b);
+    }
+    $('#dPal').innerHTML = pal.map(i => `<button class="d-col" type="button" data-c="${PALETTE[i][0]}" style="background:${PALETTE[i][0]}" title="${PALETTE[i][1]}" aria-label="${PALETTE[i][1]}"></button>`).join('');
+    setDrawColor(PALETTE[pal.find(i => i === 2) ?? pal[0]][0]);
+    if (DR.diff === 'kids') flashPreview(3000, seq);
+  } else {
+    $('#dHelp').textContent = 'Нарисуй контур пальцем или мышкой. Можно в несколько касаний: если начать рядом с концом линии, она продолжится. Острова — отдельными линиями. Размер и место на холсте не важны.';
+    dCanvasSetup(600, 600);
+    DR.geom = countryGeom(DR.D, cc, .1, 1.4);
+    drawStrokes();
+    if (DR.diff === 'kids') flashPreview(4000, seq);
+    else if (DR.diff === 'easy') flashPreview(1500, seq);
+  }
+}
+
+// Ненадолго показываем, как выглядит настоящий флаг или контур (для малышей)
+function flashPreview(ms, seq) {
+  const cv = $('#dCanvas'), ctx = cv.getContext('2d');
+  const snap = ctx.getImageData(0, 0, cv.width, cv.height);
+  DR.locked = true;
+  if (DR.what === 'flag') ctx.drawImage(DR.flag.img, 0, 0, cv.width, cv.height);
+  else { const g = DR.geom, t = fitTf(g.box, cv.width, cv.height, .12); ctx.fillStyle = 'rgba(140,211,23,.5)'; ctx.strokeStyle = '#4c8c00'; ctx.lineWidth = 2; ctx.fill(new Path2D(geomPath(g.parts, t)), 'evenodd'); ctx.stroke(new Path2D(geomPath(g.parts, t))); }
+  $('#dCount').hidden = false; $('#dCount').textContent = 'Запоминай!';
+  setTimeout(() => {
+    if (seq !== DR.seq) return;
+    ctx.putImageData(snap, 0, 0); DR.locked = false; $('#dCount').hidden = true;
+    if (DR.what === 'shape') drawStrokes();
+  }, ms);
+}
+const fitTf = (b, W, H, pad) => { const s = Math.min(W * (1 - 2 * pad) / (b[2] - b[0] || 1), H * (1 - 2 * pad) / (b[3] - b[1] || 1)); const ox = W / 2 - s * (b[0] + b[2]) / 2, oy = H / 2 - s * (b[1] + b[3]) / 2; return p => [p[0] * s + ox, p[1] * s + oy]; };
+
+const flagCache = {};
+function loadFlag(cc) {
+  if (!flagCache[cc]) flagCache[cc] = (async () => {
+    let ratio = 1.5;
+    try {
+      const txt = await fetch(flagSrc(cc)).then(r => r.text());
+      const vb = txt.match(/viewBox="\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+      if (vb) ratio = +vb[3] / +vb[4];
+      else { const w = txt.match(/width="([\d.]+)/), h = txt.match(/height="([\d.]+)/); if (w && h) ratio = +w[1] / +h[1]; }
+    } catch { /* оставим 3:2 */ }
+    const img = new Image();
+    await new Promise(r => { img.onload = r; img.onerror = r; img.src = flagSrc(cc); });
+    // какие цвета палитры есть во флаге
+    const cv = document.createElement('canvas'); cv.width = 90; cv.height = Math.round(90 / ratio);
+    const x = cv.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+    try { x.drawImage(img, 0, 0, cv.width, cv.height); } catch { /* */ }
+    const cnt = new Array(PALETTE.length).fill(0), d = x.getImageData(0, 0, cv.width, cv.height).data;
+    for (let i = 0; i < d.length; i += 4) cnt[nearestPal(d[i], d[i + 1], d[i + 2])]++;
+    const tot = d.length / 4;
+    const colors = cnt.map((n, i) => [n, i]).filter(([n]) => n / tot > .025).map(([, i]) => i);
+    return { img, ratio, colors };
+  })();
+  return flagCache[cc];
+}
+
+function setDrawColor(c) {
+  DR.color = c;
+  $$('#dPal .d-col').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+}
+
+/* --- рисование контура --- */
+function drawStrokes(extra) {
+  const cv = $('#dCanvas'), ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  DR.strokes.forEach((s, i) => {
+    if (s.length < 2) return;
+    const open = extra && i === DR.strokes.length - 1;
+    ctx.beginPath(); s.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    if (!open) { ctx.closePath(); ctx.fillStyle = 'rgba(255,210,63,.45)'; ctx.fill(); }
+    ctx.strokeStyle = '#1d3a00'; ctx.lineWidth = 4; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke();
+  });
+  $('#dGo').disabled = !DR.strokes.some(s => s.length > 8) || DR.locked;
+}
+
+(() => {
+  const cv = $('#dCanvas');
+  let down = false, cur = null, start = null, snap = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e => {
+    if (DR.locked) return;
+    e.preventDefault(); cv.setPointerCapture(e.pointerId); down = true;
+    const p = pos(e);
+    if (DR.what === 'shape') {
+      const last = DR.strokes[DR.strokes.length - 1];
+      DR.hist.push(DR.strokes.map(s => s.slice()));
+      // начали рядом с концом прошлой линии — продолжаем её
+      if (last && Math.hypot(last[last.length - 1][0] - p[0], last[last.length - 1][1] - p[1]) < 28) cur = last;
+      else { cur = [p]; DR.strokes.push(cur); }
+      drawStrokes(true);
+      return;
+    }
+    const ctx = cv.getContext('2d');
+    DR.hist.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (DR.hist.length > 30) DR.hist.shift();
+    $('#dGo').disabled = false;
+    if (DR.tool === 'fill') { floodFill(ctx, Math.round(p[0]), Math.round(p[1]), DR.color); down = false; return; }
+    start = p; snap = DR.hist[DR.hist.length - 1];
+    if (DR.tool === 'brush') { ctx.fillStyle = DR.color; ctx.beginPath(); ctx.arc(p[0], p[1], +$('#dBrush').value / 2, 0, 7); ctx.fill(); }
+    cur = p;
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!down || DR.locked) return;
+    const p = pos(e);
+    if (DR.what === 'shape') {
+      const l = cur[cur.length - 1];
+      if (Math.hypot(l[0] - p[0], l[1] - p[1]) > 3) { cur.push(p); drawStrokes(true); }
+      return;
+    }
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = ctx.strokeStyle = DR.color;
+    if (DR.tool === 'brush') {
+      ctx.lineWidth = +$('#dBrush').value; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cur[0], cur[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); cur = p; return;
+    }
+    ctx.putImageData(snap, 0, 0);
+    drawFigure(ctx, DR.tool, start, p, cv.width, cv.height);
+  });
+  const up = () => { if (!down) return; down = false; if (DR.what === 'shape') drawStrokes(); };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+})();
+
+function drawFigure(ctx, tool, a, b, W, H) {
+  ctx.beginPath();
+  if (tool === 'rect') {
+    // прилипание к краям — чтобы полосы были ровными до края
+    const sn = (v, m) => v < 14 ? 0 : v > m - 14 ? m : v;
+    const x1 = sn(Math.min(a[0], b[0]), W), x2 = sn(Math.max(a[0], b[0]), W), y1 = sn(Math.min(a[1], b[1]), H), y2 = sn(Math.max(a[1], b[1]), H);
+    ctx.rect(x1, y1, x2 - x1, y2 - y1);
+  } else if (tool === 'circle') {
+    ctx.arc(a[0], a[1], Math.hypot(b[0] - a[0], b[1] - a[1]), 0, Math.PI * 2);
+  } else if (tool === 'star') {
+    const r = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let i = 0; i < 10; i++) { const ang = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .4 : r; ctx.lineTo(a[0] + rr * Math.cos(ang), a[1] + rr * Math.sin(ang)); }
+    ctx.closePath();
+  } else if (tool === 'tri') {
+    // треугольник от ближайшего края флага (как у Чехии или Кубы)
+    const d = [a[0], W - a[0], a[1], H - a[1]], side = d.indexOf(Math.min(...d));
+    if (side === 0) { ctx.moveTo(0, 0); ctx.lineTo(Math.max(4, b[0]), H / 2); ctx.lineTo(0, H); }
+    else if (side === 1) { ctx.moveTo(W, 0); ctx.lineTo(Math.min(W - 4, b[0]), H / 2); ctx.lineTo(W, H); }
+    else if (side === 2) { ctx.moveTo(0, 0); ctx.lineTo(W / 2, Math.max(4, b[1])); ctx.lineTo(W, 0); }
+    else { ctx.moveTo(0, H); ctx.lineTo(W / 2, Math.min(H - 4, b[1])); ctx.lineTo(W, H); }
+    ctx.closePath();
+  }
+  ctx.fill();
+}
+
+function floodFill(ctx, x, y, hex) {
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const img = ctx.getImageData(0, 0, W, H), d = img.data, [r, g, b] = hex2rgb(hex);
+  const i0 = (y * W + x) * 4, sr = d[i0], sg = d[i0 + 1], sb = d[i0 + 2];
+  if (Math.abs(sr - r) + Math.abs(sg - g) + Math.abs(sb - b) < 6) return;
+  const same = i => Math.abs(d[i] - sr) + Math.abs(d[i + 1] - sg) + Math.abs(d[i + 2] - sb) < 110;
+  const seen = new Uint8Array(W * H), st = [x, y];
+  while (st.length) {
+    const py = st.pop(), px = st.pop();
+    let lx = px; while (lx > 0 && !seen[py * W + lx - 1] && same((py * W + lx - 1) * 4)) lx--;
+    let rx = px; while (rx < W - 1 && !seen[py * W + rx + 1] && same((py * W + rx + 1) * 4)) rx++;
+    for (let i = lx; i <= rx; i++) {
+      const k = py * W + i; seen[k] = 1; d[k * 4] = r; d[k * 4 + 1] = g; d[k * 4 + 2] = b; d[k * 4 + 3] = 255;
+      if (py > 0 && !seen[k - W] && same((k - W) * 4)) st.push(i, py - 1);
+      if (py < H - 1 && !seen[k + W] && same((k + W) * 4)) st.push(i, py + 1);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/* --- сравнение контура --- */
+// площадь и центр набора колец (для рисунка — каждое кольцо отдельный кусок)
+function shapeStats(rings) {
+  let A = 0, cx = 0, cy = 0;
+  rings.forEach(([r, sign]) => {
+    let a = 0, x = 0, y = 0;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const f = r[j][0] * r[i][1] - r[i][0] * r[j][1]; a += f; x += (r[j][0] + r[i][0]) * f; y += (r[j][1] + r[i][1]) * f; }
+    if (!a) return;
+    const s = Math.sign(a) * sign; a = Math.abs(a) / 2 * sign;
+    A += a; cx += x / 6 * s; cy += y / 6 * s;
+  });
+  return { A, c: A ? [cx / A, cy / A] : [0, 0] };
+}
+function compareShapes(userRings, realRings) {
+  const N = 140;
+  const su = shapeStats(userRings.map(r => [r, 1])), sr = shapeStats(realRings);
+  if (su.A <= 0 || sr.A <= 0) return { iou: 0 };
+  const ku = 1 / Math.sqrt(su.A), kr = 1 / Math.sqrt(sr.A);
+  const nu = userRings.map(r => r.map(p => [(p[0] - su.c[0]) * ku, (p[1] - su.c[1]) * ku]));
+  const nr = realRings.map(([r, s]) => [r.map(p => [(p[0] - sr.c[0]) * kr, (p[1] - sr.c[1]) * kr]), s]);
+  let ext = 0; [...nu, ...nr.map(x => x[0])].forEach(r => r.forEach(p => { ext = Math.max(ext, Math.abs(p[0]), Math.abs(p[1])); }));
+  const S = (N / 2 - 4) / ext / 1.1;
+  const cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const x = cv.getContext('2d', { willReadFrequently: true });
+  const mask = (rings, scale, dx, dy, even) => {
+    x.clearRect(0, 0, N, N); x.fillStyle = '#000'; x.beginPath();
+    rings.forEach(r => r.forEach((p, i) => { const X = N / 2 + dx + p[0] * S * scale, Y = N / 2 + dy + p[1] * S * scale; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }) || x.closePath());
+    x.fill(even ? 'evenodd' : 'nonzero');
+    const d = x.getImageData(0, 0, N, N).data, m = new Uint8Array(N * N);
+    for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 127;
+    return m;
+  };
+  const mr = mask(nr.map(v => v[0]), 1, 0, 0, true);
+  let best = { iou: 0, scale: 1, dx: 0, dy: 0 };
+  for (const scale of [.9, 1, 1.1]) for (const dx of [-5, 0, 5]) for (const dy of [-5, 0, 5]) {
+    const mu = mask(nu, scale, dx, dy, false);
+    let I = 0, U = 0; for (let i = 0; i < mu.length; i++) { if (mu[i] && mr[i]) I++; if (mu[i] || mr[i]) U++; }
+    const iou = U ? I / U : 0;
+    if (iou > best.iou) best = { iou, scale, dx, dy };
+  }
+  best.view = { nu, nr, S, N };
+  return best;
+}
+
+function finishDraw() {
+  if (DR.locked) return;
+  DR.locked = true;
+  const cc = DR.cc;
+  let sim, html;
+  if (DR.what === 'shape') {
+    const user = DR.strokes.filter(s => s.length > 8);
+    const real = []; DR.geom.parts.forEach(rs => rs.forEach((r, i) => real.push([r, i ? -1 : 1])));
+    const res = compareShapes(user, real);
+    // круг тоже немного похож на любую страну — считаем сходство сверх того, что дал бы просто круг
+    const circ = compareShapes([[...Array(48)].map((_, i) => [Math.cos(i / 48 * Math.PI * 2) * 100, Math.sin(i / 48 * Math.PI * 2) * 100])], real).iou * .85;
+    sim = Math.max(0, (res.iou - circ) / (1 - circ));
+    // рисуем рядом: настоящий контур и твой поверх него
+    const { nu, nr, S, N } = res.view, k = 600 / N;
+    const fr = p => [300 + p[0] * S * k, 300 + p[1] * S * k];
+    const fu = p => [300 + (res.dx + p[0] * S * res.scale) * k, 300 + (res.dy + p[1] * S * res.scale) * k];
+    const pr = nr.map(v => 'M' + v[0].map(p => fr(p).map(n => n.toFixed(1)).join(' ')).join('L') + 'Z').join('');
+    const pu = nu.map(r => 'M' + r.map(p => fu(p).map(n => n.toFixed(1)).join(' ')).join('L') + 'Z').join('');
+    html = `<svg class="d-cmp" viewBox="0 0 600 600"><path class="real" d="${pr}"/><path class="mine" d="${pu}"/></svg>
+      <p class="d-leg"><span class="lg-real">настоящий контур</span><span class="lg-mine">твой рисунок</span></p>`;
+  } else {
+    const cv = $('#dCanvas'), w = 60, h = Math.max(10, Math.round(60 / DR.flag.ratio));
+    const a = document.createElement('canvas'); a.width = w; a.height = h;
+    const ax = a.getContext('2d', { willReadFrequently: true });
+    ax.imageSmoothingEnabled = true; ax.drawImage(cv, 0, 0, w, h);
+    const du = ax.getImageData(0, 0, w, h).data;
+    ax.fillStyle = '#fff'; ax.fillRect(0, 0, w, h); ax.drawImage(DR.flag.img, 0, 0, w, h);
+    const dr = ax.getImageData(0, 0, w, h).data;
+    let ok = 0, near = 0; const n = w * h;
+    for (let i = 0; i < du.length; i += 4) {
+      const pu = nearestPal(du[i], du[i + 1], du[i + 2]), pr = nearestPal(dr[i], dr[i + 1], dr[i + 2]);
+      if (pu === pr) ok++;
+      else { const q = PAL_RGB[pu], r = PAL_RGB[pr]; if (Math.abs(q[0] - r[0]) + Math.abs(q[1] - r[1]) + Math.abs(q[2] - r[2]) < 150) near++; }
+    }
+    sim = (ok + near * .5) / n;
+    html = `<figure><img src="${cv.toDataURL('image/png')}" alt="Твой флаг"><figcaption>Твой флаг</figcaption></figure>
+      <figure><img src="${flagSrc(cc)}" alt="Флаг: ${esc(countryName(cc))}"><figcaption>Настоящий</figcaption></figure>`;
+  }
+  // строгость зависит от сложности
+  const strict = { kids: -.12, easy: -.06, normal: 0, hard: .04, extreme: .08 }[DR.diff] || 0;
+  const base = DR.what === 'flag' ? [.95, .85, .74, .6, .45] : [.75, .62, .5, .38, .25];
+  const steps = base.map(v => 1 - Math.min(.99, v + strict));
+  const t = answerTier(1 - sim, steps);
+  const lo = DR.what === 'flag' ? .35 : .08, hi = 1 - steps[0];
+  const pts = Math.round(5000 * Math.max(0, Math.min(1, (sim - lo) / (hi - lo))));
+  DR.score += pts;
+  DR.results.push({ cc, sim, pts, t });
+  dzSeen(DR.key, cc);
+  $('#dStage').hidden = true; $('#dBtns').hidden = true; $('#dFlagTools').hidden = true;
+  $('#dPair').innerHTML = html; $('#dPair').className = 'd-pair ' + DR.what;
+  $('#dTier').textContent = t.t; $('#dTier').className = 'c-res-title ' + t.cls;
+  $('#dSim').innerHTML = `Сходство: <b>${Math.round(sim * 100)}%</b> · +${fmtInt(pts)} очков`;
+  $('#dFact').textContent = factFor(cc);
+  $('#dRes').hidden = false; $('#dNext').hidden = false;
+  $('#dScore').textContent = fmtInt(DR.score);
+}
+
+function endDraw() {
+  DR.seq++; DR.locked = true;
+  $('#dPlay').hidden = true; $('#dEnd').hidden = false;
+  const dn = (QDIFFS.find(d => d.id === DR.diff) || QDIFFS[2]).name;
+  $('#dEndSub').textContent = (DR.what === 'flag' ? 'Флаги' : 'Контуры') + ' · ' + dn;
+  $('#dEndScore').textContent = fmtInt(DR.score);
+  const n = DR.results.length, avg = n ? DR.results.reduce((a, r) => a + r.sim, 0) / n : 0;
+  $('#dEndVerdict').textContent = !n ? 'Ни одного рисунка.' : `Среднее сходство — ${Math.round(avg * 100)}%. ` + (avg > .8 ? 'Настоящий картограф!' : avg > .6 ? 'Очень похоже!' : avg > .45 ? 'Неплохо, узнаваемо.' : 'Попробуй ещё — с каждым разом выходит лучше.');
+  $('#dList').innerHTML = DR.results.map(r => `<li><img src="${flagSrc(r.cc)}" alt=""><span><b>${esc(countryName(r.cc))}</b> — ${esc(r.t.t)}<small>Сходство ${Math.round(r.sim * 100)}% · ${fmtInt(r.pts)} очков</small></span></li>`).join('');
+}
+
+$('#dGo').addEventListener('click', finishDraw);
+$('#dNext').addEventListener('click', nextDraw);
+$('#dAgain').addEventListener('click', startDraw);
+$('#dQuit').addEventListener('click', endDraw);
+$('#dUndo').addEventListener('click', () => {
+  if (DR.locked || !DR.hist.length) return;
+  const h = DR.hist.pop();
+  if (DR.what === 'shape') { DR.strokes = h; drawStrokes(); }
+  else $('#dCanvas').getContext('2d').putImageData(h, 0, 0);
+});
+$('#dClear').addEventListener('click', () => {
+  if (DR.locked) return;
+  const cv = $('#dCanvas'), ctx = cv.getContext('2d');
+  if (DR.what === 'shape') { DR.hist.push(DR.strokes); DR.strokes = []; drawStrokes(); }
+  else { DR.hist.push(ctx.getImageData(0, 0, cv.width, cv.height)); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); }
+});
+$('#dPal').addEventListener('click', e => { const b = e.target.closest('.d-col'); if (b) setDrawColor(b.dataset.c); });
+$('#dFlagTools').addEventListener('click', e => {
+  const b = e.target.closest('[data-tool]'); if (!b) return;
+  DR.tool = b.dataset.tool; $$('#dFlagTools [data-tool]').forEach(x => x.classList.toggle('on', x === b));
+});
+
+/* ================== Размер страны ================== */
+const SZ = { list: [], idx: -1, score: 0, results: [], diff: 'normal', cur: null, locked: true };
+const zLimit = () => cfg.unlimR ? Infinity : 10;
+
+async function startSize() {
+  SZ.diff = cfg.qDiff; SZ.idx = -1; SZ.score = 0; SZ.results = [];
+  show('size');
+  $('#zEnd').hidden = true; $('#zPlay').hidden = false; $('#zAsk').textContent = 'Загружаем…';
+  let D; try { D = await loadCircData(); } catch { toast('Карта стран не загрузилась. Обнови страницу.'); return; }
+  SZ.D = D;
+  const lv = DZ_LEVELS[SZ.diff] || [0, 1, 2, 3];
+  const ok = cc => shapeSize(D, cc) >= .25;
+  SZ.pool = dzCountries().filter(cc => lv.includes(fameOf(cc)) && ok(cc));
+  SZ.refs = dzCountries().filter(cc => fameOf(cc) <= (SZ.diff === 'kids' || SZ.diff === 'easy' ? 0 : 1) && ok(cc));
+  SZ.key = 'sizeSeen_' + SZ.diff;
+  SZ.list = dzPick(SZ.key, SZ.pool, 10);
+  SZ.area = {};
+  nextSize();
+}
+const zArea = cc => SZ.area[cc] ??= countryGeom(SZ.D, cc, .002, 3);
+
+function nextSize() {
+  SZ.idx++;
+  if (SZ.idx >= Math.min(zLimit(), SZ.list.length)) { endSize(); return; }
+  const b = SZ.list[SZ.idx % SZ.list.length], gb = zArea(b);
+  // опорная страна: известная, и размеры не отличаются больше чем в 40 раз (на Экстриме — в 4)
+  const maxR = { kids: 40, easy: 30, normal: 20, hard: 10, extreme: 4 }[SZ.diff] || 20;
+  const minR = SZ.diff === 'kids' ? 1.6 : 1.05;
+  let refs = SZ.refs.filter(a => a !== b && zArea(a)).filter(a => { const r = Math.max(zArea(a).area, gb.area) / Math.min(zArea(a).area, gb.area); return r < maxR && r > minR; });
+  if (!refs.length) refs = SZ.refs.filter(a => a !== b && zArea(a));
+  const a = rnd(refs), ga = zArea(a);
+  const rot = SZ.diff === 'hard' || SZ.diff === 'extreme' ? (Math.random() * 300 + 30) * (Math.random() < .5 ? 1 : -1) : 0;
+  SZ.cur = { a, b, ga, gb, ratio: gb.area / ga.area, rot };
+  SZ.locked = false;
+  $('#zProg').textContent = `${SZ.idx + 1} / ${isFinite(zLimit()) ? Math.min(zLimit(), SZ.list.length) : '∞'}`;
+  $('#zScore').textContent = fmtInt(SZ.score);
+  $('#zAsk').textContent = 'Растяни вторую страну до её настоящего размера';
+  $('#zA').textContent = countryName(a); $('#zB').textContent = countryName(b);
+  // старт — случайный неверный размер
+  let t0; do { t0 = (Math.random() * 2.4 - 1.2) + Math.log10(SZ.cur.ratio) * .2; } while (Math.abs(t0 - Math.log10(SZ.cur.ratio)) < .3);
+  $('#zRange').value = Math.round(Math.max(-2.4, Math.min(2.4, t0)) * 1000);
+  $('#zRes').hidden = true; $('#zNext').hidden = true; $('#zGo').hidden = false; $('#zCtl').hidden = false;
+  drawSize();
+}
+
+function drawSize(reveal) {
+  const z = SZ.cur; if (!z) return;
+  const g = 10 ** (+$('#zRange').value / 1000);      // твоя оценка: во сколько раз Б больше А
+  const sB = Math.sqrt(g / z.ratio);                  // во сколько раз увеличить настоящую Б
+  const rotP = (p, c) => { if (!z.rot) return p; const t = z.rot * Math.PI / 180, x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(t) - y * Math.sin(t), c[1] + x * Math.sin(t) + y * Math.cos(t)]; };
+  const ca = [(z.ga.box[0] + z.ga.box[2]) / 2, (z.ga.box[1] + z.ga.box[3]) / 2], cb = [(z.gb.box[0] + z.gb.box[2]) / 2, (z.gb.box[1] + z.gb.box[3]) / 2];
+  const wa = z.ga.box[2] - z.ga.box[0], ha = z.ga.box[3] - z.ga.box[1];
+  const rb = Math.max(z.gb.box[2] - z.gb.box[0], z.gb.box[3] - z.gb.box[1]) * (z.rot ? .75 : .5);
+  const half = (s) => [z.rot ? rb * s : (z.gb.box[2] - z.gb.box[0]) / 2 * s, z.rot ? rb * s : (z.gb.box[3] - z.gb.box[1]) / 2 * s];
+  const hb = half(sB), ht = half(1);
+  const hbx = reveal ? Math.max(hb[0], ht[0]) : hb[0], hby = reveal ? Math.max(hb[1], ht[1]) : hb[1];
+  const svg = $('#zSvg');
+  // общий масштаб: на широком экране А слева, Б справа; на узком (телефон) — А сверху, Б снизу
+  const tall = svg.clientWidth && svg.clientWidth < svg.clientHeight * 1.15;
+  let W, H, fa, fb;
+  if (!tall) {
+    const gap = Math.max(wa, hbx * 2) * .12;
+    W = wa + gap + hbx * 2; H = Math.max(ha, hby * 2);
+    const ax = wa / 2, bx = wa + gap + hbx;
+    fa = p => [p[0] - ca[0] + ax, p[1] - ca[1] + H / 2];
+    fb = s => p => { const q = rotP(p, cb); return [(q[0] - cb[0]) * s + bx, (q[1] - cb[1]) * s + H / 2]; };
+  } else {
+    const gap = Math.max(ha, hby * 2) * .12;
+    W = Math.max(wa, hbx * 2); H = ha + gap + hby * 2;
+    const ay = ha / 2, by = ha + gap + hby;
+    fa = p => [p[0] - ca[0] + W / 2, p[1] - ca[1] + ay];
+    fb = s => p => { const q = rotP(p, cb); return [(q[0] - cb[0]) * s + W / 2, (q[1] - cb[1]) * s + by]; };
+  }
+  const pad = Math.max(W, H) * .04;
+  svg.setAttribute('viewBox', `${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}`);
+  svg.innerHTML = `<path class="za" d="${geomPath(z.ga.parts, fa)}"/><path class="zb" d="${geomPath(z.gb.parts, fb(sB))}"/>`
+    + (reveal ? `<path class="zt" d="${geomPath(z.gb.parts, fb(1))}"/>` : '');
+  const showNum = !['hard', 'extreme'].includes(SZ.diff) || reveal;
+  $('#zRead').innerHTML = showNum ? `Твоя оценка: <b>${esc(countryName(z.b))}</b> ${esc(fmtRatio(g))}, чем ${esc(countryName(z.a))}` : 'Тяни ползунок или жми − и +';
+}
+
+function answerSize() {
+  if (SZ.locked) return;
+  SZ.locked = true;
+  const z = SZ.cur, g = 10 ** (+$('#zRange').value / 1000);
+  const err = Math.abs(Math.log10(g / z.ratio));     // 0.04 ≈ 10 %, 0.3 ≈ в 2 раза
+  const t = answerTier(err, [.045, .1, .18, .3, .5]);
+  const pts = Math.round(5000 * Math.max(0, 1 - err / .6) ** 1.3);
+  SZ.score += pts;
+  SZ.results.push({ ...z, g, err, pts, t });
+  dzSeen(SZ.key, z.b);
+  drawSize(true);
+  $('#zGo').hidden = true; $('#zCtl').hidden = true; $('#zNext').hidden = false; $('#zRes').hidden = false;
+  $('#zTier').textContent = t.t; $('#zTier').className = 'c-res-title ' + t.cls;
+  $('#zSim').innerHTML = `На самом деле <b>${esc(countryName(z.b))}</b> ${esc(fmtRatio(z.ratio))}, чем ${esc(countryName(z.a))}. · +${fmtInt(pts)} очков`;
+  $('#zFact').innerHTML = `${esc(countryName(z.a))} — ${fmtArea(z.ga.area)}, ${esc(countryName(z.b))} — ${fmtArea(z.gb.area)}. Пунктир — настоящий размер.`;
+  $('#zRead').innerHTML = `Ты думал: ${esc(fmtRatio(g))}`;
+  $('#zScore').textContent = fmtInt(SZ.score);
+}
+
+function endSize() {
+  SZ.locked = true;
+  $('#zPlay').hidden = true; $('#zEnd').hidden = false;
+  const dn = (QDIFFS.find(d => d.id === SZ.diff) || QDIFFS[2]).name;
+  $('#zEndSub').textContent = 'Размер страны · ' + dn;
+  $('#zEndScore').textContent = fmtInt(SZ.score);
+  const n = SZ.results.length, good = SZ.results.filter(r => r.t.i <= 1).length;
+  $('#zEndVerdict').textContent = !n ? 'Ни одного ответа.' : `Точно или близко — ${good} из ${n}. ` + (good / n > .7 ? 'Глаз-алмаз!' : good / n > .4 ? 'Хорошее чувство масштаба.' : 'Карты обманчивы — попробуй ещё.');
+  $('#zList').innerHTML = SZ.results.map(r => `<li><img src="${flagSrc(r.b)}" alt=""><span><b>${esc(countryName(r.b))}</b> и ${esc(countryName(r.a))} — ${esc(r.t.t)}<small>На самом деле ${esc(fmtRatio(r.ratio))}, ты думал: ${esc(fmtRatio(r.g))} · ${fmtInt(r.pts)} очков</small></span></li>`).join('');
+}
+
+$('#zRange').addEventListener('input', () => { if (!SZ.locked) drawSize(); });
+$('#zMinus').addEventListener('click', () => { if (SZ.locked) return; $('#zRange').value = +$('#zRange').value - 40; drawSize(); });
+$('#zPlus').addEventListener('click', () => { if (SZ.locked) return; $('#zRange').value = +$('#zRange').value + 40; drawSize(); });
+$('#zGo').addEventListener('click', answerSize);
+$('#zNext').addEventListener('click', nextSize);
+$('#zAgain').addEventListener('click', startSize);
+$('#zQuit').addEventListener('click', endSize);
 }
