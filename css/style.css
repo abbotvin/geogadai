@@ -496,3 +496,10 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 .r-tier.far2 { background: #ff7a3d; color: #fff; }
 .tier-near { color: #6a9a00; } .tier-near2 { color: #a99000; } .tier-far { color: #e07b00; } .tier-far2 { color: #d0501f; } .tier-bad { color: #e2483d; }
 .q-tier { font-weight: 600; color: inherit; }
+/* Страна по контуру */
+.q-shape { display: block; width: 100%; height: min(46vh, 380px); margin: 6px auto 4px; border-radius: 16px; background: #eaf6d6; }
+.q-shape.with-nb { background: #b9dcef; }
+.q-shape path { fill-rule: evenodd; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.q-shape .nb { fill: #f4f1e6; stroke: #9aa98a; stroke-width: 1; }
+.q-shape .me { fill: var(--g5); stroke: #1d3a00; stroke-width: 2; }
+.q-shape .me.blob { fill: #1d3a00; stroke: none; }

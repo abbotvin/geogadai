@@ -146,7 +146,8 @@ const cfg = {
   region: LS.get('region', 'world'),  // world | ru | название части света
   move: LS.get('move', 'move'),       // move | nm | nmpz
   qDiff: LS.get('qDiff', 'normal'),   // сложность викторины
-  qTime: LS.get('qTime', 20),         // секунд на ответ в викторине
+  qTime: LS.get('qTime', 20),
+  shapeAns: LS.get('shapeAns', 'opts'), // «Страна по контуру»: opts — 4 варианта, type — пишешь сам         // секунд на ответ в викторине
   lTime: LS.get('lTime', 45),         // секунд на ответ в «Месте по языку»
 };
 if (!DIFFS.some(d => d.id === cfg.diff)) cfg.diff = 'standard';
@@ -463,6 +464,7 @@ function openSetup(mode, kind) {
   if (mode === 'friend') cfg.kind = 'pano';
   if (mode === 'circles') { $('#unlimR').checked = cfg.unlimR; $('#unlimT').checked = cfg.unlimT; refreshSetup(); show('setup'); return; }
   $$('input[name=kind]').forEach(r => { r.checked = r.value === cfg.kind; });
+  $$('input[name=shapeAns]').forEach(r => { r.checked = r.value === cfg.shapeAns; });
   $$('input[name=move]').forEach(r => { r.checked = r.value === cfg.move; });
   $('#unlimR').checked = cfg.unlimR;
   $('#unlimT').checked = cfg.unlimT;
@@ -490,9 +492,12 @@ function refreshSetup() {
   const people = quiz && cfg.kind === 'people';
   const food = quiz && cfg.kind === 'food';
   const street = quiz && cfg.kind === 'street';
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : street ? 'Страна по улице' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  const shape = quiz && cfg.kind === 'shape';
+  $('#shapeAnsBlock').hidden = !shape;
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : street ? 'Страна по улице' : shape ? 'Страна по контуру' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
+    : shape ? 'Тебе покажут только очертания страны. На лёгких уровнях — настоящие границы вместе с соседями, на сложных — упрощённая фигура, а в Экстриме — гладкая форма совсем без углов. Карты нет — только фигура.'
     : street ? 'Тебе покажут фото жилого района в городе. По домам, балконам, крышам и улице отметь страну. В одной стране — три разных города, в следующих играх попадутся другие.'
     : food ? 'Тебе покажут фото блюда. Отметь на карте страну, откуда оно. После ответа узнаешь название, какой народ его ест, из чего оно и что ещё едят у этого народа.'
     : people ? 'Тебе покажут фото народа — по одежде, лицам и обстановке отметь на карте, где он живёт. После ответа узнаешь, что это за народ и на каком языке он говорит. Идея — по мотивам игры EthnoGuessr; названия и фото — из Википедии.'
@@ -886,12 +891,13 @@ const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || 
 
 function renderQDiffs() {
   const LD = { kids: 'Самые известные языки: английский, китайский, японский…', easy: 'Известные языки разных стран', normal: 'Языки поменьше: от эстонского до зулу', hard: 'Языки народов без своих стран: баскский, маори, кечуа…', extreme: 'Редкие языки: айнский, ненецкий, чаморро…' };
+  const HD = { kids: 'Известные страны, настоящие границы и соседи вокруг', easy: 'Настоящие границы с соседями, страны известнее', normal: 'Точный контур без соседей', hard: 'Упрощённый контур, без мелких островов, страны малоизвестные', extreme: 'Гладкая фигура без углов, только главный кусок страны' };
   const SD = { kids: 'Самые узнаваемые: Россия, Франция, Нидерланды, Япония…', easy: 'Плюс Германия, Испания, Корея, Мексика, Сингапур…', normal: 'Плюс Польша, Швеция, Вена, Тбилиси, Ханой…', hard: 'Плюс Минск, Белград, Ташкент, Лагос, Лима…', extreme: 'Только сложные: Болгария, Иран, Индонезия, Чили…' };
   const ED = { kids: 'Пицца, суши, борщ, тако, плов…', easy: 'Фо, кимчи, гуляш, фейжоада, бешбармак…', normal: 'Инджера, джоллоф, асадо, ренданг, тажин…', hard: 'Бууз, момо, фуфу, амок, хоровац…', extreme: 'Хаукарль, строганина, балют, лютефиск…' };
   const PD = { kids: 'Японцы, масаи, инуиты, маори…', easy: 'Известные народы: казахи, тибетцы, зулусы…', normal: 'Грузины, якуты, сомалийцы, баски, кечуа…', hard: 'Буряты, навахо, йоруба, тувинцы…', extreme: 'Ненцы, айны, нивхи, лакота, гагаузы…' };
   const CD = { kids: 'Самые известные: Toyota, BMW, Ferrari, Лада…', easy: 'Известные марки: Audi, Honda, Volvo, УАЗ…', normal: 'Citroën, Subaru, Aston Martin, BYD, Dacia…', hard: 'Редкие: Koenigsegg, Tatra, Proton, Togg…', extreme: 'Самые редкие: Rimac, VinFast, Laraki, Spyker…' };
   const FD = { kids: 'Знакомые фрукты: манго, ананас, киви, кокос…', easy: 'Знакомые и не очень: личи, маракуйя, фейхоа', normal: 'Личи, папайя, рамбутан, дуриан, джекфрут…', hard: 'Тропические диковинки: мангостин, кивано, черимойя…', extreme: 'Совсем редкие: купуасу, акки, нони, чудо-ягода…' };
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : d.desc })).map(d => `
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -999,7 +1005,7 @@ function lev(a, b) {
   return prev[b.length];
 }
 function answersFor(cc) {
-  if (Q.kind === 'flag') {
+  if (Q.kind !== 'capital') {
     const list = [countryName(cc), ...(T.aliases[cc] || [])];
     try { list.push(new Intl.DisplayNames(['ru'], { type: 'region' }).of(cc.toUpperCase())); } catch (e) { /* нет Intl */ }
     return list;
@@ -1035,7 +1041,7 @@ function startQuiz() {
   Q.kind = cfg.kind;
   Q.diff = cfg.qDiff;
   Q.region = cfg.region === 'ru' ? 'world' : cfg.region;
-  const all = Object.keys(C.capitals).concat(Q.kind === 'flag' ? ['il'] : []);
+  const all = Object.keys(C.capitals).concat(Q.kind !== 'capital' ? ['il'] : []);
   const inReg = cc => Q.region === 'world' || C.region(cc).includes(Q.region);
   const region = all.filter(inReg);
   // Какие уровни известности берём для каждой сложности
@@ -1045,6 +1051,18 @@ function startQuiz() {
   for (let d = 1; pool.length < 6 && d <= 3; d++) {
     const more = region.filter(cc => !pool.includes(cc) && LEVELS.some(l => Math.abs(tierOf(cc) - l) === d));
     pool = pool.concat(more);
+  }
+  if (Q.kind === 'shape') {
+    loadCircData().then(D => {
+      const has = cc => shapeSize(D, cc) >= .6;   // совсем крошечные страны по контуру не узнать
+      const f = a => a.filter(has);
+      Q.pool = f(pool).length >= 4 ? f(pool) : f(region); Q.region_all = f(region); Q.all = f(all);
+      Q.order = shuffle(Q.pool); Q.limit = cfg.unlimR ? Infinity : Math.min(10, Q.pool.length);
+      Q.idx = -1; Q.score = 0; Q.mistakes = []; Q.done = 0; Q.reveals = 0;
+      $('#qPlay').hidden = false; $('#qEnd').hidden = true;
+      show('quiz'); nextQ();
+    }).catch(() => toast('Контуры стран не загрузились. Попробуй ещё раз.'));
+    return;
   }
   Q.pool = pool;
   Q.region_all = region;
@@ -1058,7 +1076,7 @@ function startQuiz() {
 }
 
 function pickOptions(cc) {
-  const label = c => Q.kind === 'flag' ? countryName(c) : C.capitals[c];
+  const label = c => Q.kind !== 'capital' ? countryName(c) : C.capitals[c];
   const ok = c => c !== cc && C.capitals[c] && label(c) !== label(cc);
   const take = (list, n) => shuffle(list.filter(ok)).slice(0, n);
   let others;
@@ -1088,9 +1106,9 @@ function nextQ() {
   const cc = Q.order[Q.idx % Q.order.length];
   const seq = ++Q.seq;
   Q.cc = cc; Q.answered = true; // до показа вопроса отвечать нельзя
-  Q.typed = Q.diff === 'extreme';
+  Q.typed = Q.kind === 'shape' ? cfg.shapeAns === 'type' : Q.diff === 'extreme';
   Q.opts = Q.typed ? [] : pickOptions(cc);
-  const label = c => Q.kind === 'flag' ? countryName(c) : C.capitals[c];
+  const label = c => Q.kind !== 'capital' ? countryName(c) : C.capitals[c];
   $('#qProg').textContent = `${Q.idx + 1}${Q.limit === Infinity ? '' : ' / ' + Q.limit}`;
   $('#qScore').textContent = Q.score;
   $('#qFact').hidden = true; $('#qNext').hidden = true;
@@ -1102,7 +1120,7 @@ function nextQ() {
   $('#qOpts').innerHTML = Q.opts.map((c, i) => `<button class="q-opt" type="button" data-i="${i}" disabled>${esc(label(c))}</button>`).join('');
   $('#qOpts').classList.toggle('three', Q.opts.length === 3);
   $('#qInput').value = ''; $('#qInput').disabled = true;
-  $('#qInput').placeholder = Q.kind === 'flag' ? 'Название страны' : 'Название столицы';
+  $('#qInput').placeholder = Q.kind !== 'capital' ? 'Название страны' : 'Название столицы';
   $$('#qForm button').forEach(b => { b.disabled = true; });
   const el = $('#qTimer');
   el.classList.remove('low');
@@ -1128,6 +1146,15 @@ function nextQ() {
     Q.timer = setInterval(tick, 250);
   };
 
+  $('#qShape').toggleAttribute('hidden', Q.kind !== 'shape');   // у svg нет свойства hidden
+  if (Q.kind === 'shape') {
+    $('#qAsk').textContent = Q.typed ? 'Напиши, какая это страна' : 'Какая это страна?';
+    $('#qFlag').hidden = true; $('#qName').hidden = true; $('#qPhotoWrap').hidden = true;
+    $('#qShape').innerHTML = '';
+    loadCircData().then(D => { if (seq === Q.seq) { drawShape(D, cc, Q.diff); begin(); } })
+      .catch(e => { console.error(e); toast('Контуры стран не загрузились. Попробуй ещё раз.'); begin(); });
+    return;
+  }
   if (Q.kind === 'flag') {
     $('#qAsk').textContent = Q.typed ? 'Напиши, чей это флаг' : 'Чей это флаг?';
     $('#qFlag').src = flagSrc(cc); $('#qFlag').hidden = false;
@@ -1161,7 +1188,7 @@ function nextQ() {
 }
 
 function quizFact(cc) {
-  if (Q.kind === 'flag') return T.trivia[cc] || C.facts[cc] || '';
+  if (Q.kind !== 'capital') return T.trivia[cc] || C.facts[cc] || '';
   const cap = C.capitals[cc];
   return T.cities[cap] || '';
 }
@@ -1174,6 +1201,92 @@ function revealCountry() {
   $('#qHint').hidden = false;
   if (Q.typed) $('#qInput').focus({ preventScroll: true });
 }
+/* ---------- Страна по контуру ---------- */
+// Какой видна страна на каждой сложности: nb — соседи вокруг, tol — упрощение (доля размера), smooth — сглаживание, isl — какие острова оставить
+const SHAPE_STYLE = {
+  kids: { nb: 1, tol: 0, smooth: 0, isl: .004 }, easy: { nb: 1, tol: 0, smooth: 0, isl: .004 },
+  normal: { nb: 0, tol: 0, smooth: 0, isl: .01 }, hard: { nb: 0, tol: .02, smooth: 0, isl: .06 },
+  extreme: { nb: 0, tol: .035, smooth: 4, isl: 1 }, reveal: { nb: 1, tol: 0, smooth: 0, isl: .002 },
+};
+const ringArea = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(a / 2); };
+const mainPoly = ps => ps.reduce((m, p) => ringArea(p.rings[0]) > ringArea(m.rings[0]) ? p : m);
+// Размер страны в градусах (по самому большому куску) — чтобы не загадывать точки размером с пиксель
+function shapeSize(D, cc) {
+  const ps = D.polys.filter(p => pc(p) === cc);
+  if (!ps.length) return 0;
+  const b = mainPoly(ps).bbox;
+  return Math.max(b[2] - b[0], b[3] - b[1]);
+}
+function dpSimplify(pts, tol) {
+  if (pts.length < 4 || !tol) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); let mx = 0, idx = -1;
+    const [x1, y1] = pts[a], [x2, y2] = pts[b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+    for (let i = a + 1; i < b; i++) {
+      const dd = L ? Math.abs(dy * pts[i][0] - dx * pts[i][1] + x2 * y1 - y2 * x1) / L : Math.hypot(pts[i][0] - x1, pts[i][1] - y1);
+      if (dd > mx) { mx = dd; idx = i; }
+    }
+    if (mx > tol && idx > 0) { keep[idx] = 1; st.push([a, idx], [idx, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+function chaikin(pts, n) {
+  for (let k = 0; k < n; k++) {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; out.push([p[0] * .75 + q[0] * .25, p[1] * .75 + q[1] * .25], [p[0] * .25 + q[0] * .75, p[1] * .25 + q[1] * .75]); }
+    pts = out;
+  }
+  return pts;
+}
+function drawShape(D, cc, mode) {
+  const st = SHAPE_STYLE[mode] || SHAPE_STYLE.normal, svg = $('#qShape');
+  const mine = D.polys.filter(p => pc(p) === cc);
+  if (!mine.length) { svg.innerHTML = ''; return; }
+  const main = mainPoly(mine);
+  const lng0 = (main.bbox[0] + main.bbox[2]) / 2, lat0 = (main.bbox[1] + main.bbox[3]) / 2;
+  const k = Math.cos(Math.max(-70, Math.min(70, lat0)) * Math.PI / 180);
+  const wrap = x => { let d = x - lng0; while (d > 180) d -= 360; while (d < -180) d += 360; return d; };
+  const proj = r => r.map(([x, y]) => [wrap(x) * k, -y]);
+  const big = ringArea(proj(main.rings[0]));
+  const mb = main.bbox, size = Math.max((mb[2] - mb[0]) * k, mb[3] - mb[1]);
+  const cen = r => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length];
+  const c0 = cen(proj(main.rings[0]));
+  // острова меньше порога не рисуем; на сложных уровнях убираем и далёкие владения (как Аляска у США)
+  let parts = mine.map(p => p.rings.map(proj)).filter(rs => ringArea(rs[0]) >= big * st.isl - 1e-12);
+  if (!st.nb) parts = parts.filter(rs => { const c = cen(rs[0]); return Math.hypot(c[0] - c0[0], c[1] - c0[1]) < size * 1.5; });
+  const tol = st.tol * size;
+  parts = parts.map(rs => (st.smooth ? [rs[0]] : rs).map(r => {
+    let q = dpSimplify(r, tol);
+    if (st.smooth) q = chaikin(q.slice(0, -1), st.smooth);
+    return q;
+  }).filter(r => r.length > 2)).filter(rs => rs.length);
+  let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
+  parts.forEach(rs => rs[0].forEach(([x, y]) => { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }));
+  const pad = Math.max(e - w, n - s) * (st.nb ? .3 : .06);
+  w -= pad; e += pad; s -= pad; n += pad;
+  const path = rs => rs.map(r => 'M' + r.map(p => p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join('L') + 'Z').join('');
+  let html = '';
+  if (st.nb) {
+    // соседи — всё, что попадает в рамку
+    D.polys.forEach(p => {
+      if (pc(p) === cc) return;
+      const b = p.bbox, x1 = wrap(b[0]) * k, x2 = wrap(b[2]) * k;
+      if (-b[1] < s || -b[3] > n) return;
+      if (x1 <= x2 ? (x2 < w || x1 > e) : false) return;
+      const rr = p.rings.map(proj);
+      if (rr[0].some((q, i) => i && Math.abs(q[0] - rr[0][i - 1][0]) > 90 * k)) return;   // кусок за краем карты
+      html += `<path class="nb" d="${path(rr)}"/>`;
+    });
+  }
+  html += `<path class="me${st.smooth ? ' blob' : ''}" d="${path(parts.flat(1))}"/>`;
+  svg.setAttribute('viewBox', `${w} ${s} ${e - w} ${n - s}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svg.classList.toggle('with-nb', !!st.nb);
+  svg.innerHTML = html;
+}
+
 // Насколько далеко чужой ответ: расстояние между столицами
 async function quizTier(chosen, right) {
   const done = Q.done;
@@ -1186,8 +1299,9 @@ async function quizTier(chosen, right) {
   el.className = 'tier-' + t.cls;
 }
 function showQuizFact(head, cc) {
+  if (Q.kind === 'shape') loadCircData().then(D => { if (Q.cc === cc) drawShape(D, cc, 'reveal'); }).catch(() => {});
   $('#qReveal').hidden = true;
-  const name = Q.kind === 'flag' ? countryName(cc) : `${C.capitals[cc]} (${countryName(cc)})`;
+  const name = Q.kind !== 'capital' ? countryName(cc) : `${C.capitals[cc]} (${countryName(cc)})`;
   const fact = quizFact(cc);
   const box = $('#qFact');
   box.innerHTML = `${head} Это <b class="plain">${esc(name)}</b>.${fact ? ' ' + esc(fact) : ''}`;
@@ -1245,7 +1359,7 @@ function endQuiz() {
   const n = Q.done;
   $('#qPlay').hidden = true; $('#qEnd').hidden = false;
   const dn = (QDIFFS.find(d => d.id === Q.diff) || QDIFFS[2]).name;
-  $('#qEndSub').textContent = `${Q.kind === 'flag' ? 'Флаги' : 'Столицы'} · ${regionLabel(Q.region)} · ${dn}`;
+  $('#qEndSub').textContent = `${Q.kind === 'flag' ? 'Флаги' : Q.kind === 'shape' ? 'Контуры' : 'Столицы'} · ${regionLabel(Q.region)} · ${dn}`;
   $('#qEndScore').textContent = Q.score;
   $('#qEndMax').textContent = n + (Q.reveals ? ` · подсказок: ${Q.reveals}` : '');
   const pct = n ? Q.score / n : 0;
@@ -1255,7 +1369,7 @@ function endQuiz() {
         : pct >= .4 ? 'Неплохо — ещё пара попыток, и будет лучше.'
           : 'Есть куда расти. Посмотри ошибки ниже и попробуй ещё раз.';
   $('#qMistakesTitle').hidden = !Q.mistakes.length;
-  const lbl = c => Q.kind === 'flag' ? countryName(c) : C.capitals[c];
+  const lbl = c => Q.kind !== 'capital' ? countryName(c) : C.capitals[c];
   $('#qMistakes').innerHTML = Q.mistakes.map(m => {
     const yours = m.chosen ? 'Твой ответ: ' + esc(lbl(m.chosen))
       : m.typed ? 'Ты написал: «' + esc(m.typed) + '»'
@@ -2625,6 +2739,7 @@ updateBadge();
 googleReady.then(updateBadge);
 
 $$('[data-mode]').forEach(b => b.addEventListener('click', () => openSetup(b.dataset.mode, b.dataset.mode === 'standard' ? (b.dataset.kind || 'pano') : null)));
+$$('input[name=shapeAns]').forEach(r => r.addEventListener('change', () => { cfg.shapeAns = r.value; LS.set('shapeAns', cfg.shapeAns); }));
 $$('input[name=kind]').forEach(r => r.addEventListener('change', () => { cfg.kind = r.value; LS.set('kind', cfg.kind); refreshSetup(); }));
 $$('input[name=move]').forEach(r => r.addEventListener('change', () => { cfg.move = r.value; LS.set('move', cfg.move); refreshSetup(); }));
 $('#regionPills').addEventListener('change', e => { if (e.target.name === 'region') { cfg.region = e.target.value; LS.set('region', cfg.region); } });
