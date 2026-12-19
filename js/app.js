@@ -4571,8 +4571,8 @@ function nextTop() {
   const ph = TP.mode === 'any' ? '' : '';
   $('#tSlots').classList.toggle('ranked', TP.mode !== 'all');
   $('#tSlots').innerHTML = x.items.map((_, i) => TP.mode === 'any'
-    ? `<div class="t-slot t-fixed" data-i="${i}"><span class="t-n">${i + 1}</span><span class="t-val">?</span><b class="t-mark"></b></div>`
-    : `<label class="t-slot" data-i="${i}"><span class="t-n">${i + 1}</span><input type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" data-i="${i}" aria-label="${TP.mode === 'place' ? 'Место ' + (i + 1) : 'Ответ ' + (i + 1)}"${ph}><b class="t-mark"></b></label>`).join('');
+    ? `<div class="t-slot t-fixed" data-i="${i}"><span class="t-n">${(x.from || 1) + i}</span><span class="t-val">?</span><b class="t-mark"></b></div>`
+    : `<label class="t-slot" data-i="${i}"><span class="t-n">${TP.mode === 'all' ? i + 1 : (x.from || 1) + i}</span><input type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" data-i="${i}" aria-label="${TP.mode === 'place' ? 'Место ' + ((x.from || 1) + i) : 'Ответ ' + (i + 1)}"${ph}><b class="t-mark"></b></label>`).join('');
   $('#tRes').hidden = true; $('#tNext').hidden = true; $('#tGo').hidden = false; $('#tGiveUp').hidden = false;
   $('#tGo').textContent = TP.mode === 'all' ? 'Проверить всё' : 'Проверить';
   $('#tGiveUp').textContent = TP.mode === 'place' ? 'Не знаю' : TP.mode === 'any' ? 'Сдаюсь' : 'Не знаю больше';
@@ -4584,7 +4584,21 @@ const topLives = () => { $('#tLives').textContent = '❤'.repeat(TP.lives) + '�
 const topIdx = (v, skip) => TP.cur.items.findIndex((it, j) => !(skip && skip.has(j)) && topMatch(v, TP.cur.t, it));
 const topSay = (html, cls) => { const el = $('#tSay'); el.innerHTML = html; el.className = 't-say ' + (cls || ''); };
 const slotEl = i => $(`#tSlots .t-slot[data-i="${i}"]`);
-const ordinal = k => `${k + 1}-м месте`;
+const rankOf = k => (TP.cur.from || 1) + k;
+const ordinal = k => `${rankOf(k)}-м месте`;
+// скрытый расширенный список (до 30 мест): где на самом деле страна, которой нет в топе
+function topExt(v) {
+  const x = TP.cur, L = x.list && (window.TOP_LISTS || {})[x.list];
+  if (!L) return null;
+  const a = x.from || 1, b = a + x.items.length - 1;
+  for (let i = 0; i < L.length; i++) {
+    const rank = i + 1;
+    if (rank >= a && rank <= b) continue;
+    if (topMatch(v, x.t, L[i])) return { rank, it: L[i] };
+  }
+  return null;
+}
+const extText = e => `${esc(topLabel(TP.cur.t, e.it))} не в этом топе — ${String(e.it[1]).startsWith('≈') ? 'она примерно на' : 'она на'} ${e.rank}-м месте (${esc(e.it[1])})`;
 
 // «по местам»: проверяем текущее место и переходим к следующему
 function topCheckPlace(skip) {
@@ -4602,7 +4616,7 @@ function topCheckPlace(skip) {
   else {
     const k = topIdx(v);
     if (k >= 0) { TP.half.add(i); sl.classList.add('half'); mark.textContent = `есть в топе, но на ${ordinal(k)}`; topSay(`🟡 ${esc(topLabel(x.t, x.items[k]))} — в топе, но на ${ordinal(k)}. Половина очков.`, 'half'); }
-    else { sl.classList.add('bad'); mark.textContent = 'нет в топе'; topSay(`❌ «${esc(v)}» нет в этом топе`, 'bad'); }
+    else { const e = topExt(v); sl.classList.add('bad'); mark.textContent = e ? `не в топе · на ${e.rank}-м месте` : 'нет в топе'; topSay(e ? `❌ ${extText(e)}` : `❌ «${esc(v)}» нет в этом топе`, 'bad'); }
   }
   TP.slot++;
   const left = $$('#tSlots input').filter(el => !el.disabled);
@@ -4629,9 +4643,10 @@ function topCheckAny() {
     return;
   }
   const key = norm(v);
-  if (TP.tried.has(key)) { topSay(`«${esc(v)}» уже пробовал — этого нет в топе`, 'bad'); return; }
+  const e = topExt(v);
+  if (TP.tried.has(key)) { topSay(`«${esc(v)}» уже пробовал — ` + (e ? `на ${e.rank}-м месте, не в топе` : 'этого нет в топе'), 'bad'); return; }
   TP.tried.add(key); TP.lives--; topLives();
-  topSay(`❌ «${esc(v)}» нет в этом топе`, 'bad');
+  topSay(e ? `❌ ${extText(e)}` : `❌ «${esc(v)}» нет в этом топе`, 'bad');
   if (TP.lives <= 0) topFinish();
 }
 
@@ -4643,8 +4658,8 @@ function topCheckAll() {
     inp.disabled = true;
     if (!v) { sl.classList.add('empty'); return; }
     const k = topIdx(v, used);
-    if (k >= 0) { used.add(k); TP.found.set(k, v); sl.classList.add('ok'); mark.textContent = `№${k + 1} · ${x.items[k][1]}`; }
-    else { sl.classList.add('bad'); mark.textContent = topIdx(v) >= 0 ? 'уже было' : 'нет в топе'; }
+    if (k >= 0) { used.add(k); TP.found.set(k, v); sl.classList.add('ok'); mark.textContent = `№${rankOf(k)} · ${x.items[k][1]}`; }
+    else { const e = topIdx(v) >= 0 ? null : topExt(v); sl.classList.add('bad'); mark.textContent = topIdx(v) >= 0 ? 'уже было' : e ? `не в топе · на ${e.rank}-м месте` : 'нет в топе'; }
   });
   topFinish();
 }
@@ -4669,7 +4684,7 @@ function topFinish() {
   $('#tTier').textContent = got === n ? 'Весь топ!' : share >= .6 ? 'Отлично!' : share > 0 ? 'Неплохо' : 'Мимо';
   $('#tTier').className = 'c-res-title ' + (got === n ? 'ok' : share >= .6 ? 'near' : share > 0 ? 'far' : 'bad');
   $('#tSim').innerHTML = `Угадано <b>${got} из ${n}</b>${half ? ` и ещё ${half} не на своём месте` : ''} · +${fmtInt(pts)} очков`;
-  $('#tList').innerHTML = x.items.map((it, k) => `<li class="${TP.found.has(k) ? 'hit' : ''}"><span class="t-rank">${k + 1}</span><img src="${flagSrc(topFlag(x.t, it))}" alt=""><b>${esc(topLabel(x.t, it))}</b><small>${esc(it[1])}</small></li>`).join('');
+  $('#tList').innerHTML = x.items.map((it, k) => `<li class="${TP.found.has(k) ? 'hit' : ''}"><span class="t-rank">${rankOf(k)}</span><img src="${flagSrc(topFlag(x.t, it))}" alt=""><b>${esc(topLabel(x.t, it))}</b><small>${esc(it[1])}</small></li>`).join('');
   $('#tRes').hidden = false; $('#tGo').hidden = true; $('#tGiveUp').hidden = true; $('#tNext').hidden = false;
   $('#tAnyRow').hidden = true;
   $('#tScore').textContent = fmtInt(TP.score);
