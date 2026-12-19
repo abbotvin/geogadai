@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=1797692344">
+<link rel="stylesheet" href="css/style.css?v=1797695273">
 </head>
 <body>
 
@@ -157,7 +157,7 @@
           <article class="mode-card">
             <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><path d="M13 33c3-9 6-14 10-15s4 6 8 4 3-8 5-9" fill="none" stroke="#1d3a00" stroke-width="3" stroke-linecap="round"/><path d="M30 36l8-8 3 3-8 8h-3z" fill="#1d3a00"/></svg></div>
             <h3>Нарисуй страну</h3>
-            <p>Нарисуй контур страны — по памяти или запомнив за несколько секунд. Игра наложит рисунок на настоящую форму и покажет сходство.</p>
+            <p>Нарисуй контур страны — по памяти или запомнив за несколько секунд. Или нарисуй её рядом с соседней: например, Финляндию рядом со Швецией — на своём месте и в настоящем размере.</p>
             <button class="btn yellow" data-mode="draw" type="button">Рисовать</button>
           </article>
           <article class="mode-card">
@@ -376,6 +376,13 @@
       </div>
 
       <div id="drawWhatBlock" hidden>
+        <div id="drawRelRow">
+          <h2 class="h3">Что рисуем</h2>
+          <div class="seg" role="radiogroup" aria-label="Что рисуем">
+            <label><input type="radio" name="drawRel" value="solo"><span>Одну страну</span></label>
+            <label><input type="radio" name="drawRel" value="rel"><span>Рядом с соседней страной</span></label>
+          </div>
+        </div>
         <h2 class="h3">Как рисуем</h2>
         <div class="seg" role="radiogroup" aria-label="Как рисуем">
           <label><input type="radio" name="drawMode" value="memory"><span>По памяти</span></label>
@@ -984,33 +991,33 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=1797692344"></script>
-<script src="js/data.js?v=1797692344"></script>
-<script src="js/countries.js?v=1797692344"></script>
-  <script src="js/circles.js?v=1797692344"></script>
-  <script src="js/langs.js?v=1797692344"></script>
-  <script src="js/langmore.js?v=1797692344"></script>
-  <script src="js/dogs.js?v=1797692344"></script>
-  <script src="js/sweets.js?v=1797692344"></script>
-  <script src="js/animals.js?v=1797692344"></script>
-  <script src="js/holidays.js?v=1797692344"></script>
-  <script src="js/art.js?v=1797692344"></script>
-  <script src="js/clothdraw.js?v=1797692344"></script>
-  <script src="js/clothes.js?v=1797692344"></script>
-  <script src="js/beauty.js?v=1797692344"></script>
-  <script src="js/instruments.js?v=1797692344"></script>
-  <script src="js/money.js?v=1797692344"></script>
-  <script src="js/famous.js?v=1797692344"></script>
-  <script src="js/flagfacts.js?v=1797692344"></script>
-  <script src="js/streets.js?v=1797692344"></script>
-  <script src="js/foods.js?v=1797692344"></script>
-  <script src="js/peoples.js?v=1797692344"></script>
-  <script src="js/cars.js?v=1797692344"></script>
-  <script src="js/fruits.js?v=1797692344"></script>
-  <script src="js/langwords.js?v=1797692344"></script>
-  <script src="js/langextra.js?v=1797692344"></script>
-  <script src="js/more.js?v=1797692344"></script>
-  <script src="js/trivia.js?v=1797692344"></script>
-<script src="js/app.js?v=1797692344"></script>
+<script src="js/config.js?v=1797695273"></script>
+<script src="js/data.js?v=1797695273"></script>
+<script src="js/countries.js?v=1797695273"></script>
+  <script src="js/circles.js?v=1797695273"></script>
+  <script src="js/langs.js?v=1797695273"></script>
+  <script src="js/langmore.js?v=1797695273"></script>
+  <script src="js/dogs.js?v=1797695273"></script>
+  <script src="js/sweets.js?v=1797695273"></script>
+  <script src="js/animals.js?v=1797695273"></script>
+  <script src="js/holidays.js?v=1797695273"></script>
+  <script src="js/art.js?v=1797695273"></script>
+  <script src="js/clothdraw.js?v=1797695273"></script>
+  <script src="js/clothes.js?v=1797695273"></script>
+  <script src="js/beauty.js?v=1797695273"></script>
+  <script src="js/instruments.js?v=1797695273"></script>
+  <script src="js/money.js?v=1797695273"></script>
+  <script src="js/famous.js?v=1797695273"></script>
+  <script src="js/flagfacts.js?v=1797695273"></script>
+  <script src="js/streets.js?v=1797695273"></script>
+  <script src="js/foods.js?v=1797695273"></script>
+  <script src="js/peoples.js?v=1797695273"></script>
+  <script src="js/cars.js?v=1797695273"></script>
+  <script src="js/fruits.js?v=1797695273"></script>
+  <script src="js/langwords.js?v=1797695273"></script>
+  <script src="js/langextra.js?v=1797695273"></script>
+  <script src="js/more.js?v=1797695273"></script>
+  <script src="js/trivia.js?v=1797695273"></script>
+<script src="js/app.js?v=1797695273"></script>
 </body>
 </html>

@@ -699,3 +699,7 @@ html.dark .top .badge:not(.on) { color: #5b4300; background: rgba(0,0,0,.06); }
 .prob-btn:hover, .prob-btn:focus-visible { opacity: 1; background: var(--g9); }
 .prob-btn.on-pano { bottom: 34px; }
 @media (max-width: 700px) { .prob-btn { font-size: 12px; padding: 6px 11px; left: 8px; bottom: 8px; } .prob-btn.on-pano { bottom: 30px; } }
+
+/* «Нарисуй страну рядом с соседней» */
+.d-cmp .anchor { fill: rgba(120,120,120,.35); stroke: #666; stroke-width: 2; fill-rule: evenodd; stroke-linejoin: round; }
+.lg-anchor::before { background: rgba(120,120,120,.45); border: 2px solid #666; }
