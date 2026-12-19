@@ -648,3 +648,38 @@ body.zooming { overflow: hidden; }
 .mq-photo.cloth img, .mq-photo.cloth.two img { aspect-ratio: auto; object-fit: contain; height: 40vh; max-height: 40vh; width: 100%; background: #f4f8ea; }
 .mq-photo.cloth::after { content: "🔍 рассмотри наряд"; }
 @media (max-width: 700px) { .mq-photo.cloth img, .mq-photo.cloth.two img { height: 26vh; max-height: 26vh; } }
+
+/* Кнопки-иконки в шапке */
+.icon-btn { padding-left: 10px !important; padding-right: 10px !important; font-size: 18px; line-height: 1; }
+@media (max-width: 560px) { .top-right .badge { display: none; } .top-right { gap: 4px; } }
+/* Энциклопедия */
+.enc-prog { display: flex; align-items: center; gap: 14px; margin: 6px 0 16px; font-weight: 700; }
+.enc-track { flex: 1; height: 12px; background: #fff; border: 2px solid var(--g3); border-radius: 99px; overflow: hidden; }
+#encBar { height: 100%; width: 0; background: linear-gradient(90deg, var(--g5), var(--y)); transition: width .4s; }
+.enc-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+#encSearch { flex: 1 1 240px; padding: 11px 14px; border: 2px solid var(--g3); border-radius: 12px; font: inherit; background: #fff; }
+.enc-all { display: flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; }
+.enc-conts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.enc-conts button { border: 2px solid var(--g3); background: #fff; border-radius: 99px; padding: 7px 14px; font: 600 14px var(--ff); cursor: pointer; color: var(--ink); }
+.enc-conts button.on { background: var(--g5); border-color: var(--g7); color: var(--g9); }
+.enc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding-bottom: 40px; }
+.enc-cc { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border: 2px solid var(--g3); border-radius: 14px; cursor: pointer; font: 600 15px var(--ff); color: var(--ink); text-align: left; }
+.enc-cc:hover { border-color: var(--g7); transform: translateY(-1px); }
+.enc-cc img { width: 34px; height: 24px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); flex: none; }
+.enc-cc span { flex: 1; }
+.enc-cc small { color: var(--g7); font-weight: 700; }
+.enc-cc.none { opacity: .55; }
+.enc-head { display: flex; gap: 16px; align-items: center; margin: 8px 0 10px; }
+.enc-head img { width: 90px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+.enc-head h2 { margin: 0 0 4px; }
+.enc-head p { margin: 0; }
+.enc-fact { background: var(--y2); border-radius: 12px; padding: 10px 14px; }
+.enc-cat { margin: 22px 0 8px; }
+.enc-cat small { color: var(--g7); font-family: var(--ff); font-size: 14px; }
+.enc-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.enc-it { background: #fff; border: 2px solid var(--g3); border-radius: 99px; padding: 4px 12px; font-size: 14px; font-weight: 600; cursor: default; }
+.enc-it.locked { background: #f1f1ea; border-style: dashed; color: #8a8f80; }
+.enc-country { padding-bottom: 40px; }
+/* Тёмная тема: инвертируем страницу, а фото, флаги и холсты возвращаем как были */
+html.dark { filter: invert(1) hue-rotate(180deg); background: #fff; }
+html.dark img, html.dark video, html.dark iframe, html.dark canvas { filter: invert(1) hue-rotate(180deg); }
