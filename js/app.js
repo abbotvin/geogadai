@@ -515,12 +515,14 @@ function refreshSetup() {
   const people = quiz && cfg.kind === 'people';
   const food = quiz && cfg.kind === 'food';
   const street = quiz && cfg.kind === 'street';
+  const dog = quiz && cfg.kind === 'dog';
   const shape = quiz && cfg.kind === 'shape';
   $('#shapeAnsBlock').hidden = !shape;
-  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : street ? 'Страна по улице' : shape ? 'Страна по контуру' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
+  $('#setupTitle').textContent = friend ? 'Загадать другу' : lang ? 'Место по языку' : fruit ? 'Экзотический фрукт' : car ? 'Страна марки' : people ? 'Народы мира' : food ? 'Страна по еде' : street ? 'Страна по улице' : dog ? 'Угадай породу' : shape ? 'Страна по контуру' : quiz ? (cfg.kind === 'flag' ? 'Флаги стран' : 'Столицы мира') : 'Стандартная игра';
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
     : shape ? 'Тебе покажут только очертания страны. На лёгких уровнях — настоящие границы вместе с соседями, на сложных — упрощённая фигура, а в Экстриме — гладкая форма совсем без углов. Карты нет — только фигура.'
+    : dog ? 'Два этапа. Сначала по фото узнай породу собаки — выбери из вариантов, а на Экстриме напиши сам. Потом откроется карта: отметь страну, где эту породу вывели. Фото и названия — из Википедии, после ответа — интересный факт о породе.'
     : street ? 'Тебе покажут фото типичного жилого района: хрущёвки и сталинки в России, угловые османовские дома в Париже, узкие дома на каналах Амстердама, белый баухаус Тель-Авива… Узнай страну по домам и отметь её на карте. Только типичные дома и улицы — без дверей, подъездов и достопримечательностей.'
     : food ? 'Тебе покажут фото блюда. Отметь на карте страну, откуда оно. После ответа узнаешь название, какой народ его ест, из чего оно и что ещё едят у этого народа.'
     : people ? 'Тебе покажут фото народа — по одежде, лицам и обстановке отметь на карте, где он живёт. После ответа узнаешь, что это за народ и на каком языке он говорит. Идея — по мотивам игры EthnoGuessr; названия и фото — из Википедии.'
@@ -535,17 +537,18 @@ function refreshSetup() {
   if (quiz) renderQDiffs();
   $('#qTimeRow').hidden = !quiz || cfg.unlimT;
   $('#qTime').value = qSeconds();
-  $('#regionBlock').hidden = friend || lang || fruit || car || people || food || street;
+  $('#regionBlock').hidden = friend || lang || fruit || car || people || food || street || dog;
   $('#moveBlock').hidden = quiz;
   $('#regionPills').innerHTML = REGIONS.filter(r => !(quiz && r[0] === 'ru')).map(r => `
     <label><input type="radio" name="region" value="${esc(r[0])}" ${r[0] === cfg.region ? 'checked' : ''}><span>${esc(r[1])}</span></label>`).join('');
   $('#moveNote').textContent = MOVES[cfg.move].note + (cfg.move === 'nm' && !useKey() ? ' Без ключа Google работает как «Застывший кадр».' : '');
   $('#unlimRTitle').textContent = friend ? 'Безлимит мест' : quiz ? 'Безлимит вопросов' : 'Безлимит раундов';
-  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : people ? 'Обычно — 10 народов' : food ? 'Обычно — 10 блюд' : street ? 'Обычно — 10 городов' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
+  $('#unlimRHint').textContent = friend ? 'Обычно — 5 мест' : lang ? 'Обычно — 10 слов' : fruit ? 'Обычно — 10 фруктов' : car ? 'Обычно — 10 марок' : people ? 'Обычно — 10 народов' : food ? 'Обычно — 10 блюд' : street ? 'Обычно — 10 городов' : dog ? 'Обычно — 10 пород' : quiz ? 'Обычно — 10 вопросов' : 'Обычно — 4 раунда';
   if (lang) $('#unlimRTitle').textContent = 'Безлимит слов';
   if (fruit) $('#unlimRTitle').textContent = 'Безлимит фруктов';
   if (food) $('#unlimRTitle').textContent = 'Безлимит блюд';
   if (street) $('#unlimRTitle').textContent = 'Безлимит городов';
+  if (dog) $('#unlimRTitle').textContent = 'Безлимит пород';
   if (people) $('#unlimRTitle').textContent = 'Безлимит народов';
   if (car) $('#unlimRTitle').textContent = 'Безлимит марок';
   $('#unlimTHint').textContent = quiz ? 'Иначе — сколько секунд выберешь ниже' : 'Обычно — 2:30 на раунд';
@@ -908,13 +911,14 @@ const QDIFFS = [
 const Q = { kind: 'flag', pool: [], order: [], idx: -1, score: 0, mistakes: [], timer: 0, answered: false, limit: 10, region: 'world', diff: 'normal', seq: 0 };
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const flagSrc = cc => `flags/${cc}.svg`;
-const mapKind = () => ['lang', 'fruit', 'car', 'people', 'food', 'street'].includes(cfg.kind);
+const mapKind = () => ['lang', 'fruit', 'car', 'people', 'food', 'street', 'dog'].includes(cfg.kind);
 const timeKey = () => mapKind() ? 'lTime' : 'qTime';
 const qSeconds = () => Math.min(600, Math.max(5, Math.round(+cfg[timeKey()]) || (mapKind() ? 45 : 20)));
 
 function renderQDiffs() {
   const LD = { kids: 'Самые известные языки: английский, китайский, японский…', easy: 'Известные языки разных стран', normal: 'Языки поменьше: от эстонского до зулу', hard: 'Языки народов без своих стран: баскский, маори, кечуа…', extreme: 'Редкие языки: айнский, ненецкий, чаморро…' };
   const HD = { kids: 'Известные страны, настоящие границы и соседи вокруг', easy: 'Настоящие границы с соседями, страны известнее', normal: 'Точный контур без соседей', hard: 'Упрощённый контур, без мелких островов, страны малоизвестные', extreme: 'Гладкая фигура без углов, только главный кусок страны' };
+  const GD = { kids: 'Самые известные: лабрадор, мопс, такса — из 3 непохожих', easy: 'Известные породы, 4 варианта', normal: 'Шарпей, басенджи, бигль, борзая…', hard: 'Редкие породы, варианты похожие друг на друга', extreme: 'Самые редкие породы, название пишешь сам' };
   const SD = { kids: 'Самые узнаваемые: Россия, Франция, Нидерланды, Япония…', easy: 'Плюс Германия, Испания, Корея, Мексика, Сингапур…', normal: 'Плюс Польша, Швеция, Вена, Тбилиси, Ханой…', hard: 'Плюс Минск, Белград, Ташкент, Лагос, Лима…', extreme: 'Только сложные: Болгария, Иран, Индонезия, Чили…' };
   const ED = { kids: 'Пицца, суши, борщ, тако, плов…', easy: 'Фо, кимчи, гуляш, фейжоада, бешбармак…', normal: 'Инджера, джоллоф, асадо, ренданг, тажин…', hard: 'Бууз, момо, фуфу, амок, хоровац…', extreme: 'Хаукарль, строганина, балют, лютефиск…' };
   const PD = { kids: 'Японцы, масаи, инуиты, маори…', easy: 'Известные народы: казахи, тибетцы, зулусы…', normal: 'Грузины, якуты, сомалийцы, баски, кечуа…', hard: 'Буряты, навахо, йоруба, тувинцы…', extreme: 'Ненцы, айны, нивхи, лакота, гагаузы…' };
@@ -924,7 +928,7 @@ function renderQDiffs() {
   const DWF = { kids: 'Известные флаги; в палитре только нужные цвета', easy: 'Известные флаги; в палитре нужные цвета и пара лишних', normal: 'Флаги средней известности, все цвета', hard: 'Малоизвестные флаги, строже оценка', extreme: 'Самые малоизвестные флаги, очень строгая оценка' };
   const ZD = { kids: 'Известные страны, разница в размере заметная', easy: 'Известные страны и подсказка с числом', normal: 'Страны средней известности', hard: 'Малоизвестные; вторая страна повёрнута, без числа', extreme: 'Похожие по размеру, повёрнуты, без числа' };
   const MD = S.mode === 'flagdraw' ? DWF : S.mode === 'draw' ? DWD : S.mode === 'size' ? ZD : null;
-  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
+  $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'dog' ? GD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
       <b>${esc(d.name)}</b><small>${esc(d.desc)}</small></label>`).join('');
@@ -946,13 +950,26 @@ function wikiGet(url) {
   return fetch(url, { signal: ctl.signal }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(to));
 }
 const wikiPath = t => encodeURIComponent(t.replace(/ /g, '_'));
-const bigThumb = (src, w) => (src && /\/\d+px-/.test(src) && w > 960 ? src.replace(/\/\d+px-/, '/960px-') : src);
+// Википедия отдаёт уменьшенные копии только стандартных размеров — нестандартные (320px, 640px…) округляем вниз
+const THUMB_STEPS = [120, 250, 330, 500, 960, 1280];
+const stdThumb = src => !src ? src : src.replace(/\/(\d+)px-/, (m, w) => { w = +w; if (THUMB_STEPS.includes(w)) return m; const s = THUMB_STEPS.filter(x => x <= w).pop() || 120; return '/' + s + 'px-'; });
+const bigThumb = (src, w) => stdThumb(src && /\/\d+px-/.test(src) && w > 960 ? src.replace(/\/\d+px-/, '/960px-') : src);
+// Открывается ли Википедия вообще (в артефакте Claude внешние сайты заблокированы)
+let wikiReach = null;
+const wikiReachable = () => wikiReach || (wikiReach = wikiGet('https://en.wikipedia.org/w/api.php?action=query&meta=siteinfo&format=json&formatversion=2&origin=*').then(d => !!d));
+const SITE_URL = 'https://abbotvin.github.io/geogadai/';
+function photoMissing(el) {
+  wikiReachable().then(ok => {
+    el.innerHTML = ok ? 'Фото не загрузилось' : `Фото из Википедии здесь заблокированы — так устроены артефакты Claude. <a href="${SITE_URL}" target="_blank" rel="noopener">Открой игру на сайте</a> — там фото работают.`;
+    el.hidden = false;
+  });
+}
 function photoCands(cc) {
   if (wikiCache[cc]) return wikiCache[cc];
   wikiCache[cc] = (async () => {
     const title = T.enTitle && T.enTitle[cc];
     const out = [];
-    const add = u => { if (u && !PHOTO_BAD.test(decodeURIComponent(u)) && !out.includes(u)) out.push(u.startsWith('//') ? 'https:' + u : u); };
+    const add = u => { if (u && !PHOTO_BAD.test(decodeURIComponent(u)) && !out.includes(u)) out.push(stdThumb(u.startsWith('//') ? 'https:' + u : u)); };
     if (title) {
       const [sum, media] = await Promise.all([
         wikiGet('https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiPath(title)),
@@ -1257,6 +1274,7 @@ function nextQ() {
       if (Q.diff === 'kids') { $('#qHint').textContent = 'Подсказка: это ' + countryName(cc); $('#qHint').hidden = false; }
       else $('#qReveal').hidden = false;
     } else {
+      wikiReachable().then(ok => { if (!ok && !Q.wikiWarned) { Q.wikiWarned = true; toast('Фото городов из Википедии здесь заблокированы. Открой игру на сайте abbotvin.github.io/geogadai'); } });
       $('#qAsk').textContent = Q.typed ? 'Напиши столицу страны' : 'Какая столица у страны';
       $('#qName').textContent = countryName(cc); $('#qName').hidden = false;
     }
@@ -1846,15 +1864,15 @@ function mqImage(title) {
     // pageimages сам отдаёт готовую уменьшенную копию (или оригинал, если он меньше)
     mqImgCache[title] = wikiGet('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=960&titles=' + encodeURIComponent(title)).then(async d => {
       let src = d?.query?.pages?.[0]?.thumbnail?.source;
-      if (src && !/flag|map|locat|coat|emblem|\.svg|\.png/i.test(decodeURIComponent(src))) return src;
+      if (src && !/flag|map|locat|coat|emblem|\.svg|\.png/i.test(decodeURIComponent(src))) return stdThumb(src);
       const sum = await wikiGet('https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiPath(title));
       src = sum?.thumbnail?.source;
-      if (src && !/flag|map|locat|coat|emblem|\.svg/i.test(decodeURIComponent(src))) return src;
+      if (src && !/flag|map|locat|coat|emblem|\.svg/i.test(decodeURIComponent(src))) return stdThumb(src);
       const m = await wikiGet('https://en.wikipedia.org/api/rest_v1/page/media-list/' + wikiPath(title));
       const it = (m?.items || []).find(i => i.type === 'image' && /\.jpe?g$/i.test(i.title || '') && !PHOTO_BAD.test(i.title) && !/flag|map/i.test(i.title));
       // забракованную картинку (флаг, карту, логотип) не возвращаем
       const u = it?.srcset?.[it.srcset.length - 1]?.src;
-      return u ? (u.startsWith('//') ? 'https:' + u : u) : null;
+      return u ? stdThumb(u.startsWith('//') ? 'https:' + u : u) : null;
     });
   }
   return mqImgCache[title];
@@ -1943,6 +1961,7 @@ async function mqPhotos(item) {
     return u && !GRIM.test(nm) && !PEOPLE_BAD.test(nm) ? [u] : [];
   }
   const u = await mqImage(mqK().photo(item));
+  if (u && MQ.kind === 'dog' && GRIM.test(decodeURIComponent(u))) return [];
   return u ? [u] : [];
 }
 // Описание режимов
@@ -2007,6 +2026,48 @@ MQ_KINDS.street = {
 };
 const mqK = () => MQ_KINDS[MQ.kind];
 
+MQ_KINDS.dog = {
+  data: () => window.DOGS || [],
+  progLbl: 'Порода',
+  ask: 'Что это за порода?',
+  help: 'Выбери породу. Потом откроется карта — отметишь, где её вывели.',
+  placeholder: '',
+  zone: d => ({ states: Object.fromEntries(d.cc.split(' ').map(c => [c, 1])), areas: [] }),
+  photo: d => d.wiki,
+  cap: () => '',
+};
+// Варианты пород: на сложных уровнях — из той же группы (похожие)
+function dogOptions(item) {
+  const all = (window.DOGS || []).filter(d => d !== item && d.name !== item.name);
+  const n = MQ.diff === 'kids' ? 2 : 3;
+  let pick;
+  if (MQ.diff === 'kids') pick = shuffle(all.filter(d => d.lvl === 0 && d.group !== item.group)).slice(0, n);
+  else if (MQ.diff === 'easy') pick = shuffle(all.filter(d => d.lvl <= 1)).slice(0, n);
+  else if (MQ.diff === 'normal') pick = [...shuffle(all.filter(d => d.group === item.group)).slice(0, 1), ...shuffle(all.filter(d => d.group !== item.group && d.lvl <= 2)).slice(0, 2)];
+  else pick = shuffle(all.filter(d => d.group === item.group)).slice(0, n);
+  if (pick.length < n) pick = pick.concat(shuffle(all.filter(d => !pick.includes(d))).slice(0, n - pick.length));
+  return shuffle([item, ...pick]);
+}
+function dogTyped(item, text) {
+  const t = norm(text); if (!t) return false;
+  return [item.name, ...item.alt].map(norm).filter(Boolean).some(n => n === t || (t.length >= 4 && lev(t, n) <= (n.length > 7 ? 2 : 1)));
+}
+function dogStage1(ok, chosen) {
+  if (MQ.locked || MQ.stage !== 1) return;
+  const item = MQ.cur;
+  MQ.stage = 2; MQ.dogOk = ok;
+  $$('#mqOpts button').forEach(b => { b.disabled = true; const d = (window.DOGS || []).find(x => x.id === b.dataset.id); if (d === item) b.classList.add('right'); else if (d && d === chosen) b.classList.add('wrong'); });
+  $('#mqTypeForm').hidden = true;
+  $('#mqStage').hidden = false;
+  $('#mqStage').innerHTML = ok ? `✅ Верно! Это <b>${esc(item.name)}</b>. <b>+2000</b>` : `${chosen === undefined ? '🤷' : '❌'} Это <b>${esc(item.name)}</b>.` + (chosen ? ` А не ${esc(chosen.name)}.` : '');
+  $('#mqQ').textContent = 'Где вывели эту породу?';
+  $('#mqCap').textContent = item.name; $('#mqCap').hidden = false;
+  $('#mqHelp').textContent = 'Нажми на карте на страну, откуда эта порода родом.';
+  setTimeout(() => { if (MQ.cur === item) $('#mqOpts').hidden = true; }, 1200);
+  $('#mqHint').hidden = false; $('#mqGo').hidden = false;
+  if (innerWidth <= 700) $('#mqStage').scrollIntoView({ block: 'nearest' });
+}
+
 async function startMQ(kind) {
   // для улиц нужно знать заранее, откроются ли панорамы Google
   MQ.kind = kind;
@@ -2037,7 +2098,7 @@ async function startMQ(kind) {
     L.control.zoom({ position: 'topright' }).addTo(mqmap);
     mqLayer = L.layerGroup().addTo(mqmap);
     mqmap.on('click', e => {
-      if (MQ.locked) return;
+      if (MQ.locked || MQ.stage === 1) return;
       MQ.guess = e.latlng;
       if (mqPin) mqPin.setLatLng(e.latlng); else mqPin = L.marker(e.latlng, { icon: pinIcon('') }).addTo(mqmap);
       $('#mqGo').disabled = false;
@@ -2073,6 +2134,17 @@ function nextMQ() {
   $('#mqInput').value = '';
   $('#mqHint').disabled = false;
   $('#mqHintText').hidden = true;
+  // «Угадай породу»: сначала порода (варианты или ввод), потом карта
+  MQ.stage = MQ.kind === 'dog' ? 1 : 0; MQ.dogOk = false;
+  $('#mqStage').hidden = true; $('#mqOpts').hidden = true; $('#mqTypeForm').hidden = true;
+  $('#mqHint').hidden = MQ.stage === 1; $('#mqGo').hidden = MQ.stage === 1;
+  if (MQ.stage === 1) {
+    if (MQ.diff === 'extreme') { $('#mqTypeForm').hidden = false; $('#mqTypeIn').value = ''; }
+    else {
+      $('#mqOpts').hidden = false;
+      $('#mqOpts').innerHTML = dogOptions(item).map(d => `<button class="q-opt" type="button" data-id="${esc(d.id)}">${esc(d.name)}</button>`).join('');
+    }
+  }
   // фото
   const imgs = [$('#mqPhoto'), $('#mqPhoto2')];
   imgs.forEach(im => { im.removeAttribute('src'); im.style.visibility = 'hidden'; im.hidden = true; });
@@ -2104,7 +2176,7 @@ function nextMQ() {
   mqPhotos(item).then(list => Promise.all(list.map(u => preloadImg(u).then(ok => ok && u)))).then(list => {
     if (MQ.cur?.id !== want) return;
     list = list.filter(Boolean);
-    if (!list.length) { $('#mqPhotoNote').hidden = false; return; }
+    if (!list.length) { photoMissing($('#mqPhotoNote')); return; }
     list.forEach((src, i) => {
       const im = imgs[i];
       im.hidden = false;
@@ -2190,6 +2262,7 @@ async function answerMQ(timeUp) {
   const res = g ? langDistance(D, g, z) : { km: Infinity, near: null };
   const km = res.km;
   let pts = g ? Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 1000)) : 0;
+  if (MQ.kind === 'dog') { if (MQ.stage === 1) { MQ.stage = 2; MQ.dogOk = false; } pts = Math.round(pts * .6) + (MQ.dogOk ? 2000 : 0); }
   if (MQ.hint && g) pts = Math.max(0, pts - 1000);
   // бонус за название / родство
   const typed = $('#mqInput').value.trim();
@@ -2197,7 +2270,7 @@ async function answerMQ(timeUp) {
   const bonus = tr === 'name' ? 1500 : tr === 'rel' ? 1000 : 0;
   pts += bonus;
   MQ.score += pts;
-  MQ.results.push({ item, name: item.name, pts, km: g ? km : null, tr });
+  MQ.results.push({ item, name: item.name, pts, km: g ? km : null, tr, dogOk: MQ.dogOk });
   const bb = drawZone(D, z, '#4c8c00');
   if (g && res.near && km > 0) L.polyline([g, res.near], { color: '#1d3a00', weight: 2, dashArray: '6 6', interactive: false }).addTo(mqLayer);
   if (g) bb.extend(g);
@@ -2253,6 +2326,16 @@ async function answerMQ(timeUp) {
     const v = item.shown || item.var, others = item.vars.filter(x => x !== v).map(x => x.cap);
     $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(countryName(item.cc))}<br><b>${MQ.streetPano ? "Где" : "На фото"}:</b> ${esc(v.cap)}<br><b>Как узнать:</b> ${esc(item.desc)}`;
     $('#mqFact').textContent = others.length ? `🏙️ В следующих играх эту страну покажут иначе: ${others.join('; ')}.` : '';
+  } else if (MQ.kind === 'dog') {
+    let clicked = '';
+    if (g && km > 0) {
+      const poly = D.polys.find(p => pc(p) && K.inPoly(K.normLng(g.lng), g.lat, p));
+      const there = poly && (window.DOGS || []).filter(d => d.cc.split(' ').includes(pc(poly)));
+      clicked = !poly ? '🌊 Ты нажал в море.' : `📍 Ты выбрал: <b>${esc(countryName(pc(poly)))}</b>.` + (there && there.length ? ` Оттуда, например: ${esc(there.slice(0, 3).map(d => d.name.toLowerCase()).join(', '))}.` : '');
+    }
+    $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
+    $('#mqInfo').innerHTML = `<b>Порода:</b> ${esc(item.name)} ${MQ.dogOk ? '✅' : '❌'}<br><b>Родина:</b> ${esc(item.cc.split(' ').map(countryName).join(', '))}`;
+    $('#mqFact').textContent = '🐕 ' + item.fact;
   } else if (MQ.kind === 'car') {
     let clicked = '';
     if (g && km > 0) {
@@ -2294,6 +2377,7 @@ function endMQ() {
   if (MQ.kind === 'street') $('#mqSum').innerHTML = `🏙️ Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Фото — из статей Википедии о типичном жилье.</small>`;
   else if (MQ.kind === 'food') $('#mqSum').innerHTML = `🍽️ Угадано блюд: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else if (MQ.kind === 'people') $('#mqSum').innerHTML = `🧭 Угадано народов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Идея — по мотивам игры EthnoGuessr. Названия и фото — из Википедии.</small>`;
+  else if (MQ.kind === 'dog') $('#mqSum').innerHTML = `🐕 Узнано пород: <b>${MQ.results.filter(r => r.dogOk).length}</b> из ${MQ.results.length} · родина угадана: <b>${MQ.results.filter(r => r.km === 0).length}</b><br><small>Фото и названия — из Википедии.</small>`;
   else if (MQ.kind === 'car') $('#mqSum').innerHTML = `🚗 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else $('#mqSum').innerHTML = `🍍 Угадано мест: <b>${MQ.results.filter(r => r.km === 0).length}</b> · названий: <b>${names}</b> · родства: <b>${rels}</b><br>Всего найдено фруктов: <b>${LS.get('fruitSeen', []).length}</b> из ${total}`;
   $('#mqList').innerHTML = MQ.results.map(r => `<li class="${r.km === 0 ? 'ok' : 'bad'}"><span>${esc(r.name || r.item.name)} <small class="tier-${r.km == null ? 'bad' : answerTier(r.km, ZONE_STEPS).cls}">· ${r.km == null ? 'без ответа' : answerTier(r.km, ZONE_STEPS).t.replace('!', '').toLowerCase()}</small></span><b>${r.pts.toLocaleString('ru-RU')}</b></li>`).join('')
@@ -2878,6 +2962,9 @@ $('#startBtn').addEventListener('click', () => {
 $('#qOpts').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) answerQ(+b.dataset.i); });
 $('#qNext').addEventListener('click', () => nextQ());
 $('#cCheck').addEventListener('click', () => checkCircles(false));
+$('#mqOpts').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b || !MQ.cur) return; const d = (window.DOGS || []).find(x => x.id === b.dataset.id); dogStage1(d === MQ.cur, d); });
+$('#mqTypeForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#mqTypeIn').value; if (!v.trim()) return; dogStage1(dogTyped(MQ.cur, v), dogTyped(MQ.cur, v) ? MQ.cur : { name: '«' + v.trim() + '»' }); });
+$('#mqTypeSkip').addEventListener('click', () => dogStage1(false, undefined));
 $('#cNext').addEventListener('click', () => nextCircle());
 $('#cQuit').addEventListener('click', () => { if (!CG.locked && CG.circles.length && !confirm('Закончить игру?')) return; endCircles(); });
 $('#cAgain').addEventListener('click', () => startCircles());

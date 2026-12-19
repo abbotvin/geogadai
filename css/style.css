@@ -571,3 +571,9 @@ body.zooming { overflow: hidden; }
 .z-ctl input { flex: 1; accent-color: var(--g7); min-height: 36px; }
 .z-ctl .d-tool { width: 46px; font-size: 22px; padding: 0; }
 .z-read { font-size: 15px; margin: 6px 0 12px; min-height: 22px; }
+/* ---------- Угадай породу ---------- */
+.mq-opts { margin: 10px 0 6px; gap: 8px; }
+.mq-opts .q-opt { min-height: 50px; font-size: 15px; padding: 8px 10px; border-color: #e3ecd5; }
+.mq-type { margin: 10px 0 6px; }
+.mq-stage { margin: 8px 0 4px; }
+.mq-photo figcaption a { color: var(--g8); font-weight: 800; }
