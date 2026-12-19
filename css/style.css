@@ -586,3 +586,4 @@ body.zooming { overflow: hidden; }
 #dCanvas.flag.moving { cursor: grab; }
 #dCanvas.flag.grab { cursor: grabbing; }
 .mq-trap { color: #c2410c; font-size: 16px; }
+.mq-text { margin: 8px 0 4px; font-size: 15px; line-height: 1.45; }
