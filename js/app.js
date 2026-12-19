@@ -1079,6 +1079,7 @@ function startQuiz() {
     loadCircData().then(D => {
       const has = cc => shapeSize(D, cc) >= .6;   // совсем крошечные страны по контуру не узнать
       const f = a => a.filter(has);
+      Q.D = D;
       Q.pool = f(pool).length >= 4 ? f(pool) : f(region); Q.region_all = f(region); Q.all = f(all);
       Q.order = shuffle(Q.pool); Q.limit = cfg.unlimR ? Infinity : Math.min(10, Q.pool.length);
       Q.idx = -1; Q.score = 0; Q.mistakes = []; Q.done = 0; Q.reveals = 0;
@@ -1098,7 +1099,56 @@ function startQuiz() {
   nextQ();
 }
 
+// «Отпечаток» формы страны: маска 40×40 после выравнивания по центру и площади — чтобы находить похожие контуры
+const shapeSigs = {};
+function shapeSig(D, cc) {
+  if (shapeSigs[cc] !== undefined) return shapeSigs[cc];
+  const g = countryGeom(D, cc, .1, 1.4);
+  if (!g) return (shapeSigs[cc] = null);
+  const rings = []; g.parts.forEach(rs => rs.forEach((r, i) => rings.push([r, i ? -1 : 1])));
+  const st = shapeStats(rings), k = 1 / Math.sqrt(st.A), N = 40, S = N / 2 / 2.6;
+  const cv = shapeSig.cv || (shapeSig.cv = document.createElement('canvas')); cv.width = cv.height = N;
+  const x = cv.getContext('2d', { willReadFrequently: true });
+  x.clearRect(0, 0, N, N); x.beginPath();
+  rings.forEach(([r]) => { r.forEach((p, i) => { const X = N / 2 + (p[0] - st.c[0]) * k * S, Y = N / 2 + (p[1] - st.c[1]) * k * S; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); });
+  x.fill('evenodd');
+  const d = x.getImageData(0, 0, N, N).data, m = new Uint8Array(N * N);
+  let n = 0, mx = 0, my = 0;
+  for (let i = 0; i < m.length; i++) { m[i] = d[i * 4 + 3] > 127; if (m[i]) { n++; mx += i % N; my += (i / N) | 0; } }
+  mx /= n || 1; my /= n || 1;
+  let xx = 0, yy = 0, xy = 0;
+  for (let i = 0; i < m.length; i++) if (m[i]) { const X = i % N - mx, Y = ((i / N) | 0) - my; xx += X * X; yy += Y * Y; xy += X * Y; }
+  // вытянутость и наклон фигуры (по моментам инерции)
+  const tr = (xx + yy) / 2, df = Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy);
+  const el = Math.sqrt((tr + df) / Math.max(1e-6, tr - df)), ang = .5 * Math.atan2(2 * xy, xx - yy);
+  return (shapeSigs[cc] = { m, el, ang });
+}
+// насколько две формы непохожи: 0 — одинаковые
+function shapeDist(a, b) {
+  let I = 0, U = 0; for (let i = 0; i < a.m.length; i++) { if (a.m[i] && b.m[i]) I++; if (a.m[i] || b.m[i]) U++; }
+  const iou = U ? I / U : 0;
+  let da = Math.abs(a.ang - b.ang); da = Math.min(da, Math.PI - da);
+  const stretch = Math.min(1, (Math.min(a.el, b.el) - 1) / 1.2);   // наклон важен только у вытянутых фигур
+  return (1 - iou) + .6 * Math.abs(Math.log(a.el / b.el)) + .5 * da * stretch;
+}
+// Варианты для «Страны по контуру»: самые похожие по форме, с бонусом своему континенту (для Европы — побольше)
+function similarShapes(cc, n) {
+  const me = Q.D && shapeSig(Q.D, cc);
+  if (!me) return null;
+  const cont = C.region(cc);
+  const lbl = countryName(cc);
+  const scored = Q.all.filter(c => c !== cc && countryName(c) !== lbl).map(c => {
+    const sg = shapeSig(Q.D, c); if (!sg) return null;
+    const same = C.region(c).some(r => cont.includes(r));
+    return [c, shapeDist(me, sg) - (same ? (cont.includes('Европа') ? .15 : .08) : 0)];
+  }).filter(Boolean).sort((a, b) => a[1] - b[1]).map(v => v[0]);
+  // малышам — похожие, но не самые-самые; остальным — из самых похожих
+  const band = Q.diff === 'kids' ? scored.slice(2, 9) : Q.diff === 'easy' ? scored.slice(0, 7) : Q.diff === 'normal' ? scored.slice(0, 5) : scored.slice(0, 4);
+  return shuffle(band).slice(0, n);
+}
+
 function pickOptions(cc) {
+  if (Q.kind === 'shape') { const o = similarShapes(cc, Q.diff === 'kids' ? 2 : 3); if (o && o.length) return shuffle([cc, ...o]); }
   const label = c => Q.kind !== 'capital' ? countryName(c) : C.capitals[c];
   const ok = c => c !== cc && C.capitals[c] && label(c) !== label(cc);
   const take = (list, n) => shuffle(list.filter(ok)).slice(0, n);
