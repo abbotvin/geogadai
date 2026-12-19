@@ -682,4 +682,14 @@ body.zooming { overflow: hidden; }
 .enc-country { padding-bottom: 40px; }
 /* Тёмная тема: инвертируем страницу, а фото, флаги и холсты возвращаем как были */
 html.dark { filter: invert(1) hue-rotate(180deg); background: #fff; }
+/* после инверсии светло-серое становится почти чёрным, а жёлтое — коричневым: поэтому фоны в тёмной теме — серые */
+html.dark { --y0: #f1f2ef; --y2: #dde2d6; }
+html.dark .hero, html.dark .final-top { background: #e3e6df; }
+html.dark .top, html.dark .modes, html.dark .foot { background: #eceeea; color: #151515; }
+html.dark .mode-card { background: #dfe3da; }
+html.dark .rules { background: #d9dfd0; }
+html.dark .modes h2, html.dark .logo span { color: #4c8c00; }
+html.dark .logo { color: #151515; }
 html.dark img, html.dark video, html.dark iframe, html.dark canvas { filter: invert(1) hue-rotate(180deg); }
+html.dark .top .btn, html.dark .top .icon-btn:not([aria-pressed="true"]) { color: #151515; background: rgba(0,0,0,.08); }
+html.dark .top .badge:not(.on) { color: #5b4300; background: rgba(0,0,0,.06); }

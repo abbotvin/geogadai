@@ -972,7 +972,7 @@ function renderQDiffs() {
   const AD = { kids: 'Кенгуру, панда, коала, жираф, тигр…', easy: 'Плюс утконос, капибара, комодский варан, як…', normal: 'Окапи, квокка, аксолотль, сайгак, долгопят…', hard: 'Редкие: гелада, нарвал, зубр, викунья, саола…', extreme: 'Самые редкие, и названия животного не будет' };
   const HOD = { kids: 'Праздник Весны, Хэллоуин, Масленица, Холи…', easy: 'Плюс Сонгкран, Томатина, Навруз, Наадам…', normal: 'Чхусок, Обон, Синтерклас, Фальяс, Инти Райми…', hard: 'Ночь Бёрнса, Тимкат, Понгал, Джанкану…', extreme: 'Самые редкие праздники со всего мира' };
   const ITD = { kids: 'Балалайка, волынка, ситар, укулеле, диджериду…', easy: 'Плюс кото, эрху, джембе, банджо, табла…', normal: 'Кора, чаранго, дудук, домбра, морин хуур…', hard: 'Кантеле, никельхарпа, ханг, цимбалы…', extreme: 'Самые редкие инструменты, без названия' };
-  const MOD = { kids: 'Рубль, доллар, евро, иена, юань — с названием', easy: 'Плюс франк, злотый, реал, гривна — с названием', normal: 'Кроны, тенге, лира, рэнд — без названия', hard: 'Вона, бат, шекель, дирхам — без названия', extreme: 'Тугрик, драм, лари, соль — без названия' };
+  const MOD = { kids: 'Рубль, доллар, евро, иена, юань — с названием', easy: 'Плюс франк, злотый, реал, гривна, старые марка и лира — с названием', normal: 'Кроны, тенге, лира, рэнд — без названия', hard: 'Вона, бат, шекель, дирхам — без названия', extreme: 'Ариари, кина, сомони, гурд и ещё сотня — без названия' };
   const FMD = { kids: 'Гагарин, Эйнштейн, Моцарт, Пеле, Месси…', easy: 'Плюс Чаплин, Колумб, Мандела, Боб Марли…', normal: 'Нобель, Гауди, Амундсен, Хокусай…', hard: 'Сибелиус, Седжон, Авиценна, Тенцинг…', extreme: 'Самые сложные' };
   const BTD = { kids: 'Пирамиды, Тадж-Махал, Фудзи, Гранд-Каньон, лаванда…', easy: 'Плюс Санторини, Хоббитон, Каппадокия, Мачу-Пикчу…', normal: 'Хальштат, Метеоры, Чефчауэн, Шоколадные холмы…', hard: 'Сан-Марино, Плитвице, Иссык-Куль, Регистан…', extreme: 'Самые неожиданные виды: Радужная гора, сеноты, Чарын…' };
   const CLD = cfg.clothWhat === 'typ'
@@ -2516,8 +2516,10 @@ async function answerMQ(timeUp) {
   const item = MQ.cur, k = mqK(), g = MQ.guess;
   const z = k.zone(item);
   // светлые «исторические» страны пород рисуются, но в цель не засчитываются
-  const layered = ['dog', 'sweet', 'animal', 'holiday', 'art', 'cloth', 'instr', 'money', 'famous'].includes(MQ.kind);
-  const zs = layered ? { states: Object.fromEntries(Object.entries(z.states).filter(([, w]) => w >= .5)), areas: z.areas } : z;
+  const layered = ['dog', 'sweet', 'animal', 'holiday', 'art', 'cloth'].includes(MQ.kind);
+  // инструменты, деньги и люди: правильные страны просто зелёные, без слоёв
+  const flat = ['instr', 'money', 'famous'].includes(MQ.kind);
+  const zs = layered || flat ? { states: Object.fromEntries(Object.entries(z.states).filter(([, w]) => w >= .5)), areas: z.areas } : z;
   const res = g ? langDistance(D, g, zs) : { km: Infinity, near: null };
   const km = res.km;
   let pts = g ? Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 1000)) : 0;
@@ -2530,7 +2532,7 @@ async function answerMQ(timeUp) {
   pts += bonus;
   MQ.score += pts; sfxPts(pts, g ? km : Infinity);
   MQ.results.push({ item, name: item.name, pts, km: g ? km : null, tr, dogOk: MQ.dogOk });
-  const bb = layered ? drawLangLayers(D, z, mqLayer, 1) : drawZone(D, z, '#4c8c00');
+  const bb = layered ? drawLangLayers(D, z, mqLayer, 1) : drawZone(D, flat ? zs : z, '#4c8c00');
   const LEG = { dog: ['родина', 'где вывели'], sweet: ['чей бренд сейчас', 'где придумали'], animal: ['встречается', 'больше всего'], holiday: ['тоже отмечают', 'главное место'], art: ['где создана', 'страна автора'], cloth: ['тоже так ходят', 'чей наряд'], instr: ['тоже играют', 'родина'], money: ['тоже ходит', 'чьи деньги'], famous: ['', 'родина'] }[MQ.kind];
   if (LEG) { $('#mqLegend').firstElementChild.textContent = LEG[0]; $('#mqLegend').lastElementChild.textContent = LEG[1]; }
   $('#mqLegend').hidden = !layered;
