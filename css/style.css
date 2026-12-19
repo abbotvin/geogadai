@@ -693,3 +693,9 @@ html.dark .logo { color: #151515; }
 html.dark img, html.dark video, html.dark iframe, html.dark canvas { filter: invert(1) hue-rotate(180deg); }
 html.dark .top .btn, html.dark .top .icon-btn:not([aria-pressed="true"]) { color: #151515; background: rgba(0,0,0,.08); }
 html.dark .top .badge:not(.on) { color: #5b4300; background: rgba(0,0,0,.06); }
+
+/* кнопка «Не грузится? Пропустить» */
+.prob-btn { position: fixed; left: 14px; bottom: 14px; z-index: 900; border: 0; border-radius: 99px; padding: 8px 14px; font: 700 13px var(--ff); background: rgba(29,58,0,.88); color: #fff; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); opacity: .85; }
+.prob-btn:hover, .prob-btn:focus-visible { opacity: 1; background: var(--g9); }
+.prob-btn.on-pano { bottom: 34px; }
+@media (max-width: 700px) { .prob-btn { font-size: 12px; padding: 6px 11px; left: 8px; bottom: 8px; } .prob-btn.on-pano { bottom: 30px; } }

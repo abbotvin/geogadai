@@ -2323,7 +2323,8 @@ async function startMQ(kind) {
   MQ.clothWhat = cfg.clothWhat;
   const lv = MQ_LEVELS[MQ.diff] || [0, 1, 2, 3];
   MQ.streetPano = false;   // только фото типичных домов, без панорам
-  const pool = regionPool(mqK().data().filter(x => lv.includes(x.lvl) && (kind !== 'street' || (MQ.streetPano ? x.pts.length : x.vars.length))), x => mqK().zone(x));
+  let pool = regionPool(mqK().data().filter(x => lv.includes(x.lvl) && (kind !== 'street' || (MQ.streetPano ? x.pts.length : x.vars.length))), x => mqK().zone(x));
+  { const bad = probBad(kind), ok = pool.filter(x => !bad.includes(x.id)); if (ok.length >= 5) pool = ok; }
   const key = 'mqSeen_' + kind + (kind === 'art' ? MQ.artWhat : kind === 'cloth' ? MQ.clothWhat : '') + '_' + MQ.diff;
   let seen = LS.get(key, []);
   let fresh = pool.filter(x => !seen.includes(x.id));
@@ -4561,4 +4562,106 @@ $('#encSearch').addEventListener('input', e => { ENC.q = e.target.value; ENC.cc 
 $('#encShowAll').addEventListener('change', e => { ENC.all = e.target.checked; renderEnc(); });
 $('#encConts').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) { ENC.cont = b.dataset.c; ENC.cc = null; renderEnc(); } });
 $('#encList').addEventListener('click', e => { const b = e.target.closest('[data-cc]'); if (b) { ENC.cc = b.dataset.cc; renderEnc(); window.scrollTo(0, 0); } });
+
+/* ================== Кнопка «Проблема? Пропустить» ================== */
+// Ошибки последних минут — чтобы понять, что сломалось
+const PROB_ERRS = [];
+window.addEventListener('error', e => { PROB_ERRS.push({ t: Date.now(), m: String(e.message || 'ошибка') }); });
+window.addEventListener('unhandledrejection', e => { PROB_ERRS.push({ t: Date.now(), m: String(e.reason && e.reason.message || e.reason || 'ошибка') }); });
+let probTaskT = Date.now();
+const probScreen = () => ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'fa', 'circles'].find(id => !$('#' + id).hidden);
+// Что не так с текущим заданием
+function probDiagnose(id) {
+  const scr = $('#' + id);
+  if (!navigator.onLine) return { why: 'net', text: 'Пропал интернет — проверь подключение.' };
+  if (!window.L && id !== 'quiz' && id !== 'fa') return { why: 'map', text: 'Не загрузилась библиотека карты.' };
+  const imgs = $$('img', scr).filter(im => im.offsetParent !== null && im.getAttribute('src'));
+  if (imgs.some(im => im.complete && !im.naturalWidth)) return { why: 'photo', text: 'Фото не загрузилось.' };
+  if (id === 'mq' && !$('#mqPhotoNote').hidden) return { why: 'photo', text: 'Фото для этого задания не нашлось.' };
+  if (id === 'mq' && !$('#mq .mq-photo').hidden && $('#mqPano').hidden && !$('#mqPhoto').getAttribute('src')) return { why: 'slow', text: 'Фото ещё не пришло.' };
+  if (imgs.some(im => !im.complete)) return { why: 'slow', text: 'Фото грузится слишком долго.' };
+  const errs = PROB_ERRS.filter(e => e.t >= Math.max(probTaskT, Date.now() - 120000));
+  if (errs.length) return { why: 'bug', text: 'В игре случилась ошибка: ' + errs[errs.length - 1].m.slice(0, 80) };
+  return { why: 'none', text: 'Явных проблем не видно.' };
+}
+// Плохие задания запоминаем, чтобы больше не попадались
+function probRemember(kind, id, why) {
+  const log = LS.get('probLog', []);
+  log.push({ t: Date.now(), kind, id, why });
+  LS.set('probLog', log.slice(-60));
+  if (why === 'photo' || why === 'bug') {
+    const bad = LS.get('badItems', {});
+    bad[kind] = [...new Set([...(bad[kind] || []), id])];
+    LS.set('badItems', bad);
+  }
+}
+const probBad = kind => LS.get('badItems', {})[kind] || [];
+// Пропуск задания: не засчитывается, на его место встаёт другое
+const PROB_SKIP = {
+  mq: () => {
+    if (!$('#mqRes').hidden) { $('#mqNext').click(); return 'next'; }
+    const i = MQ.idx % MQ.list.length; const it = MQ.list[i];
+    clearInterval(MQ.timer); MQ.list.splice(i, 1); MQ.idx--; nextMQ();
+    return { kind: MQ.kind, id: it && it.id };
+  },
+  lang: () => {
+    if (!$('#lRes').hidden) { $('#lNext').click(); return 'next'; }
+    const i = LG.idx % LG.list.length; const it = LG.list[i];
+    clearInterval(LG.timer); if (LG.list.length > 1) LG.list.splice(i, 1); LG.idx--; nextLang();
+    return { kind: 'lang', id: it && it.id };
+  },
+  quiz: () => {
+    if (!$('#qNext').hidden) { $('#qNext').click(); return 'next'; }
+    const i = Q.idx % Q.order.length; const cc = Q.order[i];
+    clearInterval(Q.timer); if (Q.order.length > 1) Q.order.splice(i, 1); Q.idx--; nextQ();
+    return { kind: Q.kind, id: cc };
+  },
+  circles: () => {
+    if (!$('#cRes').hidden) { $('#cNext').click(); return 'next'; }
+    const id = CG.list[CG.idx]; clearInterval(CG.timer); CG.list.splice(CG.idx, 1); CG.idx--; nextCircle();
+    return { kind: 'circle', id };
+  },
+  draw: () => {
+    if (!$('#dNext').hidden) { $('#dNext').click(); return 'next'; }
+    const i = DR.idx % DR.list.length, cc = DR.list[i];
+    if (DR.list.length > 1) DR.list.splice(i, 1); DR.idx--; nextDraw();
+    return { kind: 'draw' + DR.what, id: cc };
+  },
+  size: () => {
+    if (!$('#zNext').hidden) { $('#zNext').click(); return 'next'; }
+    const i = SZ.idx % SZ.list.length, cc = SZ.list[i];
+    if (SZ.list.length > 1) SZ.list.splice(i, 1); SZ.idx--; nextSize();
+    return { kind: 'size', id: String(cc && cc.cc || cc) };
+  },
+  game: () => {
+    if (S.busy) return 'wait';
+    clearInterval(S.timer); S.idx--; nextRound();
+    return { kind: 'pano', id: S.loc ? `${(+S.loc.lat).toFixed(3)},${(+S.loc.lng).toFixed(3)}` : '' };
+  },
+  fa: () => {
+    // во «Всех флагах» заданий нет по одному — перезагружаем флаги, которые не открылись
+    let n = 0;
+    $$('#faGrid img').forEach(im => { if (im.complete && !im.naturalWidth) { n++; const u = im.getAttribute('src').replace(/[?&]r=\d+$/, ''); im.src = u + (u.includes('?') ? '&' : '?') + 'r=' + Date.now(); } });
+    return { kind: 'fa', id: '', reload: n };
+  },
+};
+async function probSkip() {
+  const id = probScreen(); if (!id) return;
+  let d = probDiagnose(id);
+  let r;
+  try { r = PROB_SKIP[id](); } catch (e) { console.error(e); toast('Не получилось пропустить — попробуй выйти и начать заново.'); return; }
+  probTaskT = Date.now();
+  // фото нет из-за того, что Википедия тут закрыта (артефакт) — само задание не виновато
+  if ((d.why === 'photo' || d.why === 'slow') && !(await Promise.race([wikiReachable(), new Promise(res => setTimeout(() => res(true), 2500))]))) d = { why: 'wiki', text: 'Википедия здесь недоступна, поэтому фото не показываются (на сайте они работают).' };
+  if (r === 'wait') { toast('Ещё ищу место — подожди пару секунд и нажми снова, если не загрузится.'); return; }
+  if (r === 'next') { toast(d.why === 'none' ? 'Ответ уже засчитан — перехожу дальше.' : d.text + ' Перехожу дальше.'); return; }
+  if (r && r.id !== undefined) probRemember(r.kind, r.id, d.why);
+  if (id === 'fa') { toast(r.reload ? `${d.text} Перезагружаю флаги: ${r.reload}.` : 'Все флаги на месте. Если что-то не так — прокрути страницу или начни заново.'); return; }
+  toast(d.why === 'none' ? 'Явных проблем не видно — просто пропускаю это задание.' : d.text + (d.why === 'photo' || d.why === 'bug' ? ' Пропускаю, оно больше не попадётся.' : ' Пропускаю это задание.'));
+}
+$('#probBtn').addEventListener('click', probSkip);
+// следим, на каком экране игрок, — кнопка только в играх
+let probLast = undefined;
+new MutationObserver(() => { const id = probScreen() || null; if (id === probLast) return; probLast = id; probTaskT = Date.now(); const pb = $('#probBtn'); pb.hidden = !id; pb.classList.toggle('on-pano', id === 'game'); })
+  .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 }
