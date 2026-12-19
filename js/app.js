@@ -1596,14 +1596,16 @@ function langDistance(D, g, z) {
   return { km: best, near };
 }
 // Красивые слои: страны закрашены по доле говорящих, поверх — тепловая карта по городам
+// Кольцо без скачка через линию перемены дат (Чукотка, Фиджи): долготы идут непрерывно
+const unwrapLL = r => { let prev = null, off = 0; return r.map(([x, y]) => { if (prev !== null) { const d = x + off - prev; if (d > 180) off -= 360; else if (d < -180) off += 360; } prev = x + off; return [y, x + off]; }); };
 const shareColor = sh => sh >= .7 ? '#ff7a45' : sh >= .4 ? '#ffa552' : sh >= .2 ? '#ffc76b' : '#ffe39a';
-function drawLangLayers(D, z) {
+function drawLangLayers(D, z, layer = lLayer, areaW = 0) {
   const bb = L.latLngBounds([]);
   const polys = D.polys.filter(p => pc(p) && z.states[pc(p)] !== undefined);
   for (const p of polys) {
     const sh = z.states[pc(p)];
-    const latlngs = p.rings.map(r => r.map(([x, y]) => [y, x]));
-    const poly = L.polygon(latlngs, { color: '#c2410c', weight: 1, opacity: .7, fillColor: shareColor(sh), fillOpacity: .25 + sh * .35, interactive: false }).addTo(lLayer);
+    const latlngs = p.rings.map(unwrapLL);
+    const poly = L.polygon(latlngs, { color: '#c2410c', weight: 1, opacity: .7, fillColor: shareColor(sh), fillOpacity: .25 + sh * .35, interactive: false }).addTo(layer);
     // для огромных стран с островами (США, Франция) берём только крупные куски
     if (Math.abs(p.bbox[2] - p.bbox[0]) * Math.abs(p.bbox[3] - p.bbox[1]) > 0.5) bb.extend(poly.getBounds());
   }
@@ -1611,7 +1613,7 @@ function drawLangLayers(D, z) {
   // Области малых народов — мягкое пятно, к центру краснее
   for (const [lat, lng, r] of z.areas) {
     [1, .8, .6, .4, .22].forEach((f, i) => {
-      L.circle([lat, lng], { radius: r * f * 1000, stroke: false, fillColor: ['#ffe39a', '#ffc76b', '#ffa552', '#ff7a45', '#e2483d'][i], fillOpacity: .28, interactive: false }).addTo(lLayer);
+      L.circle([lat, lng], { radius: r * f * 1000, stroke: false, fillColor: ['#ffe39a', '#ffc76b', '#ffa552', '#ff7a45', '#e2483d'][i], fillOpacity: .28, interactive: false }).addTo(layer);
     });
     bb.extend(L.latLng(lat, lng).toBounds(r * 2000));
     for (let k = 0; k < 24; k++) {
@@ -1624,12 +1626,12 @@ function drawLangLayers(D, z) {
   for (const c of D.cities) {
     let w = 0;
     if (z.states[c.cc] !== undefined) w = z.states[c.cc];
-    else if (z.areas.some(([lat, lng, r]) => K.dist(lat, lng, c.lat, c.lng) <= r)) w = .8;
+    if ((areaW || w === 0) && z.areas.some(([lat, lng, r]) => K.dist(lat, lng, c.lat, c.lng) <= r)) w = Math.max(w, areaW || .8);
     if (w) heat.push([c.lat, c.lng, w * Math.min(1, Math.sqrt(c.pop / 3e6))]);
   }
   if (L.heatLayer && heat.length) {
     L.heatLayer(heat, { radius: 22, blur: 18, minOpacity: .25, max: .6, maxZoom: 7,
-      gradient: { .2: '#ffe680', .45: '#ffb347', .7: '#ff6a3d', 1: '#c0121c' } }).addTo(lLayer);
+      gradient: { .2: '#ffe680', .45: '#ffb347', .7: '#ff6a3d', 1: '#c0121c' } }).addTo(layer);
   }
   return bb;
 }
@@ -2032,7 +2034,14 @@ MQ_KINDS.dog = {
   ask: 'Что это за порода?',
   help: 'Выбери породу. Потом откроется карта — отметишь, где её вывели.',
   placeholder: '',
-  zone: d => ({ states: Object.fromEntries(d.cc.split(' ').map(c => [c, 1])), areas: [] }),
+  zone: d => {
+    // Слои: родина породы — ярко, соседние «исторические» страны — светлее, место выведения — красное пятно
+    const h = (window.DOG_HOME || {})[d.id] || {};
+    const states = {};
+    (h.x || '').split(' ').filter(Boolean).forEach(c => { states[c] = .3; });
+    d.cc.split(' ').forEach((c, i) => { states[c] = i ? .55 : .75; });
+    return { states, areas: h.a || [] };
+  },
   photo: d => d.wiki,
   cap: () => '',
 };
@@ -2120,6 +2129,7 @@ function nextMQ() {
   LS.set(MQ.key, [...new Set([...LS.get(MQ.key, []), item.id])]);
   MQ.guess = null; MQ.locked = false; MQ.hint = false;
   mqLayer.clearLayers();
+  $('#mqLegend').hidden = true;
   if (mqPin) { mqPin.remove(); mqPin = null; }
   mqmap.setView([20, 15], 2);
   $('#mqProgLbl').textContent = k.progLbl;
@@ -2240,7 +2250,7 @@ function fruitText(f, text) {
 function drawZone(D, z, color) {
   const bb = L.latLngBounds([]);
   for (const p of D.polys.filter(p => pc(p) && z.states[pc(p)] !== undefined)) {
-    const poly = L.polygon(p.rings.map(r => r.map(([x, y]) => [y, x])), { color, weight: 1.5, opacity: .9, fillColor: color, fillOpacity: .35, interactive: false }).addTo(mqLayer);
+    const poly = L.polygon(p.rings.map(unwrapLL), { color, weight: 1.5, opacity: .9, fillColor: color, fillOpacity: .35, interactive: false }).addTo(mqLayer);
     if (Math.abs(p.bbox[2] - p.bbox[0]) * Math.abs(p.bbox[3] - p.bbox[1]) > 0.5) bb.extend(poly.getBounds());
   }
   for (const [lat, lng, r] of z.areas) {
@@ -2259,7 +2269,9 @@ async function answerMQ(timeUp) {
   try { D = await loadCircData(); } catch (e) { MQ.locked = false; $('#mqGo').disabled = !MQ.guess; toast('Карта стран не загрузилась. Попробуй ещё раз.'); return; }
   const item = MQ.cur, k = mqK(), g = MQ.guess;
   const z = k.zone(item);
-  const res = g ? langDistance(D, g, z) : { km: Infinity, near: null };
+  // светлые «исторические» страны пород рисуются, но в цель не засчитываются
+  const zs = MQ.kind === 'dog' ? { states: Object.fromEntries(Object.entries(z.states).filter(([, w]) => w >= .5)), areas: z.areas } : z;
+  const res = g ? langDistance(D, g, zs) : { km: Infinity, near: null };
   const km = res.km;
   let pts = g ? Math.round(km === 0 ? 5000 : 5000 * Math.exp(-km / 1000)) : 0;
   if (MQ.kind === 'dog') { if (MQ.stage === 1) { MQ.stage = 2; MQ.dogOk = false; } pts = Math.round(pts * .6) + (MQ.dogOk ? 2000 : 0); }
@@ -2271,7 +2283,8 @@ async function answerMQ(timeUp) {
   pts += bonus;
   MQ.score += pts;
   MQ.results.push({ item, name: item.name, pts, km: g ? km : null, tr, dogOk: MQ.dogOk });
-  const bb = drawZone(D, z, '#4c8c00');
+  const bb = MQ.kind === 'dog' ? drawLangLayers(D, z, mqLayer, 1) : drawZone(D, z, '#4c8c00');
+  $('#mqLegend').hidden = MQ.kind !== 'dog';
   if (g && res.near && km > 0) L.polyline([g, res.near], { color: '#1d3a00', weight: 2, dashArray: '6 6', interactive: false }).addTo(mqLayer);
   if (g) bb.extend(g);
   if (bb.isValid()) mqmap.flyToBounds(bb.pad(.15), { ...mqPad(), duration: .6, maxZoom: 6 });
