@@ -4547,13 +4547,13 @@ function nextTop() {
   TP.locked = false; TP.mode = cfg.topMode;
   TP.found = new Map();       // место → что ответил игрок
   TP.half = new Set();        // «по местам»: страна есть в топе, но не на этом месте
-  TP.slot = 0; TP.lives = 3; TP.tried = new Set();
+  TP.slot = 0; TP.lastInp = null; TP.lives = 3; TP.tried = new Set();
   $('#tProg').textContent = `${TP.idx + 1} / ${isFinite(tpLimit()) ? Math.min(tpLimit(), TP.list.length) : '∞'}`;
   $('#tScore').textContent = fmtInt(TP.score);
   $('#tTitle').textContent = x.q;
   const what = x.t === 'c' ? 'страну' : x.t === 'cap' ? 'столицу' : 'город';
   const n = x.items.length;
-  $('#tHow').textContent = TP.mode === 'place' ? `Впиши, кто на каком месте: сначала №1, потом №2… Каждый ответ проверяется сразу.`
+  $('#tHow').textContent = TP.mode === 'place' ? `Впиши, кто на каком месте, — в любое окошко. Каждый ответ проверяется сразу.`
     : TP.mode === 'any' ? `Пиши любую ${what} из топа — игра скажет, на каком она месте. Ошибиться можно 3 раза.`
     : `Впиши все ${n} — в любом порядке, потом нажми «Проверить».`;
   $('#tAnyRow').hidden = TP.mode !== 'any';
@@ -4563,12 +4563,12 @@ function nextTop() {
   $('#tSlots').classList.toggle('ranked', TP.mode !== 'all');
   $('#tSlots').innerHTML = x.items.map((_, i) => TP.mode === 'any'
     ? `<div class="t-slot t-fixed" data-i="${i}"><span class="t-n">${i + 1}</span><span class="t-val">?</span><b class="t-mark"></b></div>`
-    : `<label class="t-slot" data-i="${i}"><span class="t-n">${i + 1}</span><input type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" data-i="${i}" aria-label="${TP.mode === 'place' ? 'Место ' + (i + 1) : 'Ответ ' + (i + 1)}"${TP.mode === 'place' && i ? ' disabled' : ''}${ph}><b class="t-mark"></b></label>`).join('');
+    : `<label class="t-slot" data-i="${i}"><span class="t-n">${i + 1}</span><input type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" data-i="${i}" aria-label="${TP.mode === 'place' ? 'Место ' + (i + 1) : 'Ответ ' + (i + 1)}"${ph}><b class="t-mark"></b></label>`).join('');
   $('#tRes').hidden = true; $('#tNext').hidden = true; $('#tGo').hidden = false; $('#tGiveUp').hidden = false;
   $('#tGo').textContent = TP.mode === 'all' ? 'Проверить всё' : 'Проверить';
   $('#tGiveUp').textContent = TP.mode === 'place' ? 'Не знаю' : TP.mode === 'any' ? 'Сдаюсь' : 'Не знаю больше';
   topLives();
-  $('#tAny').value = '';
+  $('#tAny').value = ''; $('#tAny').disabled = false;
   setTimeout(() => { const f = TP.mode === 'any' ? $('#tAny') : $('#tSlots input'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus(); }, 50);
 }
 const topLives = () => { $('#tLives').textContent = '❤'.repeat(TP.lives) + '🤍'.repeat(3 - TP.lives); };
@@ -4579,7 +4579,12 @@ const ordinal = k => `${k + 1}-м месте`;
 
 // «по местам»: проверяем текущее место и переходим к следующему
 function topCheckPlace(skip) {
-  const x = TP.cur, i = TP.slot, sl = slotEl(i), inp = sl.querySelector('input'), mark = sl.querySelector('.t-mark');
+  const x = TP.cur;
+  // проверяем место, где стоит курсор (или первое ещё не проверенное)
+  const open = $$('#tSlots input').filter(el => !el.disabled);
+  if (!open.length) { topFinish(); return; }
+  const act = document.activeElement, focused = open.includes(act) ? act : open.includes(TP.lastInp) ? TP.lastInp : open[0];
+  const i = +focused.dataset.i, sl = slotEl(i), inp = focused, mark = sl.querySelector('.t-mark');
   const v = skip ? '' : inp.value.trim();
   if (!skip && !v) { inp.focus(); return; }
   inp.disabled = true;
@@ -4591,8 +4596,11 @@ function topCheckPlace(skip) {
     else { sl.classList.add('bad'); mark.textContent = 'нет в топе'; topSay(`❌ «${esc(v)}» нет в этом топе`, 'bad'); }
   }
   TP.slot++;
-  if (TP.slot >= x.items.length) { topFinish(); return; }
-  const nx = slotEl(TP.slot).querySelector('input'); nx.disabled = false; nx.focus();
+  const left = $$('#tSlots input').filter(el => !el.disabled);
+  if (!left.length) { topFinish(); return; }
+  // дальше — следующее непроверенное место после этого
+  const nx = left.find(el => +el.dataset.i > i) || left[0];
+  TP.lastInp = nx; nx.focus();
 }
 
 // «любые»: игра говорит, на каком месте
@@ -4676,6 +4684,7 @@ $('#tSlots').addEventListener('keydown', e => {
   const all = $$('#tSlots input'), i = all.indexOf(e.target);
   if (i < all.length - 1) all[i + 1].focus(); else $('#tGo').focus();
 });
+$('#tSlots').addEventListener('focusin', e => { if (e.target.matches('input')) TP.lastInp = e.target; });
 $('#tAny').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); answerTop(); } });
 $('#tGo').addEventListener('click', () => answerTop());
 $('#tGiveUp').addEventListener('click', () => answerTop(true));

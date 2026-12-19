@@ -788,3 +788,8 @@ html.dark .f-opt { border-color: #c9cfc2; }
 .t-fixed .t-val img { width: 28px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; }
 .t-fixed .t-mark { width: auto; padding: 0; }
 .t-list li.half { background: #fff4d1; }
+
+.t-btns { margin: 0 0 8px; }
+.t-card .t-btns .btn { padding: 12px 22px; }
+.t-slot input { cursor: text; }
+.t-slot.ok input, .t-slot.bad input, .t-slot.half input { cursor: default; }
