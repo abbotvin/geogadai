@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=1797700284">
+<link rel="stylesheet" href="css/style.css?v=1797701725">
 </head>
 <body>
 
@@ -42,6 +42,7 @@
             <button class="btn big outline" data-mode="size" type="button">Размер страны</button>
             <button class="btn big outline" data-mode="circles" type="button">Сколько в круге?</button>
             <button class="btn big outline" data-mode="facts" type="button">Факты</button>
+            <button class="btn big outline" data-mode="top" type="button">Топ</button>
             <button class="btn big cat-btn" data-cat="flags" aria-expanded="false" type="button">🚩 Флаги и столицы <span class="cat-n">4</span></button>
             <button class="btn big cat-btn" data-cat="contour" aria-expanded="false" type="button">🗺️ Угадай по контуру <span class="cat-n">2</span></button>
             <button class="btn big cat-btn" data-cat="guess" aria-expanded="false" type="button">🌍 Угадай страну или народ <span class="cat-n">17</span></button>
@@ -51,7 +52,7 @@
             <div class="cat-panel" id="cat-contour" hidden><button class="btn outline sub" data-mode="standard" data-kind="shape" type="button">Страна по контуру</button><button class="btn outline sub" data-mode="draw" type="button">Нарисуй страну</button></div>
             <div class="cat-panel" id="cat-guess" hidden><button class="btn outline sub" data-mode="standard" data-kind="lang" type="button">Место по языку</button><button class="btn outline sub" data-mode="standard" data-kind="dog" type="button">Угадай породу</button><button class="btn outline sub" data-mode="standard" data-kind="car" type="button">Страна марки</button><button class="btn outline sub" data-mode="standard" data-kind="sweet" type="button">Страна по сладости</button><button class="btn outline sub" data-mode="standard" data-kind="shape" type="button">Страна по контуру</button><button class="btn outline sub" data-mode="standard" data-kind="fruit" type="button">Экзотический фрукт</button><button class="btn outline sub" data-mode="standard" data-kind="animal" type="button">Страна по животному</button><button class="btn outline sub" data-mode="standard" data-kind="holiday" type="button">Страна по празднику</button><button class="btn outline sub" data-mode="standard" data-kind="street" type="button">Страна по улице</button><button class="btn outline sub" data-mode="standard" data-kind="art" type="button">Картины и книги</button><button class="btn outline sub" data-mode="standard" data-kind="beauty" type="button">Страна по красоте</button><button class="btn outline sub" data-mode="standard" data-kind="famous" type="button">Знаменитые люди</button><button class="btn outline sub" data-mode="standard" data-kind="instr" type="button">Страна по инструменту</button><button class="btn outline sub" data-mode="standard" data-kind="money" type="button">Страна по деньгам</button><button class="btn outline sub" data-mode="standard" data-kind="cloth" type="button">Страна по одежде</button><button class="btn outline sub" data-mode="standard" data-kind="people" type="button">Народы мира</button><button class="btn outline sub" data-mode="standard" data-kind="food" type="button">Страна по еде</button></div>
           <ul class="facts">
-            <li><b>27</b> режимов</li>
+            <li><b>28</b> режимов</li>
             <li><b>2:30</b> на раунд</li>
             <li><b>5</b> подсказок на игру</li>
             <li><b>5000</b> очков максимум</li>
@@ -95,7 +96,7 @@
 
     <div class="modes">
       <div class="wrap">
-        <h2>Двадцать семь способов играть</h2>
+        <h2>Двадцать восемь способов играть</h2>
         <h3 class="cat-h">Отдельные режимы</h3>
         <div class="mode-grid four">
           <article class="mode-card">
@@ -127,6 +128,12 @@
             <h3>Факты</h3>
             <p>Четыре факта о странах, городах и достопримечательностях. Где-то три правды и одна ложь, где-то наоборот — найди ту одну или те три.</p>
             <button class="btn yellow" data-mode="facts" type="button">Играть</button>
+          </article>
+          <article class="mode-card">
+            <div class="mode-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffd23f"/><rect x="12" y="26" width="7" height="10" rx="1.5" fill="#1d3a00"/><rect x="20.5" y="16" width="7" height="20" rx="1.5" fill="#1d3a00"/><rect x="29" y="21" width="7" height="15" rx="1.5" fill="#1d3a00"/></svg></div>
+            <h3>Топ</h3>
+            <p>«Топ-10 самых больших стран», «самые северные столицы», «где делают больше всего вина»… Впиши всех, кто входит в топ, — и узнай сами числа.</p>
+            <button class="btn yellow" data-mode="top" type="button">Играть</button>
           </article>
         </div>
         <h3 class="cat-h">🚩 Флаги и столицы</h3>
@@ -897,6 +904,46 @@
     </div>
   </section>
 
+  <!-- ТОП -->
+  <section class="screen quiz" id="top" hidden>
+    <div class="wrap narrow">
+      <div class="q-top">
+        <div><small>Топ</small><b id="tProg">1 / 5</b></div>
+        <div><small>Очки</small><b id="tScore">0</b></div>
+        <button class="chip dark" id="tQuit" type="button">Закончить</button>
+      </div>
+      <div id="tPlay">
+        <div class="q-card t-card">
+          <h2 class="t-title" id="tTitle"></h2>
+          <p class="t-how" id="tHow"></p>
+          <div class="t-slots" id="tSlots"></div>
+          <div class="d-res" id="tRes" hidden>
+            <h3 class="c-res-title" id="tTier"></h3>
+            <p class="d-sim" id="tSim"></p>
+            <ol class="t-list" id="tList"></ol>
+          </div>
+          <div class="t-btns">
+            <button class="btn green" id="tGo" type="button">Проверить</button>
+            <button class="btn outline-dark" id="tGiveUp" type="button">Не знаю больше</button>
+          </div>
+        </div>
+        <button class="btn big yellow wide" id="tNext" type="button" hidden>Дальше</button>
+      </div>
+      <div id="tEnd" hidden>
+        <div class="q-card">
+          <p class="q-ask" id="tEndSub">Итог</p>
+          <h2 class="q-total"><span id="tEndScore">0</span> <small>очков</small></h2>
+          <p id="tEndVerdict"></p>
+        </div>
+        <ul class="q-mistakes" id="tEndList"></ul>
+        <div class="hero-btns">
+          <button class="btn yellow" id="tAgain" type="button">Ещё раз</button>
+          <button class="btn outline-dark" data-go="home" type="button">Меню</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ВСЕ ФЛАГИ -->
   <section class="screen quiz fa" id="fa" hidden>
     <div class="wrap">
@@ -1036,7 +1083,8 @@
   </form>
 </dialog>
 
-<button class="prob-btn" id="probBtn" type="button" hidden title="Если фото не загрузилось или что-то сломалось — задание пропустится и не засчитается">⚠️ Не грузится? Пропустить</button>
+<div class="live-bar" id="liveBar"><label class="live-diff" id="liveDiffWrap" hidden><span>Сложность</span><select id="liveDiff" aria-label="Сложность со следующего задания"></select></label>
+<button class="prob-btn" id="probBtn" type="button" hidden title="Если фото не загрузилось или что-то сломалось — задание пропустится и не засчитается">⚠️ Не грузится? Пропустить</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <div class="zoom" id="zoom" hidden>
@@ -1054,34 +1102,35 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="js/config.js?v=1797700284"></script>
-<script src="js/data.js?v=1797700284"></script>
-<script src="js/countries.js?v=1797700284"></script>
-  <script src="js/circles.js?v=1797700284"></script>
-  <script src="js/langs.js?v=1797700284"></script>
-  <script src="js/langmore.js?v=1797700284"></script>
-  <script src="js/dogs.js?v=1797700284"></script>
-  <script src="js/sweets.js?v=1797700284"></script>
-  <script src="js/animals.js?v=1797700284"></script>
-  <script src="js/holidays.js?v=1797700284"></script>
-  <script src="js/art.js?v=1797700284"></script>
-  <script src="js/clothdraw.js?v=1797700284"></script>
-  <script src="js/clothes.js?v=1797700284"></script>
-  <script src="js/beauty.js?v=1797700284"></script>
-  <script src="js/instruments.js?v=1797700284"></script>
-  <script src="js/money.js?v=1797700284"></script>
-  <script src="js/famous.js?v=1797700284"></script>
-  <script src="js/flagfacts.js?v=1797700284"></script>
-  <script src="js/streets.js?v=1797700284"></script>
-  <script src="js/foods.js?v=1797700284"></script>
-  <script src="js/peoples.js?v=1797700284"></script>
-  <script src="js/cars.js?v=1797700284"></script>
-  <script src="js/fruits.js?v=1797700284"></script>
-  <script src="js/langwords.js?v=1797700284"></script>
-  <script src="js/langextra.js?v=1797700284"></script>
-  <script src="js/more.js?v=1797700284"></script>
-  <script src="js/facts.js?v=1797700284"></script>
-  <script src="js/trivia.js?v=1797700284"></script>
-<script src="js/app.js?v=1797700284"></script>
+<script src="js/config.js?v=1797701725"></script>
+<script src="js/data.js?v=1797701725"></script>
+<script src="js/countries.js?v=1797701725"></script>
+  <script src="js/circles.js?v=1797701725"></script>
+  <script src="js/langs.js?v=1797701725"></script>
+  <script src="js/langmore.js?v=1797701725"></script>
+  <script src="js/dogs.js?v=1797701725"></script>
+  <script src="js/sweets.js?v=1797701725"></script>
+  <script src="js/animals.js?v=1797701725"></script>
+  <script src="js/holidays.js?v=1797701725"></script>
+  <script src="js/art.js?v=1797701725"></script>
+  <script src="js/clothdraw.js?v=1797701725"></script>
+  <script src="js/clothes.js?v=1797701725"></script>
+  <script src="js/beauty.js?v=1797701725"></script>
+  <script src="js/instruments.js?v=1797701725"></script>
+  <script src="js/money.js?v=1797701725"></script>
+  <script src="js/famous.js?v=1797701725"></script>
+  <script src="js/flagfacts.js?v=1797701725"></script>
+  <script src="js/streets.js?v=1797701725"></script>
+  <script src="js/foods.js?v=1797701725"></script>
+  <script src="js/peoples.js?v=1797701725"></script>
+  <script src="js/cars.js?v=1797701725"></script>
+  <script src="js/fruits.js?v=1797701725"></script>
+  <script src="js/langwords.js?v=1797701725"></script>
+  <script src="js/langextra.js?v=1797701725"></script>
+  <script src="js/more.js?v=1797701725"></script>
+  <script src="js/tops.js?v=1797701725"></script>
+  <script src="js/facts.js?v=1797701725"></script>
+  <script src="js/trivia.js?v=1797701725"></script>
+<script src="js/app.js?v=1797701725"></script>
 </body>
 </html>

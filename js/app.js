@@ -494,7 +494,7 @@ function refreshSetup() {
   $('#peekRow').hidden = cfg.drawMode !== 'peek';
   $('#drawRelRow').hidden = S.mode !== 'draw';
   $('#factBlock').hidden = S.mode !== 'facts';
-  $('#unlimT').closest('.toggle').hidden = drawM || S.mode === 'size' || S.mode === 'facts';
+  $('#unlimT').closest('.toggle').hidden = drawM || S.mode === 'size' || S.mode === 'facts' || S.mode === 'top';
   const faM = S.mode === 'flagall' || S.mode === 'capall';
   $('#faBlock').hidden = !faM;
   $('#unlimR').closest('.toggle').hidden = faM;
@@ -511,6 +511,17 @@ function refreshSetup() {
     $('#startBtn').textContent = 'Начать';
     return;
   }
+  if (S.mode === 'top') {
+    $('#setupTitle').textContent = 'Топ';
+    $('#setupSub').textContent = 'Тебе дадут задание вроде «Топ-10 самых больших стран мира». Впиши в слоты все страны или города, которые входят в этот топ, — в любом порядке. Карты нет. После ответа увидишь весь топ по местам и сами числа.';
+    ['#kindBlock', '#diffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock', '#clothWhatBlock', '#drawWhatBlock', '#faBlock'].forEach(x => { $(x).hidden = true; });
+    $('#qDiffBlock').hidden = false; renderQDiffs();
+    $('#unlimR').closest('.toggle').hidden = false;
+    $('#unlimRTitle').textContent = 'Безлимит топов';
+    $('#unlimRHint').textContent = 'Обычно — 5 топов';
+    $('#startBtn').textContent = 'Начать';
+    return;
+  }
   if (S.mode === 'facts') {
     $('#setupTitle').textContent = 'Факты';
     $('#setupSub').textContent = 'Четыре факта о странах, городах и достопримечательностях. Выбери, какой будет набор — три правды и одна ложь или три лжи и одна правда — и что ищешь: ту одну или те три. После ответа увидишь, где правда, а где ложь, и как на самом деле.';
@@ -521,6 +532,7 @@ function refreshSetup() {
     const t3 = cfg.factSet === 't3';
     $('#factPickOne').textContent = t3 ? 'Ту самую ложь' : 'Ту самую правду';
     $('#factPickThree').textContent = t3 ? 'Все 3 правды' : 'Все 3 лжи';
+    $('#qDiffBlock').hidden = false; renderQDiffs();
     $('#unlimR').closest('.toggle').hidden = false;
     $('#unlimRTitle').textContent = 'Безлимит вопросов';
     $('#unlimRHint').textContent = 'Обычно — 10 вопросов';
@@ -1012,7 +1024,9 @@ function renderQDiffs() {
   const DWD = { kids: 'Самые известные страны, мягкая оценка', easy: 'Известные страны', normal: 'Страны средней известности', hard: 'Малоизвестные страны, строже оценка', extreme: 'Самые малоизвестные, очень строгая оценка' };
   const DWF = { kids: 'Известные флаги; в палитре только нужные цвета', easy: 'Известные флаги; в палитре нужные цвета и пара лишних', normal: 'Флаги средней известности, все цвета', hard: 'Малоизвестные флаги, строже оценка', extreme: 'Самые малоизвестные флаги, очень строгая оценка' };
   const ZD = { kids: 'Известные страны, разница в размере заметная', easy: 'Известные страны и подсказка с числом', normal: 'Страны средней известности', hard: 'Малоизвестные; вторая страна повёрнута, без числа', extreme: 'Похожие по размеру, повёрнуты, без числа' };
-  const MD = S.mode === 'flagdraw' ? DWF : S.mode === 'draw' ? DWD : S.mode === 'size' ? ZD : null;
+  const FTD = { kids: 'Самые известные факты, ложь заметная', easy: 'Известные факты', normal: 'Факты посложнее', hard: 'Для знатоков, ложь похожа на правду', extreme: 'Самые хитрые факты' };
+  const TPD = { kids: 'Самые большие страны, самые населённые…', easy: 'Маленькие страны Европы, туризм, экономика…', normal: 'Площади континентов, северные столицы, небоскрёбы…', hard: 'Нефть, вино, чай, автомобили…', extreme: 'Места с 11-го по 20-е, ЮНЕСКО и самое сложное' };
+  const MD = S.mode === 'flagdraw' ? DWF : S.mode === 'draw' ? DWD : S.mode === 'size' ? ZD : S.mode === 'facts' ? FTD : S.mode === 'top' ? TPD : null;
   $('#qDiffGrid').innerHTML = QDIFFS.map(d => ({ ...d, desc: MD ? MD[d.id] : cfg.kind === 'lang' ? LD[d.id] : cfg.kind === 'fruit' ? FD[d.id] : cfg.kind === 'car' ? CD[d.id] : cfg.kind === 'people' ? PD[d.id] : cfg.kind === 'food' ? ED[d.id] : cfg.kind === 'street' ? SD[d.id] : cfg.kind === 'dog' ? GD[d.id] : cfg.kind === 'sweet' ? WD[d.id] : cfg.kind === 'animal' ? AD[d.id] : cfg.kind === 'holiday' ? HOD[d.id] : cfg.kind === 'art' ? PTD[d.id] : cfg.kind === 'cloth' ? CLD[d.id] : cfg.kind === 'beauty' ? BTD[d.id] : cfg.kind === 'instr' ? ITD[d.id] : cfg.kind === 'money' ? MOD[d.id] : cfg.kind === 'famous' ? FMD[d.id] : cfg.kind === 'shape' ? HD[d.id] : d.desc })).map(d => `
     <label class="diff"><input type="radio" name="qdiff" value="${d.id}" ${d.id === cfg.qDiff ? 'checked' : ''}>
       <span class="stars" aria-hidden="true">${'●'.repeat(d.lvl)}${'○'.repeat(5 - d.lvl)}</span>
@@ -1277,6 +1291,14 @@ function pickOptions(cc) {
   return shuffle([cc, ...others]);
 }
 
+function quizRelist() {
+  const LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [2, 3] }[Q.diff] || [0, 1, 2, 3];
+  const region = Q.region_all;
+  let pool = region.filter(cc => LEVELS.includes(tierOf(cc)));
+  for (let d = 1; pool.length < 6 && d <= 3; d++) pool = pool.concat(region.filter(cc => !pool.includes(cc) && LEVELS.some(l => Math.abs(tierOf(cc) - l) === d)));
+  if (pool.length >= 4) Q.pool = pool;
+  Q.order = relist(Q.order, Q.idx, shuffle(Q.pool));
+}
 function nextQ() {
   clearInterval(Q.timer);
   Q.idx++;
@@ -1571,9 +1593,8 @@ let lmap, lLayer, lPin;
 const lLimit = () => cfg.unlimR ? Infinity : 10;
 const LANG_LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [3, 4] };
 
-function startLang() {
+function langMakeList() {
   const all = window.LANGS || [];
-  LG.diff = cfg.qDiff;
   const lv = LANG_LEVELS[LG.diff] || [0, 1, 2, 3, 4];
   // Языки не повторяются, пока не пройдены все языки этой сложности
   const key = 'langSeen_' + LG.diff;
@@ -1581,8 +1602,13 @@ function startLang() {
   let seen = LS.get(key, []);
   let fresh = pool.filter(l => !seen.includes(l.id));
   if (fresh.length < Math.min(10, pool.length)) { seen = []; fresh = pool; LS.set(key, []); }
-  LG.list = shuffle(fresh).concat(shuffle(pool.filter(l => !fresh.includes(l))));
+  const list = shuffle(fresh).concat(shuffle(pool.filter(l => !fresh.includes(l))));
   LG.key = key;
+  return list;
+}
+function startLang() {
+  LG.diff = cfg.qDiff;
+  LG.list = langMakeList();
   LG.idx = -1; LG.score = 0; LG.results = []; LG.streak = 0; LG.best = 0; LG.newWords = 0;
   show('lang');
   if (!lmap) {
@@ -2341,33 +2367,40 @@ function regionPool(pool, zoneOf) {
   toast(`В части света «${regionLabel(reg)}» на этой сложности почти ничего нет — играем по всему миру.`);
   return pool;
 }
-async function startMQ(kind) {
-  // для улиц нужно знать заранее, откроются ли панорамы Google
-  MQ.kind = kind;
-  MQ.diff = cfg.qDiff;
-  MQ.artWhat = cfg.artWhat;
-  MQ.clothWhat = cfg.clothWhat;
+// список заданий для текущей сложности (нужен и при смене сложности посреди игры)
+function mqMakeList(keep) {
+  const kind = MQ.kind;
   const lv = MQ_LEVELS[MQ.diff] || [0, 1, 2, 3];
-  MQ.streetPano = false;   // только фото типичных домов, без панорам
   let pool = regionPool(mqK().data().filter(x => lv.includes(x.lvl) && (kind !== 'street' || (MQ.streetPano ? x.pts.length : x.vars.length))), x => mqK().zone(x));
   { const bad = probBad(kind), ok = pool.filter(x => !bad.includes(x.id)); if (ok.length >= 5) pool = ok; }
   const key = 'mqSeen_' + kind + (kind === 'art' ? MQ.artWhat : kind === 'cloth' ? MQ.clothWhat : '') + '_' + MQ.diff;
   let seen = LS.get(key, []);
   let fresh = pool.filter(x => !seen.includes(x.id));
   if (fresh.length < Math.min(10, pool.length)) { fresh = pool; LS.set(key, []); }
-  MQ.list = shuffle(fresh).concat(shuffle(pool.filter(x => !fresh.includes(x))));
-  if (kind === 'sweet') MQ.list = sweetOrder(fresh, MQ.diff).concat(sweetOrder(pool.filter(x => !fresh.includes(x)), MQ.diff));
+  let list = shuffle(fresh).concat(shuffle(pool.filter(x => !fresh.includes(x))));
+  if (kind === 'sweet') list = sweetOrder(fresh, MQ.diff).concat(sweetOrder(pool.filter(x => !fresh.includes(x)), MQ.diff));
   MQ.key = key;
   // у каждой страны 3 города — в каждой новой игре берём следующий
   if (kind === 'street') {
     const turn = LS.get('streetTurn', {});
-    MQ.list.forEach(s => {
+    list.forEach(s => {
+      if (keep && keep.has(s.id)) return;   // уже показанные города не трогаем
       const list = MQ.streetPano ? s.pts : s.vars, i = (turn[s.cc] || 0) % list.length;
       if (MQ.streetPano) { s.pt = list[i]; s.var = null; s.shown = { cap: list[i][2] }; } else { s.pt = null; s.var = s.shown = list[i]; }
       s.name = countryName(s.cc); turn[s.cc] = i + 1;
     });
     LS.set('streetTurn', turn);
   }
+  return list;
+}
+async function startMQ(kind) {
+  // для улиц нужно знать заранее, откроются ли панорамы Google
+  MQ.kind = kind;
+  MQ.diff = cfg.qDiff;
+  MQ.artWhat = cfg.artWhat;
+  MQ.clothWhat = cfg.clothWhat;
+  MQ.streetPano = false;   // только фото типичных домов, без панорам
+  MQ.list = mqMakeList();
   MQ.idx = -1; MQ.score = 0; MQ.results = []; MQ.usedPhotos = [];
   show('mq');
   if (!mqmap) {
@@ -3336,6 +3369,7 @@ $('#startBtn').addEventListener('click', () => {
   else if (S.mode === 'draw' || S.mode === 'flagdraw') { startDraw(); }
   else if (S.mode === 'size') { startSize(); }
   else if (S.mode === 'facts') { startFacts(); }
+  else if (S.mode === 'top') { startTop(); }
   else if (S.mode === 'flagall' || S.mode === 'capall') { startFA(); }
   else if (cfg.kind === 'lang') { startLang(); }
   else if (MQ_KINDS[cfg.kind]) { startMQ(cfg.kind); }
@@ -3668,19 +3702,22 @@ async function startDraw() {
   $('#dAsk').textContent = 'Загружаем…'; $('#dName').textContent = '';
   let D; try { D = await loadCircData(); } catch { toast('Карта стран не загрузилась. Обнови страницу.'); return; }
   DR.D = D;
-  const lv = DZ_LEVELS[DR.diff] || [0, 1, 2, 3];
-  let pool = dzCountries().filter(cc => lv.includes(fameOf(cc)));
-  if (DR.what === 'shape') pool = pool.filter(cc => shapeSize(D, cc) >= 1.2);
   DR.rel = DR.what === 'shape' && cfg.drawRel === 'rel';
   DR.pairs = {};
   if (DR.rel) {
     // для каждой страны — сосед-ориентир по общей границе
     try { DR.nb = DR.nb || await drawNeighbors(); } catch { toast('Не загрузились границы стран. Обнови страницу.'); return; }
-    pool = pool.filter(cc => { const a = relAnchor(D, cc); if (a) DR.pairs[cc] = a; return !!a; });
   }
-  DR.key = 'drawSeen_' + DR.what + (DR.rel ? 'rel' : '') + '_' + DR.diff;
-  DR.list = dzPick(DR.key, pool, 5);
+  DR.list = drawMakeList();
   nextDraw();
+}
+function drawMakeList() {
+  const D = DR.D, lv = DZ_LEVELS[DR.diff] || [0, 1, 2, 3];
+  let pool = dzCountries().filter(cc => lv.includes(fameOf(cc)));
+  if (DR.what === 'shape') pool = pool.filter(cc => shapeSize(D, cc) >= 1.2);
+  if (DR.rel) pool = pool.filter(cc => { const a = DR.pairs[cc] || relAnchor(D, cc); if (a) DR.pairs[cc] = a; return !!a; });
+  DR.key = 'drawSeen_' + DR.what + (DR.rel ? 'rel' : '') + '_' + DR.diff;
+  return dzPick(DR.key, pool, 5);
 }
 
 function dCanvasSetup(w, h) {
@@ -4199,14 +4236,17 @@ async function startSize() {
   $('#zEnd').hidden = true; $('#zPlay').hidden = false; $('#zAsk').textContent = 'Загружаем…';
   let D; try { D = await loadCircData(); } catch { toast('Карта стран не загрузилась. Обнови страницу.'); return; }
   SZ.D = D;
-  const lv = DZ_LEVELS[SZ.diff] || [0, 1, 2, 3];
+  SZ.list = sizeMakeList();
+  SZ.area = {};
+  nextSize();
+}
+function sizeMakeList() {
+  const D = SZ.D, lv = DZ_LEVELS[SZ.diff] || [0, 1, 2, 3];
   const ok = cc => shapeSize(D, cc) >= .25;
   SZ.pool = dzCountries().filter(cc => lv.includes(fameOf(cc)) && ok(cc));
   SZ.refs = dzCountries().filter(cc => fameOf(cc) <= (SZ.diff === 'kids' || SZ.diff === 'easy' ? 0 : 1) && ok(cc));
   SZ.key = 'sizeSeen_' + SZ.diff;
-  SZ.list = dzPick(SZ.key, SZ.pool, 10);
-  SZ.area = {};
-  nextSize();
+  return dzPick(SZ.key, SZ.pool, 10);
 }
 const zArea = cc => SZ.area[cc] ??= countryGeom(SZ.D, cc, .002, 3);
 
@@ -4308,18 +4348,65 @@ $('#zNext').addEventListener('click', nextSize);
 $('#zAgain').addEventListener('click', startSize);
 $('#zQuit').addEventListener('click', endSize);
 
+/* ================== Сложность во время игры ================== */
+// уже сыгранные задания оставляем, а дальше — задания новой сложности
+function relist(list, idx, fresh, key = x => (x && x.id !== undefined ? x.id : x)) {
+  const played = list.slice(0, Math.max(0, Math.min(idx + 1, list.length)));
+  const seen = new Set(played.map(key));
+  const rest = fresh.filter(x => !seen.has(key(x)));
+  return played.concat(rest.length ? rest : fresh);
+}
+const LIVE_SCREENS = ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'facts', 'top'];
+const LIVE_REDIFF = {
+  quiz: v => { Q.diff = v; quizRelist(); },
+  mq: v => { MQ.diff = v; MQ.list = relist(MQ.list, MQ.idx, mqMakeList(new Set(MQ.list.slice(0, MQ.idx + 1).map(x => x.id)))); },
+  lang: v => { LG.diff = v; LG.list = relist(LG.list, LG.idx, langMakeList()); },
+  draw: v => { DR.diff = v; if (DR.D) DR.list = relist(DR.list, DR.idx, drawMakeList()); },
+  size: v => { SZ.diff = v; if (SZ.D) SZ.list = relist(SZ.list, SZ.idx, sizeMakeList()); },
+  facts: v => { FT.diff = v; ftMakePool(); const done = FT.list.slice(0, FT.pos), used = new Set(done.map(f => f.i)); FT.list = done.concat(shuffle(FT.pool.filter(f => !used.has(f.i)))); },
+  top: v => { TP.diff = v; TP.list = relist(TP.list, TP.idx, topMakeList()); },
+};
+function liveDiffShow(id) {
+  const wrap = $('#liveDiffWrap'), sel = $('#liveDiff');
+  const ok = id && LIVE_SCREENS.includes(id) && !(id === 'game' && (S.preset || S.mode === 'friend'));
+  wrap.hidden = !ok;
+  if (!ok) return;
+  const pano = id === 'game';
+  const list = pano ? DIFFS : QDIFFS, cur = pano ? cfg.diff : cfg.qDiff;
+  if (sel.dataset.kind === (pano ? 'p' : 'q') && sel.value === cur) return;
+  sel.dataset.kind = pano ? 'p' : 'q';
+  sel.innerHTML = list.map(d => `<option value="${d.id}"${d.id === cur ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
+}
+$('#liveDiff').addEventListener('change', e => {
+  const id = probScreen(), v = e.target.value;
+  if (id === 'game') { cfg.diff = v; LS.set('diff', v); }
+  else { cfg.qDiff = v; LS.set('qDiff', v); try { LIVE_REDIFF[id] && LIVE_REDIFF[id](v); } catch (err) { console.error(err); } }
+  const name = ((id === 'game' ? DIFFS : QDIFFS).find(d => d.id === v) || {}).name || v;
+  toast(`Сложность «${name}» — со следующего ${id === 'game' ? 'раунда' : 'задания'}`);
+  e.target.blur();
+});
+
 /* ================== Факты: три правды и ложь ================== */
 const FT = { idx: -1, score: 0, results: [], cur: null, locked: true, sel: new Set() };
 const ftLimit = () => cfg.unlimR ? Infinity : 10;
 const FT_TOPIC = { c: 'Страны', t: 'Города', p: 'Места и природа' };
 
+const FT_LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [3] };
+const ftAll = () => FT.all || (FT.all = (window.FACTS || []).map((f, i) => ({ i, topic: f[0], t: f[1], f: f[2], lvl: f[3] ?? 1 })));
+function ftMakePool() {
+  const lv = FT_LEVELS[FT.diff] || [0, 1, 2, 3];
+  const topic = ftAll().filter(f => FT.topic === 'all' || f.topic === FT.topic);
+  let pool = topic.filter(f => lv.includes(f.lvl));
+  // в узкой теме фактов нужной сложности может не хватить — добавляем соседние уровни
+  for (let d = 1; pool.length < 12 && d <= 3; d++) pool = pool.concat(topic.filter(f => !pool.includes(f) && lv.some(l => Math.abs(f.lvl - l) === d)));
+  FT.pool = pool;
+  FT.key = 'factSeen_' + FT.topic + '_' + FT.diff;
+}
 function startFacts() {
-  const all = (window.FACTS || []).map((f, i) => ({ i, topic: f[0], t: f[1], f: f[2] }));
-  FT.pool = all.filter(f => cfg.factTopic === 'all' || f.topic === cfg.factTopic);
-  FT.set = cfg.factSet; FT.pick = cfg.factPick; FT.topic = cfg.factTopic;
-  FT.key = 'factSeen_' + FT.topic;
+  FT.set = cfg.factSet; FT.pick = cfg.factPick; FT.topic = cfg.factTopic; FT.diff = cfg.qDiff;
+  ftMakePool();
   // порядок фактов без повторов, пока не пройдёшь все
-  FT.list = dzPick(FT.key, FT.pool.map(f => f.i), 4 * 10).map(i => all[i]);
+  FT.list = dzPick(FT.key, FT.pool.map(f => f.i), 4 * 10).map(i => ftAll()[i]);
   FT.pos = 0; FT.idx = -1; FT.score = 0; FT.results = [];
   show('facts');
   $('#fEnd').hidden = true; $('#fPlay').hidden = false;
@@ -4390,7 +4477,7 @@ function answerFacts() {
 function endFacts() {
   FT.locked = true;
   $('#fPlay').hidden = true; $('#fEnd').hidden = false;
-  $('#fEndSub').textContent = 'Факты · ' + (FT.set === 't3' ? '3 правды и 1 ложь' : '3 лжи и 1 правда') + (FT.topic !== 'all' ? ' · ' + FT_TOPIC[FT.topic] : '');
+  $('#fEndSub').textContent = 'Факты · ' + (FT.set === 't3' ? '3 правды и 1 ложь' : '3 лжи и 1 правда') + (FT.topic !== 'all' ? ' · ' + FT_TOPIC[FT.topic] : '') + ' · ' + ((QDIFFS.find(d => d.id === FT.diff) || {}).name || '');
   $('#fEndScore').textContent = fmtInt(FT.score);
   const n = FT.results.length, good = FT.results.filter(r => r.ok).length;
   $('#fEndVerdict').textContent = !n ? 'Ни одного ответа.' : `Верно — ${good} из ${n}. ` + (good / n > .8 ? 'Тебя не обманешь!' : good / n > .5 ? 'Хорошо разбираешься в мире.' : 'Мир полон сюрпризов — попробуй ещё.');
@@ -4407,6 +4494,108 @@ $('#fGo').addEventListener('click', answerFacts);
 $('#fNext').addEventListener('click', nextFacts);
 $('#fAgain').addEventListener('click', startFacts);
 $('#fQuit').addEventListener('click', endFacts);
+
+/* ================== Топ: назови всех из топа ================== */
+const TP = { idx: -1, score: 0, results: [], cur: null, locked: true, diff: 'normal' };
+const TP_LEVELS = { kids: [0], easy: [0, 1], normal: [1, 2], hard: [2, 3], extreme: [3, 4] };
+const tpLimit = () => cfg.unlimR ? Infinity : 5;
+const tpAll = () => TP.all || (TP.all = (window.TOPS || []).map((x, i) => ({ ...x, id: i })));
+function topMakeList() {
+  const lv = TP_LEVELS[TP.diff] || [0, 1, 2, 3, 4];
+  let pool = tpAll().filter(x => lv.includes(x.lvl));
+  if (pool.length < 3) pool = tpAll();
+  TP.key = 'topSeen_' + TP.diff;
+  return dzPick(TP.key, pool.map(x => x.id), 5).map(i => tpAll()[i]);
+}
+// все допустимые написания ответа
+function topNames(t, it) {
+  const [a, , ...extra] = it;
+  let list;
+  if (t === 'c') {
+    list = [countryName(a), ...(T.aliases[a] || [])];
+    try { list.push(new Intl.DisplayNames(['ru'], { type: 'region' }).of(a.toUpperCase())); } catch (e) { /* нет Intl */ }
+  } else if (t === 'cap') {
+    const cap = C.capitals[a]; list = [cap, ...(T.aliases[cap] || [])];
+  } else list = a.split('|');
+  return list.concat(t === 'city' ? extra.slice(1) : extra).filter(Boolean);
+}
+const topLabel = (t, it) => it.find(v => typeof v === 'string' && v[0] === '=')?.slice(1) || (t === 'c' ? countryName(it[0]) : t === 'cap' ? C.capitals[it[0]] : it[0].split('|')[0]);
+const topFlag = (t, it) => t === 'city' ? it[2] : it[0];
+function topMatch(text, t, it) {
+  const v = norm(text); if (!v) return false;
+  return topNames(t, it).some(a => { const n = norm(a); if (n === v) return true; const d = lev(v, n); return (n.length > 5 && d <= 1) || (n.length > 9 && d <= 2); });
+}
+
+function startTop() {
+  TP.diff = cfg.qDiff;
+  TP.list = topMakeList();
+  TP.idx = -1; TP.score = 0; TP.results = [];
+  show('top');
+  $('#tEnd').hidden = true; $('#tPlay').hidden = false;
+  nextTop();
+}
+
+function nextTop() {
+  TP.idx++;
+  if (TP.idx >= Math.min(tpLimit(), isFinite(tpLimit()) ? TP.list.length : Infinity)) { endTop(); return; }
+  const x = TP.cur = TP.list[TP.idx % TP.list.length];
+  TP.locked = false;
+  $('#tProg').textContent = `${TP.idx + 1} / ${isFinite(tpLimit()) ? Math.min(tpLimit(), TP.list.length) : '∞'}`;
+  $('#tScore').textContent = fmtInt(TP.score);
+  $('#tTitle').textContent = x.q;
+  const what = x.t === 'c' ? 'страны' : x.t === 'cap' ? 'столицы' : 'города';
+  $('#tHow').textContent = `Впиши ${what} — в любом порядке. Всего мест: ${x.items.length}.`;
+  $('#tSlots').innerHTML = x.items.map((_, i) => `<label class="t-slot"><span class="t-n">${i + 1}</span><input type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" data-i="${i}" aria-label="Ответ ${i + 1}"><b class="t-mark"></b></label>`).join('');
+  $('#tRes').hidden = true; $('#tNext').hidden = true; $('#tGo').hidden = false; $('#tGiveUp').hidden = false;
+  setTimeout(() => { const f = $('#tSlots input'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus(); }, 50);
+}
+
+function answerTop() {
+  if (TP.locked) return;
+  TP.locked = true;
+  const x = TP.cur, found = new Set();
+  $$('#tSlots .t-slot').forEach(sl => {
+    const inp = sl.querySelector('input'), mark = sl.querySelector('.t-mark'), v = inp.value.trim();
+    inp.disabled = true;
+    if (!v) { sl.classList.add('empty'); return; }
+    const k = x.items.findIndex((it, j) => !found.has(j) && topMatch(v, x.t, it));
+    if (k >= 0) { found.add(k); sl.classList.add('ok'); mark.textContent = `№${k + 1} · ${x.items[k][1]}`; }
+    else { sl.classList.add('bad'); mark.textContent = x.items.some(it => topMatch(v, x.t, it)) ? 'уже было' : 'нет в топе'; }
+  });
+  const n = x.items.length, pts = Math.round(5000 * found.size / n);
+  TP.score += pts;
+  TP.results.push({ x, found: found.size, n, pts });
+  dzSeen(TP.key, x.id);
+  $('#tTier').textContent = found.size === n ? 'Весь топ!' : found.size >= n * .6 ? 'Отлично!' : found.size ? 'Неплохо' : 'Мимо';
+  $('#tTier').className = 'c-res-title ' + (found.size === n ? 'ok' : found.size >= n * .6 ? 'near' : found.size ? 'far' : 'bad');
+  $('#tSim').innerHTML = `Угадано <b>${found.size} из ${n}</b> · +${fmtInt(pts)} очков`;
+  $('#tList').innerHTML = x.items.map((it, k) => `<li class="${found.has(k) ? 'hit' : ''}"><span class="t-rank">${k + 1}</span><img src="${flagSrc(topFlag(x.t, it))}" alt=""><b>${esc(topLabel(x.t, it))}</b><small>${esc(it[1])}</small></li>`).join('');
+  $('#tRes').hidden = false; $('#tGo').hidden = true; $('#tGiveUp').hidden = true; $('#tNext').hidden = false;
+  $('#tScore').textContent = fmtInt(TP.score);
+  if (typeof sfx === 'function') sfx(found.size >= n * .6 ? 'ok' : found.size ? 'mid' : 'bad');
+}
+
+function endTop() {
+  TP.locked = true;
+  $('#tPlay').hidden = true; $('#tEnd').hidden = false;
+  $('#tEndSub').textContent = 'Топ · ' + ((QDIFFS.find(d => d.id === TP.diff) || {}).name || '');
+  $('#tEndScore').textContent = fmtInt(TP.score);
+  const all = TP.results.reduce((a, r) => a + r.n, 0), got = TP.results.reduce((a, r) => a + r.found, 0);
+  $('#tEndVerdict').textContent = !TP.results.length ? 'Ни одного топа.' : `Угадано ${got} из ${all}. ` + (got / all > .8 ? 'Ходячий справочник!' : got / all > .5 ? 'Отлично знаешь мир.' : 'Теперь ты знаешь чуть больше — попробуй ещё.');
+  $('#tEndList').innerHTML = TP.results.map(r => `<li><span><b>${esc(r.x.q)}</b><small>Угадано ${r.found} из ${r.n} · ${fmtInt(r.pts)} очков</small></span></li>`).join('');
+}
+
+$('#tSlots').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('input')) return;
+  e.preventDefault();
+  const all = $$('#tSlots input'), i = all.indexOf(e.target);
+  if (i < all.length - 1) all[i + 1].focus(); else $('#tGo').focus();
+});
+$('#tGo').addEventListener('click', answerTop);
+$('#tGiveUp').addEventListener('click', answerTop);
+$('#tNext').addEventListener('click', nextTop);
+$('#tAgain').addEventListener('click', startTop);
+$('#tQuit').addEventListener('click', () => { if (!TP.locked) answerTop(); endTop(); });
 
 /* ================== Все флаги ================== */
 const FA_CONTS = ['Европа', 'Азия', 'Африка', 'Северная Америка', 'Южная Америка', 'Океания'];
@@ -4797,7 +4986,7 @@ const PROB_ERRS = [];
 window.addEventListener('error', e => { PROB_ERRS.push({ t: Date.now(), m: String(e.message || 'ошибка') }); });
 window.addEventListener('unhandledrejection', e => { PROB_ERRS.push({ t: Date.now(), m: String(e.reason && e.reason.message || e.reason || 'ошибка') }); });
 let probTaskT = Date.now();
-const probScreen = () => ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'fa', 'circles', 'facts'].find(id => !$('#' + id).hidden);
+const probScreen = () => ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'fa', 'circles', 'facts', 'top'].find(id => !$('#' + id).hidden);
 // Что не так с текущим заданием
 function probDiagnose(id) {
   const scr = $('#' + id);
@@ -4861,6 +5050,11 @@ const PROB_SKIP = {
     if (SZ.list.length > 1) SZ.list.splice(i, 1); SZ.idx--; nextSize();
     return { kind: 'size', id: String(cc && cc.cc || cc) };
   },
+  top: () => {
+    if (!$('#tNext').hidden) { $('#tNext').click(); return 'next'; }
+    TP.idx--; if (TP.list.length > 1) TP.list.splice(TP.idx + 1, 1); nextTop();
+    return { kind: 'top', id: '' };
+  },
   facts: () => {
     if (!$('#fNext').hidden) { $('#fNext').click(); return 'next'; }
     FT.idx--; nextFacts();
@@ -4895,6 +5089,6 @@ async function probSkip() {
 $('#probBtn').addEventListener('click', probSkip);
 // следим, на каком экране игрок, — кнопка только в играх
 let probLast = undefined;
-new MutationObserver(() => { const id = probScreen() || null; if (id === probLast) return; probLast = id; probTaskT = Date.now(); const pb = $('#probBtn'); pb.hidden = !id; pb.classList.toggle('on-pano', id === 'game'); })
+new MutationObserver(() => { const id = probScreen() || null; liveDiffShow(id); if (id === probLast) return; probLast = id; probTaskT = Date.now(); const pb = $('#probBtn'); pb.hidden = !id; $('#liveBar').classList.toggle('on-pano', id === 'game'); })
   .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 }
