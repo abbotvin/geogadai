@@ -767,3 +767,24 @@ html.dark .f-opt { border-color: #c9cfc2; }
 .t-list li img { width: 32px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
 .t-list .t-rank { font: 800 15px var(--ff); color: var(--g7); text-align: center; }
 .t-list small { opacity: .75; text-align: right; }
+
+/* Топ: мгновенная проверка */
+#setup .seg.three span { white-space: normal; line-height: 1.2; }
+.t-any { display: flex; gap: 10px; align-items: center; margin: 0 0 8px; }
+.t-any[hidden] { display: none; }
+.t-any input { flex: 1; min-width: 0; font: 700 18px var(--ff); padding: 12px 14px; border-radius: 14px; border: 3px solid var(--g5); outline: none; }
+.t-lives { font-size: 18px; letter-spacing: 2px; white-space: nowrap; }
+.t-say { min-height: 22px; text-align: center; font-weight: 700; margin: 0 0 10px; }
+.t-say.ok { color: var(--g7); }
+.t-say.half { color: #b07800; }
+.t-say.bad { color: var(--red); }
+.t-slots.ranked { grid-template-columns: 1fr; }
+.t-slot input:disabled { color: var(--ink); -webkit-text-fill-color: var(--ink); opacity: 1; }
+.t-slot.half { background: #fff4d1; border-color: #e0b000; }
+.t-slot.half .t-mark { color: #a06d00; }
+.t-fixed { min-height: 44px; }
+.t-fixed .t-val { flex: 1; font: 700 17px var(--ff); color: #9aa58c; display: flex; align-items: center; gap: 8px; }
+.t-fixed.ok .t-val { color: var(--ink); }
+.t-fixed .t-val img { width: 28px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; }
+.t-fixed .t-mark { width: auto; padding: 0; }
+.t-list li.half { background: #fff4d1; }

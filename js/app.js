@@ -153,7 +153,8 @@ const cfg = {
   artWhat: LS.get('artWhat', 'paint'),
   factSet: LS.get('factSet', 't3'),     // «Факты»: t3 — 3 правды и 1 ложь, l3 — 3 лжи и 1 правда
   factPick: LS.get('factPick', 'one'),  // one — найти ту одну, three — отметить те три
-  factTopic: LS.get('factTopic', 'all'), // all | c — страны | t — города | p — места и природа
+  factTopic: LS.get('factTopic', 'all'),
+  topMode: LS.get('topMode', 'place'),   // «Топ»: place — по местам, any — любые (игра скажет место), all — все сразу // all | c — страны | t — города | p — места и природа
   clothWhat: LS.get('clothWhat', 'nat'),
   faConts: LS.get('faConts', ['world']), // «Все флаги»: world или список континентов
   faMin: LS.get('faMin', 15),            // «Все флаги»: минут на всю игру (от 4) // «Страна по картине»: paint — картины, book — книги
@@ -494,6 +495,7 @@ function refreshSetup() {
   $('#peekRow').hidden = cfg.drawMode !== 'peek';
   $('#drawRelRow').hidden = S.mode !== 'draw';
   $('#factBlock').hidden = S.mode !== 'facts';
+  $('#topBlock').hidden = S.mode !== 'top';
   $('#unlimT').closest('.toggle').hidden = drawM || S.mode === 'size' || S.mode === 'facts' || S.mode === 'top';
   const faM = S.mode === 'flagall' || S.mode === 'capall';
   $('#faBlock').hidden = !faM;
@@ -513,7 +515,9 @@ function refreshSetup() {
   }
   if (S.mode === 'top') {
     $('#setupTitle').textContent = 'Топ';
-    $('#setupSub').textContent = 'Тебе дадут задание вроде «Топ-10 самых больших стран мира». Впиши в слоты все страны или города, которые входят в этот топ, — в любом порядке. Карты нет. После ответа увидишь весь топ по местам и сами числа.';
+    $('#setupSub').textContent = 'Тебе дадут задание вроде «Топ-10 самых больших стран мира». Впиши страны или города, которые входят в этот топ. Карты нет. После ответа увидишь весь топ по местам и сами числа.';
+    $('#topBlock').hidden = false;
+    $$('input[name=topMode]').forEach(x => { x.checked = x.value === cfg.topMode; });
     ['#kindBlock', '#diffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock', '#clothWhatBlock', '#drawWhatBlock', '#faBlock'].forEach(x => { $(x).hidden = true; });
     $('#qDiffBlock').hidden = false; renderQDiffs();
     $('#unlimR').closest('.toggle').hidden = false;
@@ -3351,6 +3355,7 @@ $('#logoLink').addEventListener('click', e => { e.preventDefault(); S.preset = n
 $('#diffGrid').addEventListener('change', e => { if (e.target.name === 'diff') { cfg.diff = e.target.value; LS.set('diff', cfg.diff); } });
 $('#unlimR').addEventListener('change', e => { cfg.unlimR = e.target.checked; LS.set('unlimR', cfg.unlimR); });
 $('#unlimT').addEventListener('change', e => { cfg.unlimT = e.target.checked; LS.set('unlimT', cfg.unlimT); refreshSetup(); });
+$('#topBlock').addEventListener('change', e => { if (e.target.name === 'topMode') { cfg.topMode = e.target.value; LS.set('topMode', cfg.topMode); } });
 $('#factBlock').addEventListener('change', e => { if (['factSet', 'factPick', 'factTopic'].includes(e.target.name)) { cfg[e.target.name] = e.target.value; LS.set(e.target.name, e.target.value); refreshSetup(); } });
 $('#drawWhatBlock').addEventListener('change', e => {
   if (e.target.name === 'drawRel') { cfg.drawRel = e.target.value; LS.set('drawRel', cfg.drawRel); }
@@ -4356,7 +4361,7 @@ function relist(list, idx, fresh, key = x => (x && x.id !== undefined ? x.id : x
   const rest = fresh.filter(x => !seen.has(key(x)));
   return played.concat(rest.length ? rest : fresh);
 }
-const LIVE_SCREENS = ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'facts', 'top'];
+const LIVE_SCREENS = ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'facts', 'topq'];
 const LIVE_REDIFF = {
   quiz: v => { Q.diff = v; quizRelist(); },
   mq: v => { MQ.diff = v; MQ.list = relist(MQ.list, MQ.idx, mqMakeList(new Set(MQ.list.slice(0, MQ.idx + 1).map(x => x.id)))); },
@@ -4364,12 +4369,12 @@ const LIVE_REDIFF = {
   draw: v => { DR.diff = v; if (DR.D) DR.list = relist(DR.list, DR.idx, drawMakeList()); },
   size: v => { SZ.diff = v; if (SZ.D) SZ.list = relist(SZ.list, SZ.idx, sizeMakeList()); },
   facts: v => { FT.diff = v; ftMakePool(); const done = FT.list.slice(0, FT.pos), used = new Set(done.map(f => f.i)); FT.list = done.concat(shuffle(FT.pool.filter(f => !used.has(f.i)))); },
-  top: v => { TP.diff = v; TP.list = relist(TP.list, TP.idx, topMakeList()); },
+  topq: v => { TP.diff = v; TP.list = relist(TP.list, TP.idx, topMakeList()); },
 };
 function liveDiffShow(id) {
   const wrap = $('#liveDiffWrap'), sel = $('#liveDiff');
   const ok = id && LIVE_SCREENS.includes(id) && !(id === 'game' && (S.preset || S.mode === 'friend'));
-  wrap.hidden = !ok;
+  if (wrap.hidden !== !ok) wrap.hidden = !ok;   // без лишних изменений — иначе наблюдатель зациклится
   if (!ok) return;
   const pano = id === 'game';
   const list = pano ? DIFFS : QDIFFS, cur = pano ? cfg.diff : cfg.qDiff;
@@ -4530,7 +4535,7 @@ function startTop() {
   TP.diff = cfg.qDiff;
   TP.list = topMakeList();
   TP.idx = -1; TP.score = 0; TP.results = [];
-  show('top');
+  show('topq');
   $('#tEnd').hidden = true; $('#tPlay').hidden = false;
   nextTop();
 }
@@ -4539,40 +4544,119 @@ function nextTop() {
   TP.idx++;
   if (TP.idx >= Math.min(tpLimit(), isFinite(tpLimit()) ? TP.list.length : Infinity)) { endTop(); return; }
   const x = TP.cur = TP.list[TP.idx % TP.list.length];
-  TP.locked = false;
+  TP.locked = false; TP.mode = cfg.topMode;
+  TP.found = new Map();       // место → что ответил игрок
+  TP.half = new Set();        // «по местам»: страна есть в топе, но не на этом месте
+  TP.slot = 0; TP.lives = 3; TP.tried = new Set();
   $('#tProg').textContent = `${TP.idx + 1} / ${isFinite(tpLimit()) ? Math.min(tpLimit(), TP.list.length) : '∞'}`;
   $('#tScore').textContent = fmtInt(TP.score);
   $('#tTitle').textContent = x.q;
-  const what = x.t === 'c' ? 'страны' : x.t === 'cap' ? 'столицы' : 'города';
-  $('#tHow').textContent = `Впиши ${what} — в любом порядке. Всего мест: ${x.items.length}.`;
-  $('#tSlots').innerHTML = x.items.map((_, i) => `<label class="t-slot"><span class="t-n">${i + 1}</span><input type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" data-i="${i}" aria-label="Ответ ${i + 1}"><b class="t-mark"></b></label>`).join('');
+  const what = x.t === 'c' ? 'страну' : x.t === 'cap' ? 'столицу' : 'город';
+  const n = x.items.length;
+  $('#tHow').textContent = TP.mode === 'place' ? `Впиши, кто на каком месте: сначала №1, потом №2… Каждый ответ проверяется сразу.`
+    : TP.mode === 'any' ? `Пиши любую ${what} из топа — игра скажет, на каком она месте. Ошибиться можно 3 раза.`
+    : `Впиши все ${n} — в любом порядке, потом нажми «Проверить».`;
+  $('#tAnyRow').hidden = TP.mode !== 'any';
+  $('#tLives').hidden = TP.mode !== 'any';
+  $('#tSay').textContent = ''; $('#tSay').className = 't-say';
+  const ph = TP.mode === 'any' ? '' : '';
+  $('#tSlots').classList.toggle('ranked', TP.mode !== 'all');
+  $('#tSlots').innerHTML = x.items.map((_, i) => TP.mode === 'any'
+    ? `<div class="t-slot t-fixed" data-i="${i}"><span class="t-n">${i + 1}</span><span class="t-val">?</span><b class="t-mark"></b></div>`
+    : `<label class="t-slot" data-i="${i}"><span class="t-n">${i + 1}</span><input type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" data-i="${i}" aria-label="${TP.mode === 'place' ? 'Место ' + (i + 1) : 'Ответ ' + (i + 1)}"${TP.mode === 'place' && i ? ' disabled' : ''}${ph}><b class="t-mark"></b></label>`).join('');
   $('#tRes').hidden = true; $('#tNext').hidden = true; $('#tGo').hidden = false; $('#tGiveUp').hidden = false;
-  setTimeout(() => { const f = $('#tSlots input'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus(); }, 50);
+  $('#tGo').textContent = TP.mode === 'all' ? 'Проверить всё' : 'Проверить';
+  $('#tGiveUp').textContent = TP.mode === 'place' ? 'Не знаю' : TP.mode === 'any' ? 'Сдаюсь' : 'Не знаю больше';
+  topLives();
+  $('#tAny').value = '';
+  setTimeout(() => { const f = TP.mode === 'any' ? $('#tAny') : $('#tSlots input'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus(); }, 50);
+}
+const topLives = () => { $('#tLives').textContent = '❤'.repeat(TP.lives) + '🤍'.repeat(3 - TP.lives); };
+const topIdx = (v, skip) => TP.cur.items.findIndex((it, j) => !(skip && skip.has(j)) && topMatch(v, TP.cur.t, it));
+const topSay = (html, cls) => { const el = $('#tSay'); el.innerHTML = html; el.className = 't-say ' + (cls || ''); };
+const slotEl = i => $(`#tSlots .t-slot[data-i="${i}"]`);
+const ordinal = k => `${k + 1}-м месте`;
+
+// «по местам»: проверяем текущее место и переходим к следующему
+function topCheckPlace(skip) {
+  const x = TP.cur, i = TP.slot, sl = slotEl(i), inp = sl.querySelector('input'), mark = sl.querySelector('.t-mark');
+  const v = skip ? '' : inp.value.trim();
+  if (!skip && !v) { inp.focus(); return; }
+  inp.disabled = true;
+  if (skip) { sl.classList.add('empty'); mark.textContent = 'пропущено'; topSay(''); }
+  else if (topMatch(v, x.t, x.items[i])) { TP.found.set(i, v); sl.classList.add('ok'); mark.textContent = `Верно! · ${x.items[i][1]}`; topSay(`✅ ${esc(topLabel(x.t, x.items[i]))} — действительно на ${ordinal(i)}`, 'ok'); }
+  else {
+    const k = topIdx(v);
+    if (k >= 0) { TP.half.add(i); sl.classList.add('half'); mark.textContent = `есть в топе, но на ${ordinal(k)}`; topSay(`🟡 ${esc(topLabel(x.t, x.items[k]))} — в топе, но на ${ordinal(k)}. Половина очков.`, 'half'); }
+    else { sl.classList.add('bad'); mark.textContent = 'нет в топе'; topSay(`❌ «${esc(v)}» нет в этом топе`, 'bad'); }
+  }
+  TP.slot++;
+  if (TP.slot >= x.items.length) { topFinish(); return; }
+  const nx = slotEl(TP.slot).querySelector('input'); nx.disabled = false; nx.focus();
 }
 
-function answerTop() {
-  if (TP.locked) return;
-  TP.locked = true;
-  const x = TP.cur, found = new Set();
+// «любые»: игра говорит, на каком месте
+function topCheckAny() {
+  const x = TP.cur, inp = $('#tAny'), v = inp.value.trim();
+  if (!v) { inp.focus(); return; }
+  inp.value = ''; inp.focus();
+  const k = topIdx(v);
+  if (k >= 0 && TP.found.has(k)) { topSay(`Это уже есть — ${esc(topLabel(x.t, x.items[k]))} на ${ordinal(k)}`, 'half'); return; }
+  if (k >= 0) {
+    TP.found.set(k, v);
+    const sl = slotEl(k); sl.classList.add('ok');
+    sl.querySelector('.t-val').innerHTML = `<img src="${flagSrc(topFlag(x.t, x.items[k]))}" alt=""> ${esc(topLabel(x.t, x.items[k]))}`;
+    sl.querySelector('.t-mark').textContent = x.items[k][1];
+    topSay(`✅ ${esc(topLabel(x.t, x.items[k]))} — на ${ordinal(k)}!`, 'ok');
+    if (TP.found.size === x.items.length) topFinish();
+    return;
+  }
+  const key = norm(v);
+  if (TP.tried.has(key)) { topSay(`«${esc(v)}» уже пробовал — этого нет в топе`, 'bad'); return; }
+  TP.tried.add(key); TP.lives--; topLives();
+  topSay(`❌ «${esc(v)}» нет в этом топе`, 'bad');
+  if (TP.lives <= 0) topFinish();
+}
+
+// «все сразу» — как раньше
+function topCheckAll() {
+  const x = TP.cur, used = new Set();
   $$('#tSlots .t-slot').forEach(sl => {
     const inp = sl.querySelector('input'), mark = sl.querySelector('.t-mark'), v = inp.value.trim();
     inp.disabled = true;
     if (!v) { sl.classList.add('empty'); return; }
-    const k = x.items.findIndex((it, j) => !found.has(j) && topMatch(v, x.t, it));
-    if (k >= 0) { found.add(k); sl.classList.add('ok'); mark.textContent = `№${k + 1} · ${x.items[k][1]}`; }
-    else { sl.classList.add('bad'); mark.textContent = x.items.some(it => topMatch(v, x.t, it)) ? 'уже было' : 'нет в топе'; }
+    const k = topIdx(v, used);
+    if (k >= 0) { used.add(k); TP.found.set(k, v); sl.classList.add('ok'); mark.textContent = `№${k + 1} · ${x.items[k][1]}`; }
+    else { sl.classList.add('bad'); mark.textContent = topIdx(v) >= 0 ? 'уже было' : 'нет в топе'; }
   });
-  const n = x.items.length, pts = Math.round(5000 * found.size / n);
+  topFinish();
+}
+
+function answerTop(giveUp) {
+  if (TP.locked) return;
+  if (TP.mode === 'place') { if (giveUp === true) topCheckPlace(true); else topCheckPlace(false); return; }
+  if (TP.mode === 'any') { if (giveUp === true) topFinish(); else topCheckAny(); return; }
+  topCheckAll();
+}
+
+function topFinish() {
+  if (TP.locked) return;
+  TP.locked = true;
+  const x = TP.cur, n = x.items.length, got = TP.found.size, half = TP.half.size;
+  $$('#tSlots input, #tAny').forEach(i => { i.disabled = true; });
+  const pts = Math.round(5000 * (got + half / 2) / n);
   TP.score += pts;
-  TP.results.push({ x, found: found.size, n, pts });
+  TP.results.push({ x, found: got, half, n, pts });
   dzSeen(TP.key, x.id);
-  $('#tTier').textContent = found.size === n ? 'Весь топ!' : found.size >= n * .6 ? 'Отлично!' : found.size ? 'Неплохо' : 'Мимо';
-  $('#tTier').className = 'c-res-title ' + (found.size === n ? 'ok' : found.size >= n * .6 ? 'near' : found.size ? 'far' : 'bad');
-  $('#tSim').innerHTML = `Угадано <b>${found.size} из ${n}</b> · +${fmtInt(pts)} очков`;
-  $('#tList').innerHTML = x.items.map((it, k) => `<li class="${found.has(k) ? 'hit' : ''}"><span class="t-rank">${k + 1}</span><img src="${flagSrc(topFlag(x.t, it))}" alt=""><b>${esc(topLabel(x.t, it))}</b><small>${esc(it[1])}</small></li>`).join('');
+  const share = (got + half / 2) / n;
+  $('#tTier').textContent = got === n ? 'Весь топ!' : share >= .6 ? 'Отлично!' : share > 0 ? 'Неплохо' : 'Мимо';
+  $('#tTier').className = 'c-res-title ' + (got === n ? 'ok' : share >= .6 ? 'near' : share > 0 ? 'far' : 'bad');
+  $('#tSim').innerHTML = `Угадано <b>${got} из ${n}</b>${half ? ` и ещё ${half} не на своём месте` : ''} · +${fmtInt(pts)} очков`;
+  $('#tList').innerHTML = x.items.map((it, k) => `<li class="${TP.found.has(k) ? 'hit' : ''}"><span class="t-rank">${k + 1}</span><img src="${flagSrc(topFlag(x.t, it))}" alt=""><b>${esc(topLabel(x.t, it))}</b><small>${esc(it[1])}</small></li>`).join('');
   $('#tRes').hidden = false; $('#tGo').hidden = true; $('#tGiveUp').hidden = true; $('#tNext').hidden = false;
+  $('#tAnyRow').hidden = true;
   $('#tScore').textContent = fmtInt(TP.score);
-  if (typeof sfx === 'function') sfx(found.size >= n * .6 ? 'ok' : found.size ? 'mid' : 'bad');
+  if (typeof sfx === 'function') sfx(share >= .6 ? 'ok' : share > 0 ? 'mid' : 'bad');
 }
 
 function endTop() {
@@ -4582,20 +4666,22 @@ function endTop() {
   $('#tEndScore').textContent = fmtInt(TP.score);
   const all = TP.results.reduce((a, r) => a + r.n, 0), got = TP.results.reduce((a, r) => a + r.found, 0);
   $('#tEndVerdict').textContent = !TP.results.length ? 'Ни одного топа.' : `Угадано ${got} из ${all}. ` + (got / all > .8 ? 'Ходячий справочник!' : got / all > .5 ? 'Отлично знаешь мир.' : 'Теперь ты знаешь чуть больше — попробуй ещё.');
-  $('#tEndList').innerHTML = TP.results.map(r => `<li><span><b>${esc(r.x.q)}</b><small>Угадано ${r.found} из ${r.n} · ${fmtInt(r.pts)} очков</small></span></li>`).join('');
+  $('#tEndList').innerHTML = TP.results.map(r => `<li><span><b>${esc(r.x.q)}</b><small>Угадано ${r.found} из ${r.n}${r.half ? `, ещё ${r.half} не на своём месте` : ''} · ${fmtInt(r.pts)} очков</small></span></li>`).join('');
 }
 
 $('#tSlots').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || !e.target.matches('input')) return;
   e.preventDefault();
+  if (TP.mode === 'place') { answerTop(); return; }
   const all = $$('#tSlots input'), i = all.indexOf(e.target);
   if (i < all.length - 1) all[i + 1].focus(); else $('#tGo').focus();
 });
-$('#tGo').addEventListener('click', answerTop);
-$('#tGiveUp').addEventListener('click', answerTop);
+$('#tAny').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); answerTop(); } });
+$('#tGo').addEventListener('click', () => answerTop());
+$('#tGiveUp').addEventListener('click', () => answerTop(true));
 $('#tNext').addEventListener('click', nextTop);
 $('#tAgain').addEventListener('click', startTop);
-$('#tQuit').addEventListener('click', () => { if (!TP.locked) answerTop(); endTop(); });
+$('#tQuit').addEventListener('click', () => { if (!TP.locked) topFinish(); endTop(); });
 
 /* ================== Все флаги ================== */
 const FA_CONTS = ['Европа', 'Азия', 'Африка', 'Северная Америка', 'Южная Америка', 'Океания'];
@@ -4986,7 +5072,7 @@ const PROB_ERRS = [];
 window.addEventListener('error', e => { PROB_ERRS.push({ t: Date.now(), m: String(e.message || 'ошибка') }); });
 window.addEventListener('unhandledrejection', e => { PROB_ERRS.push({ t: Date.now(), m: String(e.reason && e.reason.message || e.reason || 'ошибка') }); });
 let probTaskT = Date.now();
-const probScreen = () => ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'fa', 'circles', 'facts', 'top'].find(id => !$('#' + id).hidden);
+const probScreen = () => ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'fa', 'circles', 'facts', 'topq'].find(id => !$('#' + id).hidden);
 // Что не так с текущим заданием
 function probDiagnose(id) {
   const scr = $('#' + id);
@@ -5050,7 +5136,7 @@ const PROB_SKIP = {
     if (SZ.list.length > 1) SZ.list.splice(i, 1); SZ.idx--; nextSize();
     return { kind: 'size', id: String(cc && cc.cc || cc) };
   },
-  top: () => {
+  topq: () => {
     if (!$('#tNext').hidden) { $('#tNext').click(); return 'next'; }
     TP.idx--; if (TP.list.length > 1) TP.list.splice(TP.idx + 1, 1); nextTop();
     return { kind: 'top', id: '' };
