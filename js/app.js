@@ -17,8 +17,17 @@ const LS = {
   set(k, v) { try { localStorage.setItem('gg_' + k, JSON.stringify(v)); } catch { /* нет хранилища */ } },
 };
 const regionName = (() => {
-  try { const dn = new Intl.DisplayNames(['ru'], { type: 'region' }); return cc => { try { return cc ? dn.of(cc.toUpperCase()) : ''; } catch { return ''; } }; }
-  catch { return () => ''; }
+  // Браузеры берут названия из разных версий справочника: где-то Китай — «Континентальный Китай»,
+  // США — «Соединенные Штаты». Для таких стран — свои привычные названия.
+  const FIX = { cn: 'Китай', us: 'США', gb: 'Великобритания', ae: 'ОАЭ', kr: 'Южная Корея', kp: 'КНДР', cd: 'ДР Конго', cg: 'Республика Конго',
+    cz: 'Чехия', mk: 'Северная Македония', ps: 'Палестина', va: 'Ватикан', hk: 'Гонконг', mo: 'Макао', tw: 'Тайвань', mm: 'Мьянма',
+    ci: 'Кот-д’Ивуар', sz: 'Эсватини', cv: 'Кабо-Верде', tl: 'Восточный Тимор', bo: 'Боливия', ve: 'Венесуэла', ir: 'Иран', ru: 'Россия',
+    sy: 'Сирия', la: 'Лаос', md: 'Молдова', tz: 'Танзания', vn: 'Вьетнам', fm: 'Микронезия', sb: 'Соломоновы Острова', mh: 'Маршалловы Острова',
+    kn: 'Сент-Китс и Невис', vc: 'Сент-Винсент и Гренадины', ag: 'Антигуа и Барбуда', ba: 'Босния и Герцеговина', tt: 'Тринидад и Тобаго',
+    st: 'Сан-Томе и Принсипи', do: 'Доминиканская Республика', cf: 'ЦАР', za: 'ЮАР', bn: 'Бруней', mf: 'Сен-Мартен', vg: 'Британские Виргинские острова' };
+  const tidy = n => String(n || '').replace(/\s*\([^)]*\)/g, '').replace(/^континентальный\s+/i, '').replace(/\s+континентальный$/i, '').replace(/^\S/, c => c.toUpperCase()).trim();
+  try { const dn = new Intl.DisplayNames(['ru'], { type: 'region' }); return cc => { try { if (!cc) return ''; const k = cc.toLowerCase(); return FIX[k] || tidy(dn.of(cc.toUpperCase())); } catch { return ''; } }; }
+  catch { return cc => FIX[String(cc || '').toLowerCase()] || ''; }
 })();
 
 let toastT;
