@@ -3315,12 +3315,12 @@ async function nextDraw() {
   DR.hints = []; $('#dHintTxt').hidden = true;
   ['#dHintCol', '#dHintPat', '#dHintPeek'].forEach(x => { $(x).disabled = false; });
   if (DR.what === 'flag') {
-    $('#dHelp').textContent = 'Выбери цвет и инструмент. «Полоса» — тяни прямоугольник, «Заливка» — закрась область, «Треугольник» — тяни от края флага.';
+    $('#dHelp').textContent = 'Выбери цвет (кнопка «+» — любой свой цвет) и инструмент. «Полоса» — тяни прямоугольник, «Заливка» — закрась область, «Треугольник» — тяни от края флага, «Двигать» — перетащи любую фигуру.';
     const fl = await loadFlag(cc); if (seq !== DR.seq) return;
     DR.flag = fl;
     const W = 600, H = Math.round(W / fl.ratio);
-    const ctx = dCanvasSetup(W, H);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    dCanvasSetup(W, H);
+    DR.objs = []; flagRender();
     // На лёгких уровнях — только цвета этого флага и пара лишних
     let pal = PALETTE.map((p, i) => i);
     if (DR.diff === 'kids' || DR.diff === 'easy') {
@@ -3407,7 +3407,10 @@ function loadFlag(cc) {
 
 function setDrawColor(c) {
   DR.color = c;
-  $$('#dPal .d-col').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+  let found = false;
+  $$('#dPal .d-col').forEach(b => { const on = b.dataset.c === c; if (on) found = true; b.classList.toggle('on', on); });
+  $('#dCustom').classList.toggle('on', !found);
+  if (!found) { $('#dCustom').style.background = c; $('#dColor').value = c; }
 }
 
 /* --- рисование контура --- */
@@ -3441,13 +3444,19 @@ function drawStrokes(extra) {
       drawStrokes(true);
       return;
     }
-    const ctx = cv.getContext('2d');
-    DR.hist.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (DR.hist.length > 30) DR.hist.shift();
+    flagSave();
     $('#dGo').disabled = false;
-    if (DR.tool === 'fill') { floodFill(ctx, Math.round(p[0]), Math.round(p[1]), DR.color); down = false; return; }
-    start = p; snap = DR.hist[DR.hist.length - 1];
-    if (DR.tool === 'brush') { ctx.fillStyle = DR.color; ctx.beginPath(); ctx.arc(p[0], p[1], +$('#dBrush').value / 2, 0, 7); ctx.fill(); }
-    cur = p;
+    if (DR.tool === 'move') {
+      // берём самую верхнюю фигуру под пальцем
+      cur = flagHit(p); start = p;
+      if (!cur) { DR.hist.pop(); down = false; }
+      else cv.classList.add('grab');
+      return;
+    }
+    if (DR.tool === 'fill') { const own = flagHit(p); DR.objs.push({ t: 'fill', x: Math.round(p[0]), y: Math.round(p[1]), c: DR.color, owner: own }); flagRender(); down = false; return; }
+    start = p;
+    cur = DR.tool === 'brush' ? { t: 'brush', pts: [p], w: +$('#dBrush').value, c: DR.color } : null;
+    if (cur) { DR.objs.push(cur); flagRender(); }
   });
   cv.addEventListener('pointermove', e => {
     if (!down || DR.locked) return;
@@ -3457,44 +3466,80 @@ function drawStrokes(extra) {
       if (Math.hypot(l[0] - p[0], l[1] - p[1]) > 3) { cur.push(p); drawStrokes(true); }
       return;
     }
-    const ctx = cv.getContext('2d');
-    ctx.fillStyle = ctx.strokeStyle = DR.color;
-    if (DR.tool === 'brush') {
-      ctx.lineWidth = +$('#dBrush').value; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cur[0], cur[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); cur = p; return;
-    }
-    ctx.putImageData(snap, 0, 0);
-    drawFigure(ctx, DR.tool, start, p, cv.width, cv.height);
+    if (DR.tool === 'move') { flagMove(cur, p[0] - start[0], p[1] - start[1]); start = p; flagRender(); return; }
+    if (DR.tool === 'brush') { cur.pts.push(p); flagRender(); return; }
+    cur = makeFigure(DR.tool, start, p, cv.width, cv.height, DR.color);
+    flagRender(cur);
   });
-  const up = () => { if (!down) return; down = false; if (DR.what === 'shape') drawStrokes(); };
+  const up = () => {
+    if (!down) return; down = false; cv.classList.remove('grab');
+    if (DR.what === 'shape') { drawStrokes(); return; }
+    if (DR.tool !== 'move' && DR.tool !== 'brush' && DR.tool !== 'fill') { if (cur) DR.objs.push(cur); else DR.hist.pop(); flagRender(); }
+    cur = null;
+  };
   cv.addEventListener('pointerup', up);
   cv.addEventListener('pointercancel', up);
 })();
 
-function drawFigure(ctx, tool, a, b, W, H) {
-  ctx.beginPath();
+// Фигуры флага хранятся списком — поэтому любую можно потом перетащить
+function makeFigure(tool, a, b, W, H, c) {
   if (tool === 'rect') {
     // прилипание к краям — чтобы полосы были ровными до края
     const sn = (v, m) => v < 14 ? 0 : v > m - 14 ? m : v;
-    const x1 = sn(Math.min(a[0], b[0]), W), x2 = sn(Math.max(a[0], b[0]), W), y1 = sn(Math.min(a[1], b[1]), H), y2 = sn(Math.max(a[1], b[1]), H);
-    ctx.rect(x1, y1, x2 - x1, y2 - y1);
-  } else if (tool === 'circle') {
-    ctx.arc(a[0], a[1], Math.hypot(b[0] - a[0], b[1] - a[1]), 0, Math.PI * 2);
-  } else if (tool === 'star') {
-    const r = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    for (let i = 0; i < 10; i++) { const ang = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .4 : r; ctx.lineTo(a[0] + rr * Math.cos(ang), a[1] + rr * Math.sin(ang)); }
-    ctx.closePath();
-  } else if (tool === 'tri') {
+    return { t: 'rect', x1: sn(Math.min(a[0], b[0]), W), x2: sn(Math.max(a[0], b[0]), W), y1: sn(Math.min(a[1], b[1]), H), y2: sn(Math.max(a[1], b[1]), H), c };
+  }
+  if (tool === 'circle' || tool === 'star') return { t: tool, cx: a[0], cy: a[1], r: Math.hypot(b[0] - a[0], b[1] - a[1]), c };
+  if (tool === 'tri') {
     // треугольник от ближайшего края флага (как у Чехии или Кубы)
     const d = [a[0], W - a[0], a[1], H - a[1]], side = d.indexOf(Math.min(...d));
-    if (side === 0) { ctx.moveTo(0, 0); ctx.lineTo(Math.max(4, b[0]), H / 2); ctx.lineTo(0, H); }
-    else if (side === 1) { ctx.moveTo(W, 0); ctx.lineTo(Math.min(W - 4, b[0]), H / 2); ctx.lineTo(W, H); }
-    else if (side === 2) { ctx.moveTo(0, 0); ctx.lineTo(W / 2, Math.max(4, b[1])); ctx.lineTo(W, 0); }
-    else { ctx.moveTo(0, H); ctx.lineTo(W / 2, Math.min(H - 4, b[1])); ctx.lineTo(W, H); }
-    ctx.closePath();
+    const pts = side === 0 ? [[0, 0], [Math.max(4, b[0]), H / 2], [0, H]] : side === 1 ? [[W, 0], [Math.min(W - 4, b[0]), H / 2], [W, H]]
+      : side === 2 ? [[0, 0], [W / 2, Math.max(4, b[1])], [W, 0]] : [[0, H], [W / 2, Math.min(H - 4, b[1])], [W, H]];
+    return { t: 'tri', pts, c };
   }
-  ctx.fill();
+  return null;
 }
+function figPath(o) {
+  const p = new Path2D();
+  if (o.t === 'rect') p.rect(o.x1, o.y1, o.x2 - o.x1, o.y2 - o.y1);
+  else if (o.t === 'circle') p.arc(o.cx, o.cy, Math.max(.5, o.r), 0, Math.PI * 2);
+  else if (o.t === 'star') { for (let i = 0; i < 10; i++) { const ang = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? o.r * .4 : o.r; p.lineTo(o.cx + rr * Math.cos(ang), o.cy + rr * Math.sin(ang)); } p.closePath(); }
+  else if (o.t === 'tri') { o.pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); }
+  else if (o.t === 'brush') { o.pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); if (o.pts.length === 1) p.lineTo(o.pts[0][0] + .1, o.pts[0][1]); }
+  return p;
+}
+function flagRender(extra) {
+  const cv = $('#dCanvas'), ctx = cv.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  [...DR.objs, ...(extra ? [extra] : [])].forEach(o => {
+    if (o.t === 'fill') { floodFill(ctx, o.x, o.y, o.c); return; }
+    const p = figPath(o);
+    if (o.t === 'brush') { ctx.strokeStyle = o.c; ctx.lineWidth = o.w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(p); }
+    else { ctx.fillStyle = o.c; ctx.fill(p); }
+  });
+}
+function flagHit(pt) {
+  const ctx = $('#dCanvas').getContext('2d');
+  for (let i = DR.objs.length - 1; i >= 0; i--) {
+    const o = DR.objs[i];
+    if (o.t === 'fill') {
+      // заливку двигаем вместе с той фигурой, что под ней, — саму по себе не берём
+      continue;
+    }
+    const p = figPath(o);
+    if (o.t === 'brush') { ctx.lineWidth = o.w + 8; if (ctx.isPointInStroke(p, pt[0], pt[1])) return o; }
+    else if (ctx.isPointInPath(p, pt[0], pt[1])) return o;
+  }
+  return null;
+}
+function flagMove(o, dx, dy) {
+  if (o.t === 'rect') { o.x1 += dx; o.x2 += dx; o.y1 += dy; o.y2 += dy; }
+  else if (o.t === 'circle' || o.t === 'star') { o.cx += dx; o.cy += dy; }
+  else if (o.pts) o.pts.forEach(q => { q[0] += dx; q[1] += dy; });
+  // заливки внутри фигуры едут вместе с ней
+  DR.objs.forEach(f => { if (f.t === 'fill' && f.owner === o) { f.x = Math.round(f.x + dx); f.y = Math.round(f.y + dy); } });
+}
+const flagSave = () => { DR.hist.push(JSON.stringify(DR.objs.map(o => o.t === 'fill' ? { ...o, owner: DR.objs.indexOf(o.owner) } : o))); if (DR.hist.length > 40) DR.hist.shift(); };
+const flagLoad = js => { const a = JSON.parse(js); a.forEach(o => { if (o.t === 'fill') o.owner = o.owner >= 0 ? a[o.owner] : null; }); DR.objs = a; flagRender(); };
 
 function floodFill(ctx, x, y, hex) {
   const W = ctx.canvas.width, H = ctx.canvas.height;
@@ -3644,7 +3689,7 @@ $('#dHintCol').addEventListener('click', () => dHint('col', '#dHintCol', () => {
   $('#dHintTxt').textContent = 'Цвета флага: ' + DR.flag.colors.map(i => PALETTE[i][1]).join(', ') + '. Нужные кружки в палитре отмечены точкой.';
 }));
 $('#dHintPat').addEventListener('click', () => dHint('pat', '#dHintPat', () => { $('#dHintTxt').hidden = false; $('#dHintTxt').textContent = 'Узор: ' + DR.flag.pattern; }));
-$('#dHintPeek').addEventListener('click', () => dHint('peek', '#dHintPeek', () => flashPreview(2000, DR.seq)));
+$('#dHintPeek').addEventListener('click', () => dHint('peek', '#dHintPeek', () => flashPreview(800, DR.seq)));
 $('#dNext').addEventListener('click', nextDraw);
 $('#dAgain').addEventListener('click', startDraw);
 $('#dQuit').addEventListener('click', endDraw);
@@ -3652,18 +3697,20 @@ $('#dUndo').addEventListener('click', () => {
   if (DR.locked || !DR.hist.length) return;
   const h = DR.hist.pop();
   if (DR.what === 'shape') { DR.strokes = h; drawStrokes(); }
-  else $('#dCanvas').getContext('2d').putImageData(h, 0, 0);
+  else flagLoad(h);
 });
 $('#dClear').addEventListener('click', () => {
   if (DR.locked) return;
   const cv = $('#dCanvas'), ctx = cv.getContext('2d');
   if (DR.what === 'shape') { DR.hist.push(DR.strokes); DR.strokes = []; drawStrokes(); }
-  else { DR.hist.push(ctx.getImageData(0, 0, cv.width, cv.height)); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  else { flagSave(); DR.objs = []; flagRender(); }
 });
 $('#dPal').addEventListener('click', e => { const b = e.target.closest('.d-col'); if (b) setDrawColor(b.dataset.c); });
+$('#dColor').addEventListener('input', e => setDrawColor(e.target.value.toLowerCase()));
 $('#dFlagTools').addEventListener('click', e => {
   const b = e.target.closest('[data-tool]'); if (!b) return;
   DR.tool = b.dataset.tool; $$('#dFlagTools [data-tool]').forEach(x => x.classList.toggle('on', x === b));
+  $('#dCanvas').classList.toggle('moving', DR.tool === 'move');
 });
 
 /* ================== Размер страны ================== */
