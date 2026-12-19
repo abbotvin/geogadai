@@ -558,7 +558,7 @@ function refreshSetup() {
     : shape ? 'Тебе покажут только очертания страны. На лёгких уровнях — настоящие границы вместе с соседями, на сложных — упрощённая фигура, а в Экстриме — гладкая форма совсем без углов. Карты нет — только фигура.'
     : holiday ? 'Тебе назовут праздник и коротко расскажут, как его отмечают (без названия страны). Если есть фото праздника — покажут и его. Отметь на карте, где его празднуют. После ответа узнаешь, когда он бывает, и интересный факт.'
     : instr ? 'Тебе покажут фото музыкального инструмента и его название (на Экстриме — без названия). Отметь страну, откуда он родом. После ответа узнаешь, как он звучит, и интересный факт.'
-    : money ? 'Тебе покажут купюры или монеты. На лёгких уровнях подпишут название валюты. Отметь страну, чьи это деньги. После ответа — что нарисовано на купюрах и интересный факт.'
+    : money ? 'Тебе покажут купюру, нарисованную игрой: что на ней изображено — звери, здания, портреты, — но без надписей, чтобы страну нельзя было прочитать. На лёгких уровнях подпишут название валюты. Отметь страну, чьи это деньги. После ответа — фото настоящих денег, что на них нарисовано и интересный факт.'
     : famous ? 'Тебе покажут портрет знаменитого человека, его имя и чем он прославился — без названия страны. Отметь на карте, откуда он. После ответа — интересный факт.'
     : beauty ? 'Тебе покажут фото самого красивого, но типичного для страны вида: лавандовые поля, рисовые террасы, фьорды, скалы с замками… Отметь страну на карте. После ответа узнаешь, что это за место, и интересный факт.'
     : clothTyp ? 'Тебе покажут нарисованного человечка в типичной одежде, в которой ходят по улицам: спортивный костюм гопника, носки с сандалиями, длинный пуховик до пят, футболка сборной… Отметь страну на карте. После ответа — что это за наряд и интересный факт.'
@@ -2024,6 +2024,8 @@ async function streetPhoto(item) {
 async function mqPhotos(item) {
   if (MQ.kind === 'street') return streetPhoto(item);
   if (MQ.kind === 'cloth') return item.figs.map(f => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.clothSVG(f)));
+  // деньги: до ответа — нарисованная купюра без надписей (на фото можно прочитать страну)
+  if (MQ.kind === 'money' && !MQ.locked && window.noteSVG) return ['data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.noteSVG(item))];
   if (MQ.kind === 'people') {
     const [m, w] = await Promise.all([commonsPerson(item, 'm'), commonsPerson(item, 'w')]);
     const got = [...new Set([m, w].filter(Boolean))];
@@ -2533,6 +2535,12 @@ async function answerMQ(timeUp) {
   pts += bonus;
   MQ.score += pts; sfxPts(pts, g ? km : Infinity);
   MQ.results.push({ item, name: item.name, pts, km: g ? km : null, tr, dogOk: MQ.dogOk });
+  // после ответа показываем настоящую купюру
+  if (MQ.kind === 'money') mqImage(item.wiki).then(u => u && preloadImg(u).then(ok => {
+    if (!ok || MQ.cur !== item) return;
+    const im = $('#mqPhoto'); im.onload = () => { im.style.visibility = ''; }; im.src = u;
+    const n = $('#mqPhotoNote'); n.textContent = 'Настоящие деньги — фото из Википедии'; n.hidden = false;
+  })).catch(() => {});
   const bb = layered ? drawLangLayers(D, z, mqLayer, 1) : drawZone(D, flat ? zs : z, '#4c8c00');
   const LEG = { dog: ['родина', 'где вывели'], sweet: ['чей бренд сейчас', 'где придумали'], animal: ['встречается', 'больше всего'], holiday: ['тоже отмечают', 'главное место'], art: ['где создана', 'страна автора'], cloth: ['тоже так ходят', 'чей наряд'], instr: ['тоже играют', 'родина'], money: ['тоже ходит', 'чьи деньги'], famous: ['', 'родина'] }[MQ.kind];
   if (LEG) { $('#mqLegend').firstElementChild.textContent = LEG[0]; $('#mqLegend').lastElementChild.textContent = LEG[1]; }
@@ -2725,7 +2733,7 @@ function endMQ() {
   else if (MQ.kind === 'sweet') $('#mqSum').innerHTML = `🍫 Угадано стран: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length} · подвохов разгадано: <b>${MQ.results.filter(r => r.km === 0 && r.item.trap).length}</b> из ${MQ.results.filter(r => r.item.trap).length}<br><small>Фото — из Википедии.</small>`;
   else if (MQ.kind === 'holiday') $('#mqSum').innerHTML = `🎉 Угадано праздников: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}`;
   else if (MQ.kind === 'art') $('#mqSum').innerHTML = `${MQ.artWhat === 'book' ? '📚 Угадано книг' : '🖼️ Угадано картин'}: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}${MQ.results.some(r => r.item.nat) ? ` · подвохов разгадано: <b>${MQ.results.filter(r => r.km === 0 && r.item.nat).length}</b> из ${MQ.results.filter(r => r.item.nat).length}` : ''} · авторов названо: <b>${names}</b><br><small>${MQ.artWhat === 'book' ? 'Обложки' : 'Картины'} — из Википедии.</small>`;
-  else if (['instr', 'money', 'famous'].includes(MQ.kind)) $('#mqSum').innerHTML = `${{ instr: '🎻 Угадано инструментов', money: '💰 Угадано валют', famous: '⭐ Угадано людей' }[MQ.kind]}: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Фото — из Википедии.</small>`;
+  else if (['instr', 'money', 'famous'].includes(MQ.kind)) $('#mqSum').innerHTML = `${{ instr: '🎻 Угадано инструментов', money: '💰 Угадано валют', famous: '⭐ Угадано людей' }[MQ.kind]}: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>${MQ.kind === 'money' ? 'Купюры во время вопроса нарисовала игра — без надписей, чтобы страну нельзя было прочитать. Настоящие фото — из Википедии, после ответа.' : 'Фото — из Википедии.'}</small>`;
   else if (MQ.kind === 'beauty') $('#mqSum').innerHTML = `🏞️ Угадано видов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Фото — из Википедии.</small>`;
   else if (MQ.kind === 'cloth') $('#mqSum').innerHTML = `${MQ.clothWhat === 'typ' ? '👕' : '👘'} Угадано нарядов: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Человечков нарисовала сама игра.</small>`;
   else if (MQ.kind === 'animal') $('#mqSum').innerHTML = `🐾 Угадано животных: <b>${MQ.results.filter(r => r.km === 0).length}</b> из ${MQ.results.length}<br><small>Фото — из Википедии.</small>`;
@@ -4577,7 +4585,7 @@ function probDiagnose(id) {
   if (!window.L && id !== 'quiz' && id !== 'fa') return { why: 'map', text: 'Не загрузилась библиотека карты.' };
   const imgs = $$('img', scr).filter(im => im.offsetParent !== null && im.getAttribute('src'));
   if (imgs.some(im => im.complete && !im.naturalWidth)) return { why: 'photo', text: 'Фото не загрузилось.' };
-  if (id === 'mq' && !$('#mqPhotoNote').hidden) return { why: 'photo', text: 'Фото для этого задания не нашлось.' };
+  if (id === 'mq' && !$('#mqPhotoNote').hidden && !/^Настоящие/.test($('#mqPhotoNote').textContent)) return { why: 'photo', text: 'Фото для этого задания не нашлось.' };
   if (id === 'mq' && !$('#mq .mq-photo').hidden && $('#mqPano').hidden && !$('#mqPhoto').getAttribute('src')) return { why: 'slow', text: 'Фото ещё не пришло.' };
   if (imgs.some(im => !im.complete)) return { why: 'slow', text: 'Фото грузится слишком долго.' };
   const errs = PROB_ERRS.filter(e => e.t >= Math.max(probTaskT, Date.now() - 120000));
