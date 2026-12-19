@@ -151,6 +151,9 @@ const cfg = {
   peekSec: Math.min(1.6, Math.max(.5, +LS.get('peekSec', 1) || 1)),
   drawRel: LS.get('drawRel', 'solo'), // solo — одна страна, rel — нарисовать рядом с соседней // «Нарисуй страну»: shape — контур, flag — флаг
   artWhat: LS.get('artWhat', 'paint'),
+  factSet: LS.get('factSet', 't3'),     // «Факты»: t3 — 3 правды и 1 ложь, l3 — 3 лжи и 1 правда
+  factPick: LS.get('factPick', 'one'),  // one — найти ту одну, three — отметить те три
+  factTopic: LS.get('factTopic', 'all'), // all | c — страны | t — города | p — места и природа
   clothWhat: LS.get('clothWhat', 'nat'),
   faConts: LS.get('faConts', ['world']), // «Все флаги»: world или список континентов
   faMin: LS.get('faMin', 15),            // «Все флаги»: минут на всю игру (от 4) // «Страна по картине»: paint — картины, book — книги
@@ -490,7 +493,8 @@ function refreshSetup() {
   $('#drawWhatBlock').hidden = !drawM;
   $('#peekRow').hidden = cfg.drawMode !== 'peek';
   $('#drawRelRow').hidden = S.mode !== 'draw';
-  $('#unlimT').closest('.toggle').hidden = drawM || S.mode === 'size';
+  $('#factBlock').hidden = S.mode !== 'facts';
+  $('#unlimT').closest('.toggle').hidden = drawM || S.mode === 'size' || S.mode === 'facts';
   const faM = S.mode === 'flagall' || S.mode === 'capall';
   $('#faBlock').hidden = !faM;
   $('#unlimR').closest('.toggle').hidden = faM;
@@ -504,6 +508,22 @@ function refreshSetup() {
     renderFaSetup();
     $('#unlimTHint').textContent = 'Иначе — сколько минут выберешь ниже';
     $('#faTimeRow').hidden = cfg.unlimT;
+    $('#startBtn').textContent = 'Начать';
+    return;
+  }
+  if (S.mode === 'facts') {
+    $('#setupTitle').textContent = 'Факты';
+    $('#setupSub').textContent = 'Четыре факта о странах, городах и достопримечательностях. Выбери, какой будет набор — три правды и одна ложь или три лжи и одна правда — и что ищешь: ту одну или те три. После ответа увидишь, где правда, а где ложь, и как на самом деле.';
+    ['#kindBlock', '#diffBlock', '#qDiffBlock', '#regionBlock', '#moveBlock', '#qTimeRow', '#shapeAnsBlock', '#artWhatBlock', '#clothWhatBlock', '#drawWhatBlock', '#faBlock'].forEach(x => { $(x).hidden = true; });
+    $$('input[name=factSet]').forEach(x => { x.checked = x.value === cfg.factSet; });
+    $$('input[name=factPick]').forEach(x => { x.checked = x.value === cfg.factPick; });
+    $$('input[name=factTopic]').forEach(x => { x.checked = x.value === cfg.factTopic; });
+    const t3 = cfg.factSet === 't3';
+    $('#factPickOne').textContent = t3 ? 'Ту самую ложь' : 'Ту самую правду';
+    $('#factPickThree').textContent = t3 ? 'Все 3 правды' : 'Все 3 лжи';
+    $('#unlimR').closest('.toggle').hidden = false;
+    $('#unlimRTitle').textContent = 'Безлимит вопросов';
+    $('#unlimRHint').textContent = 'Обычно — 10 вопросов';
     $('#startBtn').textContent = 'Начать';
     return;
   }
@@ -3295,6 +3315,7 @@ $('#logoLink').addEventListener('click', e => { e.preventDefault(); S.preset = n
 $('#diffGrid').addEventListener('change', e => { if (e.target.name === 'diff') { cfg.diff = e.target.value; LS.set('diff', cfg.diff); } });
 $('#unlimR').addEventListener('change', e => { cfg.unlimR = e.target.checked; LS.set('unlimR', cfg.unlimR); });
 $('#unlimT').addEventListener('change', e => { cfg.unlimT = e.target.checked; LS.set('unlimT', cfg.unlimT); refreshSetup(); });
+$('#factBlock').addEventListener('change', e => { if (['factSet', 'factPick', 'factTopic'].includes(e.target.name)) { cfg[e.target.name] = e.target.value; LS.set(e.target.name, e.target.value); refreshSetup(); } });
 $('#drawWhatBlock').addEventListener('change', e => {
   if (e.target.name === 'drawRel') { cfg.drawRel = e.target.value; LS.set('drawRel', cfg.drawRel); }
   if (e.target.name === 'drawMode') { cfg.drawMode = e.target.value; LS.set('drawMode', cfg.drawMode); refreshSetup(); }
@@ -3311,6 +3332,7 @@ $('#startBtn').addEventListener('click', () => {
   } else if (S.mode === 'circles') { startCircles(); }
   else if (S.mode === 'draw' || S.mode === 'flagdraw') { startDraw(); }
   else if (S.mode === 'size') { startSize(); }
+  else if (S.mode === 'facts') { startFacts(); }
   else if (S.mode === 'flagall' || S.mode === 'capall') { startFA(); }
   else if (cfg.kind === 'lang') { startLang(); }
   else if (MQ_KINDS[cfg.kind]) { startMQ(cfg.kind); }
@@ -4283,6 +4305,106 @@ $('#zNext').addEventListener('click', nextSize);
 $('#zAgain').addEventListener('click', startSize);
 $('#zQuit').addEventListener('click', endSize);
 
+/* ================== Факты: три правды и ложь ================== */
+const FT = { idx: -1, score: 0, results: [], cur: null, locked: true, sel: new Set() };
+const ftLimit = () => cfg.unlimR ? Infinity : 10;
+const FT_TOPIC = { c: 'Страны', t: 'Города', p: 'Места и природа' };
+
+function startFacts() {
+  const all = (window.FACTS || []).map((f, i) => ({ i, topic: f[0], t: f[1], f: f[2] }));
+  FT.pool = all.filter(f => cfg.factTopic === 'all' || f.topic === cfg.factTopic);
+  FT.set = cfg.factSet; FT.pick = cfg.factPick; FT.topic = cfg.factTopic;
+  FT.key = 'factSeen_' + FT.topic;
+  // порядок фактов без повторов, пока не пройдёшь все
+  FT.list = dzPick(FT.key, FT.pool.map(f => f.i), 4 * 10).map(i => all[i]);
+  FT.pos = 0; FT.idx = -1; FT.score = 0; FT.results = [];
+  show('facts');
+  $('#fEnd').hidden = true; $('#fPlay').hidden = false;
+  nextFacts();
+}
+
+function nextFacts() {
+  FT.idx++;
+  if (FT.idx >= ftLimit()) { endFacts(); return; }
+  if (FT.pos + 4 > FT.list.length) { FT.list = shuffle(FT.pool.slice()); FT.pos = 0; }
+  const four = FT.list.slice(FT.pos, FT.pos + 4); FT.pos += 4;
+  // одно «особенное» утверждение: при t3 — ложь среди правд, при l3 — правда среди лжи
+  const odd = Math.floor(Math.random() * 4);
+  const items = four.map((f, k) => {
+    const truth = FT.set === 't3' ? k !== odd : k === odd;
+    return { ...f, truth, text: truth ? f.t : f.f };
+  });
+  // что игрок должен отметить
+  const want = FT.pick === 'one' ? [odd] : [0, 1, 2, 3].filter(k => k !== odd);
+  FT.cur = { items, want, odd };
+  FT.sel = new Set(); FT.locked = false;
+  $('#fProg').textContent = `${FT.idx + 1} / ${isFinite(ftLimit()) ? ftLimit() : '∞'}`;
+  $('#fScore').textContent = fmtInt(FT.score);
+  $('#fKind').textContent = FT.set === 't3' ? '3 правды и 1 ложь' : '3 лжи и 1 правда';
+  $('#fAsk').textContent = FT.pick === 'one'
+    ? (FT.set === 't3' ? 'Какое утверждение — ложь?' : 'Какое утверждение — правда?')
+    : (FT.set === 't3' ? 'Отметь все три правды' : 'Отметь все три лжи');
+  $('#fOpts').innerHTML = items.map((it, k) => `<button class="q-opt f-opt" type="button" data-k="${k}"><span class="f-txt">${esc(it.text)}</span></button>`).join('');
+  $('#fRes').hidden = true; $('#fNext').hidden = true;
+  $('#fGo').hidden = FT.pick !== 'three'; $('#fGo').disabled = true; $('#fGo').textContent = 'Проверить';
+}
+
+function pickFact(k) {
+  if (FT.locked) return;
+  if (FT.pick === 'one') { FT.sel = new Set([k]); answerFacts(); return; }
+  if (FT.sel.has(k)) FT.sel.delete(k); else if (FT.sel.size < 3) FT.sel.add(k);
+  $$('#fOpts .f-opt').forEach(b => b.classList.toggle('sel', FT.sel.has(+b.dataset.k)));
+  $('#fGo').disabled = FT.sel.size !== 3;
+  $('#fGo').textContent = FT.sel.size === 3 ? 'Проверить' : `Выбрано ${FT.sel.size} из 3`;
+}
+
+function answerFacts() {
+  if (FT.locked) return;
+  FT.locked = true;
+  const c = FT.cur, good = [...FT.sel].filter(k => c.want.includes(k)).length;
+  const ok = good === c.want.length;
+  const pts = ok ? 1000 : FT.pick === 'three' && good === 2 ? 300 : 0;
+  FT.score += pts;
+  FT.results.push({ c, ok, good, pts });
+  c.items.forEach(it => dzSeen(FT.key, it.i));
+  $$('#fOpts .f-opt').forEach(b => {
+    const k = +b.dataset.k, it = c.items[k], mine = FT.sel.has(k), need = c.want.includes(k);
+    b.disabled = true; b.classList.remove('sel');
+    b.classList.add(it.truth ? 'is-true' : 'is-false');
+    if (mine) b.classList.add(need ? 'right' : 'wrong');
+    else if (need) b.classList.add('missed');
+    b.insertAdjacentHTML('afterbegin', `<span class="f-tag">${it.truth ? 'Правда' : 'Ложь'}</span>`);
+    if (!it.truth) b.insertAdjacentHTML('beforeend', `<small class="f-real">✅ А правда такая: ${esc(it.t)}</small>`);
+  });
+  $('#fTier').textContent = ok ? 'Верно!' : pts ? 'Почти!' : 'Не верно';
+  $('#fTier').className = 'c-res-title ' + (ok ? 'ok' : pts ? 'near' : 'bad');
+  $('#fSim').innerHTML = (FT.pick === 'three' ? `Угадано ${good} из 3 · ` : '') + `+${fmtInt(pts)} очков`;
+  $('#fRes').hidden = false; $('#fGo').hidden = true; $('#fNext').hidden = false;
+  $('#fScore').textContent = fmtInt(FT.score);
+  if (typeof sfx === 'function') sfx(ok ? 'ok' : 'bad');
+}
+
+function endFacts() {
+  FT.locked = true;
+  $('#fPlay').hidden = true; $('#fEnd').hidden = false;
+  $('#fEndSub').textContent = 'Факты · ' + (FT.set === 't3' ? '3 правды и 1 ложь' : '3 лжи и 1 правда') + (FT.topic !== 'all' ? ' · ' + FT_TOPIC[FT.topic] : '');
+  $('#fEndScore').textContent = fmtInt(FT.score);
+  const n = FT.results.length, good = FT.results.filter(r => r.ok).length;
+  $('#fEndVerdict').textContent = !n ? 'Ни одного ответа.' : `Верно — ${good} из ${n}. ` + (good / n > .8 ? 'Тебя не обманешь!' : good / n > .5 ? 'Хорошо разбираешься в мире.' : 'Мир полон сюрпризов — попробуй ещё.');
+  // в итоге — все ложные утверждения, которые попадались, с правдой
+  $('#fList').innerHTML = FT.results.map((r, i) => {
+    const lies = r.c.items.filter(it => !it.truth);
+    return `<li><span><b>${i + 1}. ${r.ok ? '✅ Верно' : r.pts ? '🟡 Почти' : '❌ Не верно'}</b> · ${fmtInt(r.pts)} очков`
+      + lies.map(it => `<small>❌ ${esc(it.f)}<br>✅ ${esc(it.t)}</small>`).join('') + '</span></li>';
+  }).join('');
+}
+
+$('#fOpts').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pickFact(+b.dataset.k); });
+$('#fGo').addEventListener('click', answerFacts);
+$('#fNext').addEventListener('click', nextFacts);
+$('#fAgain').addEventListener('click', startFacts);
+$('#fQuit').addEventListener('click', endFacts);
+
 /* ================== Все флаги ================== */
 const FA_CONTS = ['Европа', 'Азия', 'Африка', 'Северная Америка', 'Южная Америка', 'Океания'];
 const FA = { list: [], done: new Set(), hints: 0, sel: null, timer: 0, end: 0, start: 0, over: true, hinted: {} };
@@ -4672,7 +4794,7 @@ const PROB_ERRS = [];
 window.addEventListener('error', e => { PROB_ERRS.push({ t: Date.now(), m: String(e.message || 'ошибка') }); });
 window.addEventListener('unhandledrejection', e => { PROB_ERRS.push({ t: Date.now(), m: String(e.reason && e.reason.message || e.reason || 'ошибка') }); });
 let probTaskT = Date.now();
-const probScreen = () => ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'fa', 'circles'].find(id => !$('#' + id).hidden);
+const probScreen = () => ['game', 'quiz', 'mq', 'lang', 'draw', 'size', 'fa', 'circles', 'facts'].find(id => !$('#' + id).hidden);
 // Что не так с текущим заданием
 function probDiagnose(id) {
   const scr = $('#' + id);
@@ -4735,6 +4857,11 @@ const PROB_SKIP = {
     const i = SZ.idx % SZ.list.length, cc = SZ.list[i];
     if (SZ.list.length > 1) SZ.list.splice(i, 1); SZ.idx--; nextSize();
     return { kind: 'size', id: String(cc && cc.cc || cc) };
+  },
+  facts: () => {
+    if (!$('#fNext').hidden) { $('#fNext').click(); return 'next'; }
+    FT.idx--; nextFacts();
+    return { kind: 'facts', id: '' };
   },
   game: () => {
     if (S.busy) return 'wait';

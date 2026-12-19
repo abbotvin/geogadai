@@ -717,3 +717,18 @@ html.dark .top .badge:not(.on) { color: #5b4300; background: rgba(0,0,0,.06); }
 .modes h3.cat-h { font-size: 24px; margin: 34px 0 14px; }
 .modes h3.cat-h:first-of-type { margin-top: 10px; }
 html.dark .cat-panel { background: rgba(0,0,0,.06); }
+
+/* Факты */
+.f-kind { margin: 0 0 4px; font: 800 13px/1 var(--ff); letter-spacing: .06em; text-transform: uppercase; color: var(--g7); }
+.f-opts { display: grid; gap: 10px; margin: 14px 0; }
+.f-opt { text-align: left; min-height: 0; padding: 14px 16px; font-size: 16px; border-color: #e3ead8; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.f-opt.sel { border-color: var(--g7); background: #f1fbd9; }
+.f-opt:disabled { opacity: .75; }
+.f-opt.right { opacity: 1; }
+.f-opt.missed { opacity: 1; border-color: var(--g7); border-style: dashed; }
+.f-tag { font: 800 12px/1 var(--ff); text-transform: uppercase; letter-spacing: .05em; padding: 4px 8px; border-radius: 99px; }
+.f-opt.is-true .f-tag { background: var(--g5); color: var(--g9); }
+.f-opt.is-false .f-tag { background: #ffd6cf; color: #9b1c0c; }
+.f-real { font-weight: 600; font-size: 14px; opacity: .8; }
+.f-list li span small { margin-top: 4px; }
+html.dark .f-opt { border-color: #c9cfc2; }
