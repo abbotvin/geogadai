@@ -247,7 +247,9 @@ async function freePano(lat, lng, radius) {
     const id = d[1]?.[1], ll = d[5]?.[0]?.[1]?.[0], links = d[5]?.[0]?.[3]?.[0] || [];
     if (d[1]?.[0] !== 2 || !id || !ll || !/google/i.test(JSON.stringify(d[4] || ''))) return null;
     if (links.filter(x => x?.[0]?.[0] === 2).length < 2) return null;   // одиночная точка — ходить некуда
-    return { pano: id, lat: ll[2], lng: ll[3] };
+    // соседняя точка — чтобы смотреть вдоль улицы, а не в стену
+    const nb = links.find(x => x?.[0]?.[1] && x[0][1] !== id && x[2]?.[0]);
+    return { pano: id, lat: ll[2], lng: ll[3], next: nb ? { lat: nb[2][0][2], lng: nb[2][0][3] } : null };
   } finally { clearTimeout(to); }
 }
 // Ищем всё шире; null — не нашли, исключение — сервис недоступен
@@ -498,7 +500,7 @@ function refreshSetup() {
   $('#setupSub').textContent = friend
     ? 'Выбери сложность — игра будет подсказывать, какие места подходят. Потом выберешь места на карте.'
     : shape ? 'Тебе покажут только очертания страны. На лёгких уровнях — настоящие границы вместе с соседями, на сложных — упрощённая фигура, а в Экстриме — гладкая форма совсем без углов. Карты нет — только фигура.'
-    : street ? 'Тебе покажут фото типичного жилья: хрущёвки, парижские дома, амстердамские фасады, тель-авивский баухаус… По домам, балконам и крышам отметь страну. У каждой страны несколько видов домов — в следующих играх попадутся другие. Фото можно увеличить.'
+    : street ? 'Тебе покажут настоящую панораму Google на типичной жилой улице: хрущёвки Москвы, османовские бульвары Парижа, каналы Амстердама, баухаус Тель-Авива… Крути её, иди по улице и отметь страну. Все улицы проверены: только официальные панорамы Google. У каждой страны несколько улиц — в следующих играх попадутся другие.'
     : food ? 'Тебе покажут фото блюда. Отметь на карте страну, откуда оно. После ответа узнаешь название, какой народ его ест, из чего оно и что ещё едят у этого народа.'
     : people ? 'Тебе покажут фото народа — по одежде, лицам и обстановке отметь на карте, где он живёт. После ответа узнаешь, что это за народ и на каком языке он говорит. Идея — по мотивам игры EthnoGuessr; названия и фото — из Википедии.'
     : car ? 'Тебе покажут машину и её марку. Отметь на карте страну, где эту марку основали. После ответа — год основания, город и интересный факт.'
@@ -1828,7 +1830,7 @@ async function commonsPerson(p, sex) {
 }
 // Фото жилья: главное фото статьи Википедии о типе домов или районе (его выбирают редакторы).
 // Схемы, планы, карты, рисунки и гербы отбрасываем.
-const STREET_BAD = /\.svg|\.gif|\bmap\b|karte|carte|plan\b|plan_|grundriss|scheme|schema|schem|diagram|drawing|sketch|logo|flag|coat|emblem|wappen|herb|locator|location|interior|innen|portrait|\b1[5-8]\d\d\b/i;
+const STREET_BAD = /\.svg|\.gif|\bmap\b|karte|carte|plan\b|plan_|grundriss|scheme|schema|schem|diagram|drawing|sketch|logo|flag|coat|emblem|wappen|herb|locator|location|interior|door|deur|t[üu]r\b|tuer|entr[ae]n|portiek|portal|eingang|hallway|stair|treppe|lobby|porch|gate|hinterhof|innenhof|courtyard|detail|close-?up|window|fenster|balcon|plaque|sign|innen|portrait|\b1[5-8]\d\d\b/i;
 function wikiLead(lang, title) {
   const key = 'w:' + lang + ':' + title;
   if (!mqImgCache[key]) {
@@ -1842,7 +1844,9 @@ async function streetPhoto(item) {
   const order = [item.var, ...item.vars.filter(v => v !== item.var)];
   for (const v of order) {
     const u = await wikiLead(v.lang, v.title);
-    if (u && await preloadImg(u)) { item.shown = v; return [u]; }
+    // одно и то же фото дважды за игру не показываем
+    if (u && (MQ.usedPhotos || []).some(x => x === u && MQ.cur !== item)) continue;
+    if (u && await preloadImg(u)) { item.shown = v; (MQ.usedPhotos = MQ.usedPhotos || []).push(u); return [u]; }
   }
   return [];
 }
@@ -1918,11 +1922,14 @@ MQ_KINDS.street = {
 };
 const mqK = () => MQ_KINDS[MQ.kind];
 
-function startMQ(kind) {
+async function startMQ(kind) {
+  // для улиц нужно знать заранее, откроются ли панорамы Google
+  if (kind === 'street') await googleReachable.catch(() => {});
   MQ.kind = kind;
   MQ.diff = cfg.qDiff;
   const lv = MQ_LEVELS[MQ.diff] || [0, 1, 2, 3];
-  const pool = mqK().data().filter(x => lv.includes(x.lvl));
+  MQ.streetPano = kind === 'street' && !panoBlocked && !freeBroken;
+  const pool = mqK().data().filter(x => lv.includes(x.lvl) && (kind !== 'street' || (MQ.streetPano ? x.pts.length : x.vars.length)));
   const key = 'mqSeen_' + kind + '_' + MQ.diff;
   let seen = LS.get(key, []);
   let fresh = pool.filter(x => !seen.includes(x.id));
@@ -1932,10 +1939,14 @@ function startMQ(kind) {
   // у каждой страны 3 города — в каждой новой игре берём следующий
   if (kind === 'street') {
     const turn = LS.get('streetTurn', {});
-    MQ.list.forEach(s => { const i = (turn[s.cc] || 0) % s.vars.length; s.var = s.shown = s.vars[i]; s.name = countryName(s.cc); turn[s.cc] = i + 1; });
+    MQ.list.forEach(s => {
+      const list = MQ.streetPano ? s.pts : s.vars, i = (turn[s.cc] || 0) % list.length;
+      if (MQ.streetPano) { s.pt = list[i]; s.var = null; s.shown = { cap: list[i][2] }; } else { s.pt = null; s.var = s.shown = list[i]; }
+      s.name = countryName(s.cc); turn[s.cc] = i + 1;
+    });
     LS.set('streetTurn', turn);
   }
-  MQ.idx = -1; MQ.score = 0; MQ.results = [];
+  MQ.idx = -1; MQ.score = 0; MQ.results = []; MQ.usedPhotos = [];
   show('mq');
   if (!mqmap) {
     mqmap = makeMap('mqmap', { worldCopyJump: true, zoomControl: false });
@@ -1985,6 +1996,26 @@ function nextMQ() {
   $('#mq .mq-photo').classList.remove('two');
   $('#mqPhotoNote').hidden = true;
   const want = item.id;
+  const fr = $('#mqPano'), fig = $('#mq .mq-photo');
+  fr.hidden = true; fr.src = 'about:blank'; fig.classList.remove('pano');
+  if (MQ.kind === 'street' && MQ.streetPano) {
+    // настоящая уличная панорама Google: проверенная точка, смотрим вдоль улицы
+    imgs[0].hidden = true; fig.classList.add('pano'); fr.hidden = false;
+    (async () => {
+      const order = [item.pt, ...item.pts.filter(p => p !== item.pt)];
+      for (const pt of order) {
+        let f = null;
+        try { f = await freePanoNear(pt[0], pt[1], [100, 250, 500]); } catch { break; }
+        if (MQ.cur?.id !== want) return;
+        if (!f) continue;
+        const h = (f.next ? bearing(f, f.next) : Math.random() * 360) + (Math.random() < .5 ? -1 : 1) * (25 + Math.random() * 35);
+        item.shown = { cap: pt[2] };
+        fr.src = embedUrl(f.lat, f.lng, (h + 360) % 360, f.pano);
+        return;
+      }
+      if (MQ.cur?.id === want) { fr.hidden = true; fig.classList.remove('pano'); $('#mqPhotoNote').hidden = false; }
+    })();
+  } else
   // показываем только те фото, что реально загрузились (битые не оставляют пустых рамок)
   mqPhotos(item).then(list => Promise.all(list.map(u => preloadImg(u).then(ok => ok && u)))).then(list => {
     if (MQ.cur?.id !== want) return;
@@ -2000,7 +2031,7 @@ function nextMQ() {
   });
   // заранее грузим следующее фото
   const nx = MQ.list[(MQ.idx + 1) % MQ.list.length];
-  if (nx) mqPhotos(nx).then(us => us.forEach(u => { new Image().src = u; }));
+  if (nx && !(MQ.kind === 'street' && MQ.streetPano)) mqPhotos(nx).then(us => us.forEach(u => { new Image().src = u; }));
   $('#mqGo').disabled = true;
   $('#mqAsk').hidden = false; $('#mqRes').hidden = true; $('#mqEnd').hidden = true;
   const el = $('#mqTimer');
@@ -2136,7 +2167,7 @@ async function answerMQ(timeUp) {
     }
     $('#mqGuess').innerHTML = clicked; $('#mqGuess').hidden = !clicked;
     const v = item.shown || item.var, others = item.vars.filter(x => x !== v).map(x => x.cap);
-    $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(countryName(item.cc))}<br><b>На фото:</b> ${esc(v.cap)}<br><b>Как узнать:</b> ${esc(item.desc)}`;
+    $('#mqInfo').innerHTML = `<b>Это:</b> ${esc(countryName(item.cc))}<br><b>${MQ.streetPano ? "Где" : "На фото"}:</b> ${esc(v.cap)}<br><b>Как узнать:</b> ${esc(item.desc)}`;
     $('#mqFact').textContent = others.length ? `🏙️ В следующих играх эту страну покажут иначе: ${others.join('; ')}.` : '';
   } else if (MQ.kind === 'car') {
     let clicked = '';
