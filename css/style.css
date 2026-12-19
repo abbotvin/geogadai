@@ -484,3 +484,15 @@ dialog::backdrop { background: rgba(29,58,0,.55); }
 .mq-imgs { display: grid; gap: 8px; }
 .mq-photo.two .mq-imgs { grid-template-columns: 1fr 1fr; }
 .mq-photo.two img { aspect-ratio: 3 / 4; object-fit: cover; max-height: 36vh; }
+/* Шесть уровней ответа */
+.c-res-title.near2 { color: #a99000; }
+.c-res-title.far { color: #e07b00; }
+.c-res-title.far2 { color: #d0501f; }
+.r-tier { display: inline-block; margin: 0 0 8px; padding: 4px 14px; border-radius: 99px; font-weight: 800; font-size: 18px; background: #e2483d; color: #fff; }
+.r-tier.ok { background: var(--g5); color: #1d3a00; }
+.r-tier.near { background: #b8e34a; color: #1d3a00; }
+.r-tier.near2 { background: var(--y); color: #1d3a00; }
+.r-tier.far { background: #ffb347; color: #1d3a00; }
+.r-tier.far2 { background: #ff7a3d; color: #fff; }
+.tier-near { color: #6a9a00; } .tier-near2 { color: #a99000; } .tier-far { color: #e07b00; } .tier-far2 { color: #d0501f; } .tier-bad { color: #e2483d; }
+.q-tier { font-weight: 600; color: inherit; }
