@@ -47,18 +47,24 @@ function show(name) {
   if (name === 'create') drawPane(); if (name === 'menu') drawMenu(); if (name === 'career') drawCareer(); if (name === 'letters') drawLetter(); ask = ''; if (name === 'players') drawPlayers();
 }
 
-let last = 0, VW = 0, VH = 0;
+let last = 0, VW = 0, VH = 0, step = .016;
+// Если устройство не успевает, понижаем чёткость, а не плавность
+let ratio = renderer.getPixelRatio(), avg = .016, count = 0;
+function adapt(raw) {
+  if (raw > .25 || game.fixedQuality) return; avg += (raw - avg) * .04; if (++count < 100) return;
+  if (avg > .0205 && ratio > .75) { ratio = Math.max(.75, ratio * .82); renderer.setPixelRatio(ratio); count = 0; avg = .016; }
+}
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; step += (Math.min(.05, raw) - step) * (raw > .05 ? 1 : .35); const dt = step; // ровный шаг времени
   if (innerWidth !== VW || innerHeight !== VH) { VW = innerWidth; VH = innerHeight; renderer.setSize(VW, VH, false); }
   if (screen === 'match' && field) {
-    field.camera.aspect = VW / VH; field.camera.updateProjectionMatrix(); field.update(dt); if (!field) return;
-    renderer.toneMappingExposure = 1.15; renderer.setViewport(0, 0, VW, VH); renderer.render(field.scene, field.camera);
+    adapt(raw); field.camera.aspect = VW / VH; field.camera.updateProjectionMatrix(); field.update(dt); if (!field) return;
+    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.5; renderer.setViewport(0, 0, VW, VH); renderer.render(field.scene, field.camera);
   } else if (screen === 'create' || screen === 'menu') {
     if (dirty) rebuild(); const r = $(screen === 'create' ? 'stageCreate' : 'stageMenu').getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
     hero.animate(dt, 0); hero.root.rotation.y = turn; face += (faceTo - face) * Math.min(1, dt * 6); const h = hero.root.scale.x;
     eye.aspect = r.width / r.height; const fit = Math.max(1, .5 / eye.aspect); eye.setViewOffset(r.width, r.height, -r.left, 0, VW, r.height); eye.position.set(0, 1.05 + (1.66 * h - 1.05) * face, (4.7 * (1 - face) + 1.85 * face) * fit); eye.lookAt(0, .93 + (1.64 * h - .93) * face, 0); eye.updateProjectionMatrix();
-    renderer.toneMappingExposure = .92; renderer.setViewport(0, VH - r.bottom, VW, r.height); renderer.render(studio, eye);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92; renderer.setViewport(0, VH - r.bottom, VW, r.height); renderer.render(studio, eye);
   }
 }
 for (const id of ['stageCreate', 'stageMenu']) { const e = $(id); e.onpointerdown = ev => e.setPointerCapture(ev.pointerId); e.onpointermove = ev => { if (ev.buttons) turn += ev.movementX * .011; }; }

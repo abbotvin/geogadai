@@ -234,7 +234,8 @@ export class Footballer {
   }
   // speed — м/с, lean — наклон в повороте, brake — торможение 0..1
   animate(dt, speed, lean = 0, brake = 0) {
-    const b = this.bones, s = speed / this.root.scale.x; this.time += dt;
+    this.sv = (this.sv || 0) + (speed - (this.sv || 0)) * Math.min(1, dt * 9); // скорость для анимации меняется плавно
+    const b = this.bones, s = this.sv / this.root.scale.x; this.time += dt;
     this.run += ((s > .15 ? 1 : 0) - this.run) * Math.min(1, dt * 9);
     const m = this.run, j = sstep(1.8, 5, s), sp = sstep(5, 9, s), stride = 1.35 + j * 1.35 + sp * 1.5;
     if (s > .05) this.phase += dt * Math.PI * 2 * s / stride;
@@ -247,7 +248,8 @@ export class Footballer {
       const a = Math.sin(q + Math.PI) * (.38 + .25 * j + .3 * sp) * m, side = i ? -1 : 1, arm = i ? 6 : 4;
       b[arm].rotation.set(-a + .12 * j * m + br, 0, side * (-.035 * (1 - m) + .1 * j * m + br)); b[arm + 1].rotation.set(-(.14 + m * (.15 + .95 * j + .25 * sp + Math.max(0, a) * .4)), 0, 0);
     });
-    b[0].position.y = Math.max(...foot) + .01 + m * (.035 * j + .035 * sp) * Math.abs(Math.cos(p)) ;
+    const df = Math.abs(foot[0] - foot[1]); // мягкий максимум вместо излома при смене опорной ноги
+    b[0].position.y = Math.max(...foot) + .01 + .012 * Math.exp(-df * 40) * m + m * (.03 * j + .03 * sp) * (.5 + .5 * Math.cos(2 * p));
     b[0].rotation.set(0, Math.sin(p) * -.12 * m, 0);
     b[1].rotation.set(m * (.05 + .07 * j + .1 * sp) - brake * .22 + br * .6, Math.sin(p) * .1 * m, 0);
     b[2].rotation.set(m * .04 * j + br, Math.sin(p) * .14 * m, 0);
@@ -264,6 +266,11 @@ export class Footballer {
     if (kind === 'cheer') { const u = Math.sin(this.time * 9) * .15; r(4, -2.7 + u, 0, .45); r(6, -2.7 - u, 0, -.45); r(5, -.2); r(7, -.2); }
     if (kind === 'hold') { r(4, -.75, 0, -.12); r(6, -.75, 0, .12); r(5, -1.1); r(7, -1.1); }
     if (kind === 'throw') { r(4, -2.9, 0, -.12); r(6, -2.9, 0, .12); r(5, -.5); r(7, -.5); }
+  }
+  // Сглаживание итоговой позы: ни один сустав не прыгает за кадр
+  settle(dt, k) {
+    const e = 1 - Math.exp(-dt * k), h = this.bones[0].position; this.prev ||= this.bones.map(b => b.rotation.toArray().slice(0, 3)); this.py ??= h.y;
+    this.bones.forEach((b, i) => { const q = this.prev[i], r = b.rotation; q[0] += (r.x - q[0]) * e; q[1] += (r.y - q[1]) * e; q[2] += (r.z - q[2]) * e; r.set(q[0], q[1], q[2]); }); h.y = this.py += (h.y - this.py) * e;
   }
   hideHead(v) { this.bones[3].scale.setScalar(v ? .001 : 1); }
   dispose() { this.root.removeFromParent(); for (const m of this.meshes) { m.geometry.dispose(); if (m.material !== bodyMat) { m.material.map.dispose(); m.material.dispose(); } } this.meshes[0].skeleton.dispose(); }

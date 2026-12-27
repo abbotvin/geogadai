@@ -15,6 +15,11 @@ const X = L / 2, Z = W / 2, GZ = 3.66, GH = 2.44, R = .11, G = 9.81;
 const ang = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a = 1, b = 0) => b + Math.random() * (a - b), gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), other = s => s === 'red' ? 'blue' : 'red', dirS = s => s === 'blue' ? 1 : -1;
 let world;
+// Критически затухающая пружина: догоняет цель без рывков и без перелёта. T — время сглаживания в секундах
+function damp(o, k, to, T, dt, angle) {
+  const w = 2 / T, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), v = o[k + 'V'] || 0; if (angle) to = o[k] - ang(o[k] - to);
+  const c = o[k] - to, t = (v + w * c) * dt; o[k + 'V'] = (v - w * t) * e; o[k] = to + (c + t) * e; if (angle) o[k] = ang(o[k]);
+}
 
 function ballMesh() {
   const g = new THREE.IcosahedronGeometry(R, 7), p = g.attributes.position, c = [], n = new THREE.Vector3(), t = (1 + Math.sqrt(5)) / 2, spots = [];
@@ -22,34 +27,36 @@ function ballMesh() {
   for (let i = 0; i < p.count; i++) { n.fromBufferAttribute(p, i).normalize(); const m = Math.max(...spots.map(s => s.dot(n))); c.push(...(m > .945 ? [.02, .035, .16] : m > .925 ? [.7, .02, .04] : [.95, .95, .95])); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4 })); m.castShadow = true; return m;
 }
-function nameTag(text, side) {
+function nameTag(text, side) { // имя без яркой плашки: белый текст на полупрозрачном фоне и тонкая полоска цвета команды
   const c = document.createElement('canvas'); c.width = 320; c.height = 56; const g = c.getContext('2d'); g.font = '600 30px "Sofia Sans",sans-serif'; const w = Math.min(316, g.measureText(text).width + 24);
-  g.fillStyle = side === 'red' ? '#c01226e6' : '#17338fe6'; g.fillRect(160 - w / 2, 6, w, 44); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 30, 300);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, depthWrite: false })); s.scale.set(2.3, .4, 1); return s;
+  g.fillStyle = '#0a123399'; g.beginPath(); g.roundRect(160 - w / 2, 6, w, 42, 8); g.fill(); g.fillStyle = side === 'red' ? '#e8475a' : '#5f86e8'; g.fillRect(160 - w / 2 + 10, 43, w - 20, 4); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 26, 300);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, depthWrite: false, opacity: 0 })); s.scale.set(2.3, .4, 1); return s;
 }
 
 export class Field {
   // opts: cup — название турнира, decisive — ничьей не бывает (до первого гола)
   constructor(me, team, ui, { cup = 'Socker Dream', decisive = false } = {}) {
-    world ||= buildStadium(); world.setCup(cup); this.scene = world.scene; this.ui = ui; this.cam = ui.cam || 0; this.camera = new THREE.PerspectiveCamera(30, 1, .06, 900);
+    world ||= buildStadium(matchMedia('(pointer:coarse)').matches); world.setCup(cup); this.scene = world.scene; this.ui = ui; this.cam = ui.cam || 0; this.camera = new THREE.PerspectiveCamera(30, 1, .06, 900);
     Object.assign(this, { team, decisive, players: [], t: 0, clock: 0, half: 1, extra: false, score: { blue: 0, red: 0 }, goals: [], phase: 'intro', intro: 8, paused: false, yaw: 0, pitch: 0, lookT: 0, charge: 0, auto: false });
     const names = randomNames(21, me.country, [`${me.first || ''} ${me.name}`.trim()]);
     for (const side of ['blue', 'red']) FORM.forEach(([fx, fz], i) => {
       const s = dirS(side), mine = side === team && i === 9, kit = i ? KITS[side] : KITS[side === 'red' ? 'keeperRed' : 'keeperBlue'], nm = mine ? { first: me.first || '', last: me.name } : names.pop();
       const num = side === team && me.number === NUMS[i] && !mine ? 99 : NUMS[i], model = new Footballer(mine ? me.look : randomLook(), kit, { name: nm.last, number: mine ? me.number : num, hi: mine });
       const order = i === 9 ? 0 : i + 1 - (i > 9 ? 1 : 0);
-      const p = { model, side, s, mine, i, keeper: !i, name: `${nm.first} ${nm.last}`.trim(), last: nm.last, number: mine ? me.number : num, stam: 1, home: { x: fx * s, z: fz * s }, x: -s * 1.3, z: -Z - 5.5 - order * 1.35, a: 0, v: 0, lean: 0, brake: 0, cd: 0, think: rnd(), slide: 0, down: 0, kickT: 0, dive: 0, cards: 0, pace: rnd(8, 7.3), wob: rnd(9), path: [{ x: -s * 1.6, z: -Z + 1.5 }, { x: fx * s * .8, z: fz * s * .8 }] };
+      const p = { model, side, s, mine, i, keeper: !i, name: `${nm.first} ${nm.last}`.trim(), last: nm.last, number: mine ? me.number : num, stam: 1, home: { x: fx * s, z: fz * s }, x: -s * 1.3, z: -Z - 5.5 - order * 1.35, a: 0, v: 0, lean: 0, brake: 0, cd: 0, think: rnd(), slide: 0, down: 0, kickT: 0, dive: 0, cards: 0, pace: rnd(7.5, 6.9), w: 0, wob: rnd(9), path: [{ x: -s * 1.6, z: -Z + 1.5 }, { x: fx * s * .8, z: fz * s * .8 }] };
       if (mine) this.me = this.hero = p; p.tag = nameTag(p.name, side); this.scene.add(p.tag); this.scene.add(model.root); this.players.push(p);
     });
-    const m = new THREE.Mesh(new THREE.ConeGeometry(.17, .26, 4), new THREE.MeshBasicMaterial({ color: '#e5162d', toneMapped: false })); m.rotation.x = Math.PI; this.marker = m;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(.13, .19, 4), new THREE.MeshBasicMaterial({ color: '#f04a5c', toneMapped: false })); m.rotation.set(Math.PI, Math.PI / 4, 0); this.marker = m;
+    const ring = (r, w, c, o) => { const g = new THREE.RingGeometry(r, r + w, 48); g.rotateX(-Math.PI / 2); const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 })); q.position.y = .02; this.scene.add(q); return q; };
+    this.ring = ring(.46, .07, '#ffffff', .85); this.aimRing = ring(.5, .05, '#ffd95a', 0); this.fo = { x: 0, z: -Z, zoom: 1 };
     this.bm = ballMesh(); this.ball = { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, owner: null, side: team, target: null, shooter: null, shotT: 0 }; this.scene.add(m, this.bm);
-    this.look = new THREE.Vector3(0, 1.2, -Z - 5); this.pos = new THREE.Vector3(7, 2, -Z + 9); this.top = 8.3 + (me.ovr - 78) * .035;
+    this.top = 7.9 + (me.ovr - 78) * .035;
   }
 
   // ---------- главный цикл ----------
   update(dt) {
-    const i = input.read(); if (i.pause) this.ui.onPause(!this.paused); if (i.cam) { this.cam = (this.cam + 1) % CAMS.length; this.ui.onCam(this.cam); }
-    if (this.paused) return; this.t += dt; world.time.value = this.t; this.lookT = Math.max(0, this.lookT - dt);
+    const i = input.read(); if (i.pause) this.ui.onPause(!this.paused); if (i.cam) { this.fly(.6); this.cam = (this.cam + 1) % CAMS.length; this.ui.onCam(this.cam); }
+    if (this.paused) return; this.t += dt; world.time.value = this.t; this.lookT = Math.max(0, this.lookT - dt); this.swT = Math.max(0, (this.swT || 0) - dt);
     if (i.lx || i.ly) { this.yaw = ang(this.yaw - i.lx * .0032); this.pitch = clamp(this.pitch - i.ly * .0026, -1.1, .6); this.lookT = 1.6; }
     if (this.phase === 'intro') { this.intro -= dt; if (i.skip || this.intro <= 0) { this.ui.onStart(); this.first = Math.random() < .5 ? 'blue' : 'red'; this.kickoff(this.first); i.shoot = false; this.wasShoot = true; } }
     this.rules(dt); this.roles();
@@ -67,8 +74,9 @@ export class Field {
   // Управление переходит к другому игроку своей команды
   select(p) {
     if (this.auto || !p || p === this.me || p.side !== this.team) return; const o = this.me; o.mine = false; o.think = .3; o.model.hideHead(false); p.mine = true; this.me = p;
-    this.yaw = p.a; this.lookT = 0; this.eyeY = undefined; this.ui.onSelect(p);
+    this.yaw = p.a; this.yawV = 0; this.lookT = 0; this.eyeY = undefined; this.aim = null; this.swT = .8; if (this.cam > 1) this.fly(.45); this.ui.onSelect(p);
   }
+  fly(t) { this.from = { p: this.camera.position.clone(), q: this.camera.quaternion.clone(), f: this.camera.fov, t, T: t }; } // плавный перелёт камеры
   // ближайший к мячу полевой игрок, кроме текущего
   closest() { const at = this.ahead(.4); return this.players.filter(p => p.side === this.team && !p.keeper && p !== this.me && p.down <= 0).sort((a, b) => dist(a, at) - dist(b, at))[0]; }
   get minute() { return Math.min(this.clock / HALF * 45, this.extra ? 999 : this.half * 45); }
@@ -102,11 +110,11 @@ export class Field {
   begin(k, n) {
     this.select(k);
     k.a = n.a; k.v = 0; k.x = n.x - Math.sin(n.a) * .5; k.z = n.z - Math.cos(n.a) * .5; k.fixed = n.type; k.think = k.mine && !this.auto ? 12 : n.type === 'pen' ? 2.4 : rnd(1.5, .9);
-    Object.assign(this.ball, { owner: k, side: k.side, vx: 0, vy: 0, vz: 0 }); this.phase = 'play'; if (k.mine) { this.yaw = n.a; if (n.type !== 'kick') this.say(n.type === 'throw' ? 'Твой аут: выбери сторону и отдай пас' : 'Твой удар: прицелься, потом пас или удар'); } sound.whistle();
+    Object.assign(this.ball, { owner: k, side: k.side, vx: 0, vy: 0, vz: 0 }); this.grab = 1; this.phase = 'play'; if (k.mine) { this.yaw = n.a; if (n.type !== 'kick') this.say(n.type === 'throw' ? 'Твой аут: выбери сторону и отдай пас' : 'Твой удар: прицелься, потом пас или удар'); } sound.whistle();
   }
   kickoff(side) {
-    this.ui.onWipe(); for (const p of this.players) { Object.assign(p, { x: p.home.x, z: p.home.z, a: Math.PI / 2 * p.s, v: 0, slide: 0, down: 0, dive: 0, fixed: false, cheer: false }); }
-    const k = this.players.find(p => p.side === side && p.i === 9); this.spot = { type: 'kick', side, x: 0, z: 0, a: Math.PI / 2 * k.s }; this.taker = k; this.select(this.hero); Object.assign(this.ball, { x: 0, y: R, z: 0, target: null, shooter: null }); this.begin(k, this.spot); this.yaw = this.me.a; this.pos.set(this.me.x * .9, 17, 33); this.look.set(this.me.x, 0, this.me.z);
+    this.ui.onWipe(); for (const p of this.players) { Object.assign(p, { x: p.home.x, z: p.home.z, a: Math.PI / 2 * p.s, v: 0, w: 0, tx: null, mark: null, still: true, slide: 0, down: 0, dive: 0, fixed: false, cheer: false }); }
+    const k = this.players.find(p => p.side === side && p.i === 9); this.spot = { type: 'kick', side, x: 0, z: 0, a: Math.PI / 2 * k.s }; this.taker = k; this.select(this.hero); Object.assign(this.ball, { x: 0, y: R, z: 0, target: null, shooter: null }); this.begin(k, this.spot); this.yaw = this.me.a; this.from = null; this.fo = { x: 0, z: 0, zoom: 1 };
   }
   out() { // мяч покинул поле?
     const b = this.ball; if (this.phase !== 'play' || b.owner?.fixed) return;
@@ -142,13 +150,13 @@ export class Field {
   block(p, q) { let m = 99; const dx = q.x - p.x, dz = q.z - p.z, l = dx * dx + dz * dz || 1; for (const o of this.players) if (o.side !== p.side) { const t = clamp(((o.x - p.x) * dx + (o.z - p.z) * dz) / l, .08, 1); m = Math.min(m, Math.hypot(p.x + dx * t - o.x, p.z + dz * t - o.z)); } return m; }
   near(p, side) { let m = 99; for (const o of this.players) if (o.side === side && o !== p) m = Math.min(m, dist(o, p)); return m; }
   ahead(t) { const b = this.ball, k = (1 - Math.exp(-.55 * t)) / .55; return { x: b.x + b.vx * k, z: b.z + b.vz * k }; }
-  take(p) { const b = this.ball; b.owner = p; b.side = p.side; b.last = p; b.target = null; b.shooter = null; b.vx = b.vy = b.vz = 0; p.think = rnd(.5, .15); if (p.keeper) { p.hold = 1; p.think = rnd(1.8, 1.1); p.dive = 0; } if (p.side === this.team) this.select(p); else if (dist(this.me, p) > 18) this.select(this.closest()); if (p.mine && !this.auto) p.think = p.keeper ? 7 : 9; }
+  take(p) { const b = this.ball; b.owner = p; p.head = null; this.grab = 0; b.side = p.side; b.last = p; b.target = null; b.shooter = null; b.vx = b.vy = b.vz = 0; p.think = rnd(.5, .15); if (p.keeper) { p.hold = 1; p.think = rnd(1.8, 1.1); p.dive = 0; } if (p.side === this.team) this.select(p); else if (dist(this.me, p) > 18 && !(this.swT > 0)) this.select(this.closest()); if (p.mine && !this.auto) p.think = p.keeper ? 7 : 9; }
   moveBall(dt) {
     const b = this.ball, o = b.owner, px = b.x, pz = b.z, py = b.y;
     if (o) {
       const f = o.fixed, sx = Math.sin(o.a), cz = Math.cos(o.a);
-      let r = f ? .5 : .5 + o.v * .055 + Math.abs(Math.sin(o.model.phase)) * o.v * .05, y = R; if (o.mine && this.cam === 3 && !f) r += .45; if (o.hold) { r = .34; y = 1.12; } if (f === 'throw') { r = .05; y = 2.05 * o.model.root.scale.x; }
-      const e = 1 - Math.exp(-dt * (o.hold || f ? 25 : 14)); b.x += (o.x + sx * r - b.x) * e; b.z += (o.z + cz * r - b.z) * e; b.y += (y - b.y) * e; b.vx = sx * o.v; b.vz = cz * o.v; b.vy = 0;
+      let r = f ? .5 : .5 + o.v * .055 + (.5 - .5 * Math.cos(o.model.phase * 2)) * o.v * .045, y = R; if (o.mine && this.cam === 3 && !f) r += .45; if (o.hold) { r = .34; y = 1.12; } if (f === 'throw') { r = .05; y = 2.05 * o.model.root.scale.x; }
+      this.grab = Math.min(1, this.grab + dt * 4); const e = 1 - Math.exp(-dt * (f ? 25 : 5 + 13 * this.grab)); b.x += (o.x + sx * r - b.x) * e; b.z += (o.z + cz * r - b.z) * e; b.y += (y - b.y) * e; b.vx = sx * o.v; b.vz = cz * o.v; b.vy = 0;
       if (!f && !o.hold && this.phase === 'play') for (const p of this.players) if (p.side !== o.side && !p.cd && p.down <= 0 && p.slide <= 0 && dist(p, b) < 1) {
         const rate = p.mine && !this.auto ? 3.2 : o.mine && !this.auto ? (o.v > 6 ? 1.6 : 1.1) : 1; if (Math.random() < rate * dt) { o.cd = .7; this.take(p); sound.kick(.2); break; }
       }
@@ -180,6 +188,7 @@ export class Field {
   worldDir(i) { return Math.hypot(i.x, i.y) > .12 ? (this.cam > 1 ? this.yaw : Math.PI) + Math.atan2(-i.x, i.y) : null; }
   control(p, i, dt) {
     const b = this.ball, mine = b.owner === p, dir = this.worldDir(i), mag = Math.hypot(i.x, i.y), hitShoot = i.shoot && !this.wasShoot, rel = !i.shoot && this.wasShoot; this.wasShoot = i.shoot;
+    this.aim = mine ? this.passTarget(p, dir ?? p.a) : null;
     // удар: держать — сила, отпустить — бить; можно зажать заранее и ударить с лёта
     if (hitShoot) this.charge = .001; if (i.shoot && this.charge) this.charge = Math.min(1, this.charge + dt / .85);
     if (rel && this.charge) { if (mine) this.myShot(p, dir, this.charge); else if (!b.owner && (dist(p, b) < 9 || b.target?.side === p.side)) this.volley = { t: .6, c: this.charge }; this.charge = 0; }
@@ -191,8 +200,8 @@ export class Field {
     if (p.stam < .02) p.empty = true; if (p.stam > .15) p.empty = false; const sprint = i.sprint && !p.empty && mag > .3; let want = 0;
     if (dir !== null) {
       const turn = ang(dir - p.a); want = (i.slow ? 1.7 : sprint ? (p === this.hero ? this.top : p.pace + .3) : 5.6) * (i.slow ? 1 : clamp(mag, .3, 1)) * (b.owner === p ? .92 : 1); if (Math.abs(turn) > 1.3 && p.v > 3) { want = 1.6; p.brake = 1; }
-      const rate = p.v < 2 ? 13 : p.v < 6 ? 8 : 4.8, d = clamp(turn, -rate * dt, rate * dt); p.a = ang(p.a + d); p.lean = clamp(-d / dt * p.v * .008, -.24, .24);
-    } else p.brake = p.v > 3 ? 1 : 0;
+      const rate = p.v < 2 ? 13 : p.v < 6 ? 8 : 4.8, want2 = clamp(turn * 11, -rate, rate); p.w += (want2 - p.w) * Math.min(1, dt * 22); const d = p.w * dt; p.a = ang(p.a + d); p.lean = clamp(-p.w * p.v * .007, -.2, .2);
+    } else { p.brake = p.v > 3 ? 1 : 0; p.w = 0; }
     const acc = want > p.v ? (p.v < 4 ? 9.5 : 4.4) : (p.brake ? 17 : 9); p.v += clamp(want - p.v, -acc * dt, acc * dt); p.stam = clamp(p.stam + (sprint && p.v > 5.5 ? -dt / 14 : dt / (p.v > 3 ? 24 : 11)), 0, 1); this.step(p, dt);
   }
   myShot(p, dir, c) {
@@ -201,9 +210,14 @@ export class Field {
       const run = Math.sin(face) * p.s, line = run > .2 ? p.z + Math.cos(face) / run * Math.abs(gx - p.x) : Math.sign(Math.cos(face)) * 3, z = clamp(line, -3.2, 3.2); this.shoot(p, z, .25 + c * c * 2.35, 17 + c * 14, .12 + d * .018 + (this.near(p, other(p.side)) < 1.5 ? .35 : 0));
     } else { const v = 10 + c * 18; this.kick(p, Math.sin(face) * v, 1 + c * 7, Math.cos(face) * v); }
   }
+  // кому уйдёт пас: этот партнёр подсвечен кольцом
+  passTarget(p, face) {
+    let best = null, bs = 1.05;
+    for (const q of this.players) if (q.side === p.side && q !== p && !(q.keeper && p.fixed)) { const d = dist(p, q), t = Math.abs(ang(Math.atan2(q.x - p.x, q.z - p.z) - face)); if (d < 3 || d > 48) continue; const sc = t - (q === this.aim ? .15 : 0) + Math.abs(d - 15) * .012 + (this.block(p, q) < 1 ? .25 : 0); if (t < .95 && sc < bs) { bs = sc; best = q; } }
+    return best;
+  }
   myPass(p, dir) {
-    const face = dir ?? p.a; let best = null, bs = 1.05;
-    for (const q of this.players) if (q.side === p.side && q !== p && !(q.keeper && p.fixed)) { const d = dist(p, q), t = Math.abs(ang(Math.atan2(q.x - p.x, q.z - p.z) - face)); if (d < 3 || d > 48) continue; const sc = t + Math.abs(d - 15) * .012 + (this.block(p, q) < 1 ? .25 : 0); if (t < .95 && sc < bs) { bs = sc; best = q; } }
+    const face = dir ?? p.a; let best = this.passTarget(p, face);
     if (!best && (p.fixed || p.hold || dir === null)) best = this.bestPass(p); // впереди никого: стандарт или пас без направления
     if (best) this.passTo(p, best, .5); else this.kick(p, Math.sin(face) * 15, p.fixed === 'throw' ? 3 : .5, Math.cos(face) * 15);
   }
@@ -223,9 +237,11 @@ export class Field {
   step(p, dt) { p.x += Math.sin(p.a) * p.v * dt; p.z += Math.cos(p.a) * p.v * dt; if (this.phase === 'intro') return; const x = clamp(p.x, -X - 6, X + 6), z = clamp(p.z, -Z - 4.2, Z + 4.2); if (x !== p.x || z !== p.z) p.v = Math.min(p.v, 2.5); p.x = x; p.z = z; }
   go(p, x, z, sp, dt, face) {
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
-    if (d < .35) { p.v = Math.max(0, p.v - 11 * dt); const f = face || this.ball; p.a = ang(p.a + clamp(ang(Math.atan2(f.x - p.x, f.z - p.z) - p.a), -5 * dt, 5 * dt)); return this.step(p, dt); }
-    const t = ang(Math.atan2(dx, dz) - p.a), r = clamp(t, -8 * dt, 8 * dt); p.a = ang(p.a + r); p.lean = clamp(-r / dt * p.v * .006, -.2, .2); const want = Math.min(sp, .8 + d * 2.2) * (Math.abs(t) > 1.2 ? .35 : 1); p.v += clamp(want - p.v, -11 * dt, 6 * dt); this.step(p, dt);
+    const exact = sp > 6.8 || p === this.taker; if (d < .4) p.still = true; else if (exact || d > 1.5) p.still = false; // стоящий бот не срывается с места из-за каждого сантиметра
+    if (p.still) { p.v = Math.max(0, p.v - 7 * dt); const f = face || this.ball, q = ang(Math.atan2(f.x - p.x, f.z - p.z) - p.a); if (Math.abs(q) > .5) p.turning = true; if (Math.abs(q) < .08) p.turning = false; this.spin(p, p.turning ? clamp(q * 3, -3, 3) : 0, 7, dt); return this.step(p, dt); }
+    const t = ang(Math.atan2(dx, dz) - p.a), lim = p.v < 2 ? 6 : 4.6; this.spin(p, clamp(t * 6, -lim, lim), 12, dt); p.lean = clamp(-p.w * p.v * .006, -.18, .18); const want = Math.min(sp, .8 + d * 2.2) * (Math.abs(t) > 1.2 ? .35 : 1); p.v += clamp(want - p.v, -11 * dt, 6 * dt); this.step(p, dt);
   }
+  spin(p, want, k, dt) { p.w += (want - p.w) * Math.min(1, dt * k); p.a = ang(p.a + p.w * dt); }
   walkOut(p, dt) { const g = p.path[0]; if (!g) { p.v = Math.max(0, p.v - 8 * dt); return this.step(p, dt); } this.go(p, g.x, g.z, p.path.length > 1 ? 2.6 : 4.2, dt); if (dist(p, g) < .5) p.path.shift(); }
   roles() { // кто бежит за мячом, кто прессингует
     const b = this.ball; this.chase = {};
@@ -236,12 +252,12 @@ export class Field {
         if (p.keeper && !(b.x * -p.s > X - 15 && Math.abs(b.z) < 17)) continue;
         let t, g;
         if (b.owner) { if (b.owner.side === side || p.keeper) continue; g = { x: b.owner.x - p.s * 1, z: b.owner.z * .985 }; t = dist(p, g) / 7; }
-        else for (t = 0; t < 3; t += .15) { g = this.ahead(t); if (dist(p, g) - .4 < 7 * t) break; }
-        if (b.target === p) t -= 1; if (t < bt) { bt = t; best = p; at = g; }
+        else for (t = 0; t < 3; t += .05) { g = this.ahead(t); if (dist(p, g) - .4 < 7 * t) break; }
+        if (b.target === p) t -= 1; if (this.was?.[side] === p) t -= .3; if (t < bt) { bt = t; best = p; at = g; }
       }
       // не отбирать мяч у своего игрока: пас адресован ему или он явно ближе
       const me = this.me; if (best && !b.owner && !this.auto && me.side === side && !(b.target && b.target !== me && b.target.side === side) && (b.target === me ? b.shotT < 3 : dist(me, at) + 3 < dist(best, at))) best = null;
-      this.chase[side] = best && { p: best, at };
+      (this.was ||= {})[side] = best; this.chase[side] = best && { p: best, at };
     }
   }
   brain(p, dt) {
@@ -249,16 +265,17 @@ export class Field {
     if (p.keeper) return this.keeper(p, dt);
     if (b.owner === p) return this.carry(p, dt);
     if (p.cheer && this.phase === 'dead') { const w = b.last?.side === p.side ? b.last : p; return this.go(p, w.x + (p.i % 4 - 1.5) * 1.2, w.z + (p.i % 3 - 1) * 1.3, 6, dt); }
-    const n = this.spot, wait = this.phase === 'walk' || b.owner?.fixed; let x, z, sp = 5;
+    const n = this.spot, wait = this.phase === 'walk' || b.owner?.fixed; let x, z, sp = 5, soft = false;
     const c = this.chase[p.side];
     if (live && !wait && c?.p === p && !(b.owner?.hold)) { x = c.at.x; z = c.at.z; sp = p.pace; if (b.owner && dist(p, b.owner) < 2.1 && b.owner.v > 3 && !(b.x * -s > X - 17 && Math.abs(b.z) < 20) && Math.random() < .13 * dt * 3 && !p.cd) return this.startSlide(p, Math.atan2(b.x + b.vx * .2 - p.x, b.z + b.vz * .2 - p.z)); }
     else {
       const att = (b.owner?.side || b.side) === p.side, u = b.x * s, hx = p.home.x * s, line = p.i > 7 ? 1.05 : 1; x = att ? hx * line + 25 + u * .62 : hx + 7 + u * .55; x = clamp(x, -45, att ? 43 : 30); z = p.home.z * (att ? 1 : .72) + b.z * (att ? .18 : .32) + Math.sin(this.t * .5 + p.wob) * 3; x += Math.cos(this.t * .4 + p.wob) * 2.5; z = clamp(z, -31, 31); x *= s;
       if (att && p.i > 7 && u > 22) { x = s * clamp(u + 4, 34, 45); z = clamp((p.i - 9) * -s * -9 + Math.sin(this.t + p.wob) * 3, -14, 14); }
-      if (!att) { let q = null, qd = 9; for (const o of this.players) if (o.side !== p.side && !o.keeper && o !== b.owner) { const d = Math.hypot(o.x - x, o.z - z); if (d < qd) { qd = d; q = o; } } if (q) { x = x * .35 + (q.x - s * 1.6) * .65; z = z * .35 + q.z * .65; } }
-      const d = Math.hypot(x - p.x, z - p.z); sp = d > 9 ? p.pace * .92 : d > 3 ? 5 : 2;
+      if (!att) { p.markT = (p.markT || 0) - dt; let q = p.mark; if (p.markT <= 0) { p.markT = rnd(1.4, .8); q = null; let qd = 9; for (const o of this.players) if (o.side !== p.side && !o.keeper && o !== b.owner) { const d = Math.hypot(o.x - x, o.z - z) - (o === p.mark ? 2.5 : 0); if (d < qd) { qd = d; q = o; } } p.mark = q; } if (q) { x = x * .35 + (q.x - s * 1.6) * .65; z = z * .35 + q.z * .65; } }
+      const d = Math.hypot(x - p.x, z - p.z); sp = clamp(1.3 + d * .5, 1.5, p.pace * .92); soft = true;
     }
-    if (wait && n) [x, z] = this.keepOff(p, x, z); this.go(p, x, z, sp, dt);
+    if (wait && n) [x, z] = this.keepOff(p, x, z);
+    const k = p.tx == null ? 1 : 1 - Math.exp(-dt * (soft ? 2.2 : 10)); p.tx = p.tx == null ? x : p.tx + (x - p.tx) * k; p.tz = p.tz == null || k === 1 ? z : p.tz + (z - p.tz) * k; this.go(p, p.tx, p.tz, sp, dt); // цель сглажена
   }
   keepOff(p, x, z) { // дистанция при стандартах
     const n = this.spot; if (n.type === 'pen' || (n.type === 'goal' && p.side !== n.side)) { const e = Math.sign(n.x); if (x * e > X - 18) x = e * (X - 18 - (p.i % 3)); }
@@ -274,7 +291,7 @@ export class Field {
     }
     if (p.fixed) { p.v = 0; return; }
     let a = Math.atan2(gx * .93 - p.x, -p.z * .9), o = null, od = 5; if (Math.abs(p.z) > 14 && d > 28) a = Math.atan2(s, -p.z * .012);
-    for (const q of this.players) if (q.side === foe) { const e = dist(p, q); if (e < od && Math.abs(ang(Math.atan2(q.x - p.x, q.z - p.z) - a)) < 1) { od = e; o = q; } } if (o) { const r = ang(Math.atan2(o.x - p.x, o.z - p.z) - a); a -= (Math.sign(r) || 1) * (1.15 - od * .17); }
+    for (const q of this.players) if (q.side === foe) { const e = dist(p, q); if (e < od && Math.abs(ang(Math.atan2(q.x - p.x, q.z - p.z) - a)) < 1) { od = e; o = q; } } if (o) { const r = ang(Math.atan2(o.x - p.x, o.z - p.z) - a); p.dodge = p.dodgeT > 0 ? p.dodge : Math.sign(r) || 1; if (!(p.dodgeT > 0)) p.dodgeT = .7; a -= p.dodge * (1.15 - od * .2); } p.dodgeT = (p.dodgeT || 0) - dt; p.head = p.head == null ? a : ang(p.head + ang(a - p.head) * Math.min(1, dt * 5)); a = p.head;
     this.go(p, clamp(p.x + Math.sin(a) * 6, -X + 3, X - 3), clamp(p.z + Math.cos(a) * 6, -Z + 3, Z - 3), press < 4 ? p.pace * .9 : 5.6, dt);
   }
   bestPass(p) {
@@ -290,11 +307,11 @@ export class Field {
     let x, z, sp = 4.2;
     if (shot && b.shotT > b.react) { const t = clamp((p.x - b.x) / b.vx, 0, 2); z = b.z + b.vz * t; x = p.x; sp = 5.6; if (t < .55 && Math.abs(z - p.z) > .7 && Math.abs(z) < 4.6 && !p.dive) { p.dive = .75; p.diveS = Math.sign(z - p.z); } if (p.dive) sp = 5.5; z = clamp(z, -4.3, 4.3); }
     else { const n = this.spot, pen = n?.type === 'pen' && n.side !== p.side && (this.phase === 'walk' || b.owner?.fixed), d = Math.hypot(b.x - gx, b.z) || 1, r = pen ? .3 : clamp(d * .13, .8, b.owner && d < 17 ? 4.5 : 3.2); x = gx + (b.x - gx) / d * r; z = clamp(b.z / d * r, -3, 3); }
-    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), m = Math.min(d, sp * dt); if (d > .02) { p.x += dx / d * m; p.z += dz / d * m; } p.v = d > .15 ? sp * .6 : 0; p.a = ang(p.a + clamp(ang(face - p.a), -7 * dt, 7 * dt));
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), m = Math.min(d, Math.min(sp, d * 5) * dt); if (d > .02) { p.x += dx / d * m; p.z += dz / d * m; } p.v = Math.min(sp, d * 5) * .6; p.a = ang(p.a + clamp(ang(face - p.a), -7 * dt, 7 * dt));
   }
   collide(dt) {
     const P = this.players;
-    for (let a = 0; a < P.length; a++) for (let c = a + 1; c < P.length; c++) { const p = P[a], q = P[c]; if (p.slide > 0 || q.slide > 0 || p.down > 0 || q.down > 0 || p.fixed || q.fixed) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || .01; if (d < .65) { const k = Math.min(.65 - d, 3 * dt) / d / 2; p.x -= dx * k; p.z -= dz * k; q.x += dx * k; q.z += dz * k; } }
+    for (let a = 0; a < P.length; a++) for (let c = a + 1; c < P.length; c++) { const p = P[a], q = P[c]; if (p.slide > 0 || q.slide > 0 || p.down > 0 || q.down > 0 || p.fixed || q.fixed) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || .01, r = this.cam === 3 && (p.mine || q.mine) ? .95 : .78; if (d < r) { const k = Math.min((r - d) * 8 * dt, 3.5 * dt) / d / 2; p.x -= dx * k; p.z -= dz * k; q.x += dx * k; q.z += dz * k; } }
     for (const p of P) if (Math.abs(p.x) > X - .4 && Math.abs(p.x) < X + 2.4 && Math.abs(p.z) < 4.1) { // ворота
       const g = Math.sign(p.x), x = p.x * g; for (const z of [-GZ, GZ]) if (Math.abs(p.z - z) < .35 && x > X - .3) p.z = z + (Math.sign(p.z - z) || 1) * .35; if (Math.abs(p.z) < GZ && Math.abs(x - X - 2) < .35) p.x = g * (X + 2 + (Math.sign(x - X - 2) || 1) * .35);
     }
@@ -309,27 +326,40 @@ export class Field {
       if (p.slide > 0) m.pose('slide', 0, Math.min(1, (.8 - p.slide) * 9, p.slide * 7 + .2)); else if (p.down > 0) m.pose('fall', 0, Math.min(1, (1.5 - p.down) * 5, p.down * 2.5));
       else if (p.dive > 0) { m.pose('dive', 1 - p.dive / .75, Math.min(1, (.75 - p.dive) * 9, p.dive * 5), this.diveSide(p)); }
       else if (p.kickT > 0) m.pose('kick', 1 - p.kickT / .36, Math.min(1, p.kickT * 12)); else if (o === p && p.hold) m.pose('hold'); else if (o === p && p.fixed === 'throw') m.pose('throw'); else if (p.cheer && this.phase === 'dead') m.pose('cheer');
-      if (p.tag) { const d = dist(p, this.me); p.tag.visible = p !== this.me && this.phase !== 'intro' && (d < (fp ? 22 : 13) || p === o) && !(fp && d < 1.2); const k = fp || this.cam === 2 ? clamp(d / 10, .28, 1.3) : 1.45; p.tag.scale.set(2.3 * k, .4 * k, 1); p.tag.position.set(p.x, (1.9 + .22 * k) * m.root.scale.x, p.z); }
+      const posed = p.slide > 0 || p.down > 0 || p.dive > 0 || p.cheer || (o === p && (p.hold || p.fixed)); p.poseT = posed ? .35 : Math.max(0, (p.poseT || 0) - dt); m.settle(dt, p.kickT > 0 ? 26 : p.poseT ? 13 : 26);
+      if (p.tag) { const d = dist(p, this.me); const show = p !== this.me && this.phase !== 'intro' && (d < (this.cam > 1 ? 16 : 9) || p === o || p === this.aim) && !(fp && d < 1.4), mt = p.tag.material; mt.opacity += ((show ? .92 : 0) - mt.opacity) * Math.min(1, dt * 6); p.tag.visible = mt.opacity > .03; const k = this.cam > 1 ? clamp(d / 11, .25, 1.1) : 1.25; p.tag.scale.set(2.3 * k, .4 * k, 1); p.tag.position.set(p.x, (1.9 + .22 * k) * m.root.scale.x, p.z); }
     }
-    const m = this.me; m.model.hideHead(fp); this.marker.visible = this.phase !== 'intro' && !fp; this.marker.position.set(m.x, 2.25 * m.model.root.scale.x + Math.sin(this.t * 4) * .04, m.z); this.marker.rotation.y = this.t * 2;
-    world.sun.target.position.set(m.x, 0, m.z); world.sun.position.set(m.x - 45, 56, m.z + 40);
+    const m = this.me; m.model.hideHead(fp && !this.from); const vis = this.phase !== 'intro' && !fp; this.marker.visible = this.ring.visible = vis; this.marker.position.set(m.x, 2.12 * m.model.root.scale.x, m.z); this.ring.position.x = m.x; this.ring.position.z = m.z;
+    const q = o === m && !m.hold && this.phase === 'play' ? this.aim : null, ar = this.aimRing; ar.material.opacity += ((q ? .8 : 0) - ar.material.opacity) * Math.min(1, dt * 10); if (q) { ar.position.x = q.x; ar.position.z = q.z; } ar.visible = ar.material.opacity > .02;
+    this.shade(this.cam > 1 ? m.x : this.fo.x, this.cam > 1 ? m.z : this.fo.z - 3);
+  }
+  // Тени привязаны к сетке текселей, иначе их края «кипят» при движении камеры
+  shade(x, z) {
+    const d = this.sd ||= new THREE.Vector3(-45, 56, 40).normalize(), r = this.sr ||= new THREE.Vector3(0, 1, 0).cross(d).normalize(), u = this.su ||= d.clone().cross(r), c = new THREE.Vector3(x, 0, z), t = 68 / 2048;
+    const a = c.dot(r), b = c.dot(u); c.addScaledVector(r, Math.round(a / t) * t - a).addScaledVector(u, Math.round(b / t) * t - b); world.sun.target.position.copy(c); world.sun.position.copy(c).addScaledVector(d, 82);
   }
   diveSide(p) { return p.diveS * -Math.sin(p.a) > 0 ? 1 : -1; } // +1 — в сторону левой руки модели (локальная +X)
   follow(dt) {
-    const m = this.me, b = this.ball, c = this.camera, asp = c.aspect, port = asp < 1 ? 1.35 : 1; let T, P, fov, k = 3.2;
-    if (this.cam > 1 && this.phase !== 'intro') {
-      const still = m.v < .5; if (this.lookT <= 0) { // камера доворачивает за бегом, а стоящий игрок смотрит на мяч
-        const to = m.fixed ? m.a : still ? Math.atan2(b.x - m.x, b.z - m.z) : m.a, df = ang(to - this.yaw); this.yaw = ang(this.yaw + df * Math.min(1, dt * (still && !m.fixed ? 2.2 : 1.9) * (!still && Math.abs(df) > 2.4 ? .2 : 1))); this.pitch += ((b.owner === m ? -.52 : -.1) - this.pitch) * Math.min(1, dt * 3);
-      }
+    const m = this.me, b = this.ball, c = this.camera, asp = c.aspect, port = asp < 1 ? 1.35 : 1, f = this.fo; let P, T, fov; const intro = this.phase === 'intro', cam = intro ? -1 : this.cam;
+    if (cam > 1 && this.lookT <= 0) { // камера мягко доворачивает за бегом, а у стоящего игрока смотрит на мяч
+      const still = m.v < .6 && !m.fixed, far = dist(m, b) > 1.5, to = m.fixed || !still ? m.a : far ? Math.atan2(b.x - m.x, b.z - m.z) : this.yaw, back = Math.abs(ang(to - this.yaw)) > 2.4 && !still; damp(this, 'yaw', to, back ? 1.6 : still ? .8 : .55, dt, true); damp(this, 'pitch', b.owner === m && cam === 3 ? -.46 : -.1, .6, dt);
     }
     const y = this.yaw, sy = Math.sin(y), cy = Math.cos(y);
-    if (this.phase === 'intro') { const e = Math.min(1, (8 - this.intro) / 8); T = new THREE.Vector3(m.x * .4, 1.3, Math.max(m.z, -Z - 7)); P = new THREE.Vector3(5.5 - e * 2, 1.8 + e, Math.max(m.z, -Z - 6) + 8.5); fov = 40; k = 2.4; }
-    else if (this.cam === 3) {
-      const h = m.model.root.scale.x, low = m.slide > 0 || m.down > 0 ? .55 : 1.66 * h + Math.sin(m.model.phase * 2) * .018 * Math.min(1, m.v / 4), cp = Math.cos(this.pitch); this.eyeY = (this.eyeY ?? low) + (low - (this.eyeY ?? low)) * Math.min(1, dt * 12);
-      c.position.set(m.x + Math.sin(m.a) * .16, this.eyeY, m.z + Math.cos(m.a) * .16); c.lookAt(c.position.x + sy * cp, this.eyeY + Math.sin(this.pitch), c.position.z + cy * cp); this.pos.copy(c.position); this.look.set(m.x + sy * 5, 1, m.z + cy * 5); const f = 78 * (asp < 1 ? 1.2 : 1); if (c.fov !== f) { c.fov = f; c.updateProjectionMatrix(); } return;
-    } else if (this.cam === 2) { const q = this.lookT > 0 ? this.pitch * 3 : 0; T = new THREE.Vector3(m.x + sy * 5, 1.1 + q, m.z + cy * 5); P = new THREE.Vector3(m.x - sy * 5.6, 2.9 - q * .4, m.z - cy * 5.6); fov = 50; k = 8; }
-    else { const far = this.cam === 1, lim = (far ? 11 : 8) * Math.min(1, asp * .62) * (asp < 1 ? .75 : 1), lx = clamp((b.x - m.x) * .5, -lim, lim), lz = clamp((b.z - m.z) * .4, -5, 5); T = new THREE.Vector3(clamp(m.x + lx, -47, 47), .8, clamp(m.z + lz, -30, 29)); P = new THREE.Vector3(T.x * .97, far ? 27 : 17, T.z + (far ? 43 : 31)); fov = far ? 28 : 25; }
-    const e = 1 - Math.exp(-dt * k); this.look.lerp(T, e); this.pos.lerp(P, e); c.position.copy(this.pos); c.lookAt(this.look); const f = fov * port; if (Math.abs(c.fov - f) > .01) { c.fov += (f - c.fov) * (c.fov > 60 ? 1 : e); c.updateProjectionMatrix(); }
+    if (cam === -1) {
+      const e = Math.min(1, (8 - this.intro) / 8); damp(f, 'x', 0, .8, dt); damp(f, 'z', Math.max(m.z, -Z - 6.5), .9, dt); T = new THREE.Vector3(f.x, 1.3, f.z); P = new THREE.Vector3(5.5 - e * 2, 1.9 + e, f.z + 8.5); fov = 40;
+    } else if (cam === 3) {
+      const low = m.slide > 0 || m.down > 0 ? .6 : 1.68 * m.model.root.scale.x, cp = Math.cos(this.pitch); this.eyeY ??= low; damp(this, 'eyeY', low, .18, dt);
+      P = new THREE.Vector3(m.x + sy * .14, this.eyeY, m.z + cy * .14); T = new THREE.Vector3(P.x + sy * cp, P.y + Math.sin(this.pitch), P.z + cy * cp); fov = 74 * (asp < 1 ? 1.2 : 1);
+    } else if (cam === 2) {
+      const q = this.lookT > 0 ? this.pitch * 3 : 0; P = new THREE.Vector3(m.x - sy * 6.2, 3 - q * .4, m.z - cy * 6.2); T = new THREE.Vector3(m.x + sy * 5, 1.1 + q, m.z + cy * 5); fov = 48;
+    } else { // телекамера: одна сглаженная точка между мячом и игроком, угол обзора постоянный
+      const far = cam === 1, lim = (far ? 11 : 8) * Math.min(1, asp * .62) * (asp < 1 ? .75 : 1), d = dist(m, b), lead = b.owner ? .45 : .2;
+      damp(f, 'x', clamp(b.x + clamp((m.x - b.x) * .45, -lim, lim) + clamp(b.vx * lead, -4, 4), -46, 46), .6, dt); damp(f, 'z', clamp(b.z + clamp((m.z - b.z) * .4, -5, 5), -28, 27), .75, dt); damp(f, 'zoom', 1 + clamp((d - 12) / 45, 0, .3), 1.3, dt);
+      T = new THREE.Vector3(f.x, .8, f.z); P = new THREE.Vector3(f.x * .96, (far ? 27 : 17.5) * f.zoom, f.z + (far ? 43 : 31) * f.zoom); fov = far ? 28 : 26;
+    }
+    c.position.copy(P); c.lookAt(T); fov *= port; const r = this.from;
+    if (r) { r.t -= dt; const k = 1 - clamp(r.t / r.T, 0, 1), e = k * k * (3 - 2 * k), q = c.quaternion.clone(); c.position.lerpVectors(r.p, P, e); c.quaternion.slerpQuaternions(r.q, q, e); fov = r.f + (fov - r.f) * e; if (r.t <= 0) this.from = null; }
+    const near = cam > 1 ? .08 : 1; if (Math.abs(c.fov - fov) > .001 || c.near !== near) { c.fov = fov; c.near = near; c.updateProjectionMatrix(); } // дальняя ближняя плоскость убирает мерцание разметки
   }
-  dispose() { this.players.forEach(p => { p.model.dispose(); if (p.tag) { p.tag.removeFromParent(); p.tag.material.map.dispose(); p.tag.material.dispose(); } }); for (const m of [this.marker, this.bm]) { m.removeFromParent(); m.geometry.dispose(); } sound.stop(); }
+  dispose() { this.players.forEach(p => { p.model.dispose(); if (p.tag) { p.tag.removeFromParent(); p.tag.material.map.dispose(); p.tag.material.dispose(); } }); for (const m of [this.marker, this.bm, this.ring, this.aimRing]) { m.removeFromParent(); m.geometry.dispose(); } sound.stop(); }
 }
