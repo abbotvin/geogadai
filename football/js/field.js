@@ -91,7 +91,7 @@ export class Field {
   // навык своего футболиста: 0 при 78, около ±1 на краях; у остальных игроков всегда 0
   sk(p, k) { return p === this.hero ? ((this.skills[k] ?? 78) - 78) / 18 : 0; }
   // события для комментатора
-  tell(type, p, q, o = {}) { if (type === 'walk' && this.names.blue !== 'Синие') type = 'walkclub'; const mine = this.score[this.team], his = this.score[other(this.team)]; this.ui.onEvent(type, { p: p?.name, pl: p?.last, q: q?.name, s: `${this.score.blue}:${this.score.red}`, m: Math.max(1, Math.ceil(this.minute)), c: this.cup, a: this.names.blue, b: this.names.red, ours: p?.side === this.team, hero: p === this.hero && !!p, mine, his, ...o }); }
+  tell(type, p, q, o = {}) { if (type === 'walk' && this.names.blue !== 'Синие') type = 'walkclub'; const mine = this.score[this.team], his = this.score[other(this.team)]; this.ui.onEvent(type, { p: p?.name, pl: p?.last, q: q?.name, s: `${this.score.blue}:${this.score.red}`, m: Math.max(1, Math.ceil(this.minute)), c: this.cup, a: this.names.blue, b: this.names.red, ours: p?.side === this.team, hero: p === this.hero && !!p, num: p?.number, mine, his, ...o }); }
   chat(dt) {
     const bl = this.ball, hot = this.phase === 'play' ? clamp((Math.abs(bl.x) - 16) / 30, 0, 1) * clamp(1.25 - Math.abs(bl.z) / 34, .2, 1) : 0, close = Math.abs(this.score.blue - this.score.red) < 2; sound.update(hot, dt, this.extra ? .3 : this.minute > 80 && close ? .18 : 0);
     const o = this.ball.owner; this.evT += dt; if (this.phase !== 'play' || o?.fixed) return; const m = this.minute;

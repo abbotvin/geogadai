@@ -1,5 +1,5 @@
 // Комментатор: заранее записанный диктор и субтитры. Говорит только о важном и не тараторит.
-import { PHRASES, CLIPS } from './phrases.js';
+import { PHRASES } from './phrases.js';
 import * as sound from './sound.js';
 export const MODES = { voice: 'голос и текст', text: 'только текст', off: 'выключен' };
 // важность 0…4; chance — как часто вообще комментировать; rest — пауза (с) до следующей такой же фразы
@@ -9,6 +9,7 @@ const RULES = {
   farshot: [2, .7, 12], shot: [2, .35, 12], danger: [2, .5, 16], tackle: [2, .7, 12], miss: [2, .7, 8], block: [2, .6, 10], late: [2, 1, 40], corner: [1, .6, 15], catch: [1, .35, 20],
   hero: [1, .4, 30], long: [1, .5, 25], steal: [0, .12, 25], restart: [1, .6], calm: [0, .8, 22],
 };
+const GOALS = new Set(['goal', 'goalfar', 'goalpen', 'equal', 'double', 'hat']);
 const ALIAS = { walkclub: 'walk', time: 'calm' }, SCORED = new Set(['goal', 'heroGoal', 'goalfar', 'goalpen', 'equal', 'double', 'hat', 'own', 'half', 'win', 'loss', 'draw']), NAMED = new Set(['goal', 'heroGoal', 'goalfar', 'goalpen', 'equal', 'double', 'hat', 'own', 'save', 'card', 'foul', 'tackle', 'hero', 'farshot', 'shot', 'danger']);
 
 export class Commentator {
@@ -21,7 +22,8 @@ export class Commentator {
     const now = performance.now() / 1000, [pr, chance = 1, rest = 0] = r, gap = pr >= 3 ? 0 : pr === 2 ? 2 : 5; if (now < (this.last[type] ?? -99) + rest) return;
     if (now < this.until) { if (pr < 3) return; if (pr <= this.prio) { this.queue = [type, d, now]; return; } } // важное перебивает, равное ждёт очереди
     else if (now < this.until + gap) return;
-    if (Math.random() > chance) return; const i = this.pick(type), ids = [type + i], sc = SCORED.has(type) && 's' + d.s?.replace(':', '_'); if (sc && CLIPS[sc]) ids.push(sc);
+    if (Math.random() > chance) return; const i = this.pick(type), ids = [type + i], sc = SCORED.has(type) && 's' + d.s?.replace(':', '_');
+    if (GOALS.has(type) && d.num) ids.push('n' + d.num); if (sc && sound.has(sc)) ids.push(sc); // гол: кто забил и какой счёт
     const text = PHRASES[type][i], note = [NAMED.has(type) && d.p, SCORED.has(type) && d.s].filter(Boolean).join(', '); this.last[type] = now; this.prio = pr; this.queue = null; this.text = text; this.show(text, note);
     const len = this.mode === 'voice' ? sound.speak(...ids) : 0; this.until = now + (len || 1 + text.length * .05);
   }

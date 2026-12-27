@@ -1,28 +1,33 @@
 // Звук матча: трибуны, кричалки, свисток, удар и голос комментатора. Чем важнее матч (0…1), тем громче и чаще шумят трибуны.
-import { CLIPS } from './phrases.js';
-let ctx, master, stands, speech, bed, bed2, buzz, on = true, playing = false, base = .3, imp = .3, heat = 0, nextChant = 0, chantUntil = 0, voiceUntil = 0, lastChant = '', loading, clips, now = null;
+import { CLIPS as ALL } from './phrases.js';
+let ctx, master, stands, speech, bed, bed2, buzz, on = true, playing = false, base = .3, imp = .3, heat = 0, nextChant = 0, chantUntil = 0, voiceUntil = 0, lastChant = '', loading, clips = {}, who = 'deep', held = false, now = null;
 const vol = { stands: .7, voice: .9 }, buf = {}, NAMES = ['bed', 'buzz', 'roar', 'ooh', 'boo', 'clap', 'chant1', 'chant2', 'chant3', 'chant4', 'chant5', 'chant6'];
 const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, to = (p, v, k = .4) => p.setTargetAtTime(v, ctx.currentTime, k);
 const get = async n => (await fetch(new URL(`../audio/${n}.mp3`, import.meta.url))).arrayBuffer();
 function load() {
-  return loading ||= Promise.all([get('voice').then(b => clips = b).catch(() => { }), ...NAMES.map(n => get(n).then(b => ctx.decodeAudioData(b)).then(b => buf[n] = b).catch(() => { }))]).then(ambience);
+  return loading ||= Promise.all([...NAMES.map(n => get(n).then(b => ctx.decodeAudioData(b)).then(b => buf[n] = b).catch(() => { }))]).then(ambience);
 }
 const loop = (n, rate, at, g) => { if (!buf[n]) return null; const s = ctx.createBufferSource(); s.buffer = buf[n]; s.loop = true; s.loopStart = .4; s.loopEnd = .4 + { bed: 14, buzz: 10 }[n]; s.playbackRate.value = rate; s.connect(g); s.start(0, at); return s; };
+const loadVoice = async k => clips[k] ||= await get('voice-' + k).catch(() => null);
+// Дикторы на выбор: файл каждого загружается, только когда его выбрали
+export const VOICES = { deep: 'глубокий', calm: 'спокойный', bright: 'звонкий' };
+export function setVoice(k) { who = VOICES[k] ? k : 'deep'; if (ctx) loadVoice(who); }
+export const has = id => !!ALL[who][id];
 function ambience() { if (bed) return; bed = gain(0, stands); bed2 = gain(0, stands); buzz = gain(0, stands); loop('bed', 1, .5, bed); loop('bed', .91, 7, bed2); loop('buzz', 1, .5, buzz); mix(); }
 // громкость слоёв: гул всегда, второй слой только в важных матчах, рёв растёт вместе с опасностью
 function mix(k = .6) { if (!bed) return; const p = playing ? 1 : 0; to(bed.gain, p * (.1 + .42 * imp), k); to(bed2.gain, p * Math.max(0, imp - .3) * .65, k); to(buzz.gain, p * heat * (.1 + .42 * imp), k); }
 export function start(importance = .3) {
   try {
     if (!ctx) { ctx = new AudioContext(); const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.connect(ctx.destination); master = gain(1, c); stands = gain(vol.stands, master); speech = gain(vol.voice, master); }
-    ctx.resume(); imp = base = importance; heat = 0; playing = true; chantUntil = 0; nextChant = ctx.currentTime + 5 - 3 * imp; load(); mix();
+    ctx.resume(); imp = base = importance; heat = 0; playing = true; chantUntil = 0; nextChant = ctx.currentTime + 5 - 3 * imp; load(); loadVoice(who); mix();
   } catch { ctx = null; }
 }
 export const stop = () => { playing = false; heat = 0; if (ctx) { mix(.3); hush(); shots.forEach(s => { try { s.g.gain.setTargetAtTime(0, ctx.currentTime, .2); s.s.stop(ctx.currentTime + 1); } catch { /* уже закончился */ } }); shots.clear(); } };
-export const hold = v => { if (ctx) v ? ctx.suspend() : ctx.resume(); }; // пауза матча
+export const hold = v => { held = v; if (!ctx) return; if (v) ctx.suspend(); else { try { now?.stop(); } catch { /* уже закончил */ } stands.gain.cancelScheduledValues(0); stands.gain.value = vol.stands; ctx.resume(); } }; // пауза матча
 export const toggle = () => { on = !on; if (ctx) to(master.gain, on ? 1 : 0, .05); return on; };
 export const isOn = () => on;
 export function volume(k, v) { vol[k] = v; if (ctx) to((k === 'voice' ? speech : stands).gain, v, .05); }
-export const state = () => ({ imp, heat, loaded: Object.keys(buf), clips: !!clips, ctx: ctx?.state, playing, time: ctx?.currentTime, chant: lastChant });
+export const state = () => ({ imp, heat, loaded: Object.keys(buf), clips: !!clips[who], who, ctx: ctx?.state, playing, time: ctx?.currentTime, chant: lastChant });
 const shots = new Set();
 function shot(n, v, { rate = 1, pan = 0, at = 0 } = {}) {
   if (!ctx || !playing || !buf[n]) return; const s = ctx.createBufferSource(), g = gain(v, stands), p = ctx.createStereoPanner(); s.buffer = buf[n]; s.playbackRate.value = rate; p.pan.value = pan; s.connect(p).connect(g); s.start(ctx.currentTime + at); const o = { s, g }; shots.add(o); s.onended = () => { shots.delete(o); g.disconnect(); }; return buf[n].duration / rate;
@@ -46,15 +51,20 @@ export function react(type, ours = true) {
   if (type === 'start') { shot('roar', v * .5); shot('clap', v * .4); }
 }
 // ---------- голос ----------
-export const hasVoice = () => !!clips;
 export const hush = () => { try { now?.stop(); } catch { /* уже закончил */ } now = null; voiceUntil = 0; };
 // Проигрывает записи подряд; возвращает общую длину в секундах, 0 — если голос не загружен
+const GAP = .22; // вдох между фразами
 export function speak(...ids) {
-  if (!ctx || !clips || !playing) return 0; hush(); const list = ids.filter(i => CLIPS[i]), my = speak.id = {}; let len = 0; for (const i of list) len += CLIPS[i][2] + .12;
-  Promise.all(list.map(i => ctx.decodeAudioData(clips.slice(CLIPS[i][0], CLIPS[i][0] + CLIPS[i][1])))).then(bs => {
-    if (speak.id !== my || !playing) return; let t = ctx.currentTime + .03; const g = gain(1, speech), nodes = bs.map(b => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.start(t); t += b.duration + .06; return s; });
+  const file = clips[who], CLIPS = ALL[who]; if (!ctx || !file || !playing) return 0; hush(); const list = ids.filter(i => CLIPS[i]), my = speak.id = {}; let len = 0; for (const i of list) len += CLIPS[i][2] + GAP;
+  Promise.all(list.map(i => ctx.decodeAudioData(file.slice(CLIPS[i][0], CLIPS[i][0] + CLIPS[i][1])))).then(bs => {
+    if (speak.id !== my || !playing) return; let t = ctx.currentTime + .03; const g = gain(1, speech), nodes = bs.map(b => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.start(t); t += b.duration + GAP; return s; });
     now = { stop: () => nodes.forEach(s => s.stop()) }; to(stands.gain, vol.stands * .62, .12); stands.gain.setTargetAtTime(vol.stands, t, .5); // пока диктор говорит, трибуны чуть тише
   }).catch(() => { }); return len;
+}
+// Проба голоса в паузе: трибуны молчат, после фразы звук снова замирает
+export async function preview() {
+  const file = await loadVoice(who); if (!ctx || !file || !held) return; hush(); const my = preview.id = {}, [a, l] = ALL[who].hello0, b = await ctx.decodeAudioData(file.slice(a, a + l)); if (preview.id !== my || !held) return;
+  stands.gain.cancelScheduledValues(0); stands.gain.value = 0; const s = ctx.createBufferSource(); s.buffer = b; s.connect(speech); s.onended = () => { if (preview.id === my && held) ctx.suspend(); }; await ctx.resume(); if (!held) return; s.start(); now = { stop: () => s.stop() };
 }
 // ---------- мяч и судья ----------
 const noise = () => { const b = ctx.createBuffer(1, ctx.sampleRate * .3, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }; let nb;
