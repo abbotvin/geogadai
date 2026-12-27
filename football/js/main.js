@@ -11,7 +11,7 @@ const COUNTRIES = 'ru Россия,by Беларусь,kz Казахстан,ua 
 // Сохранение: аккаунты, в каждом свои игроки со своей карьерой и письмами. S — текущий игрок.
 const KEY = 'path123.v2', OLD = 'path123.v1', uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fresh = () => ({ id: uid(), created: false, first: '', name: '', number: 10, country: 'ru', look: { skin: 1, hair: 'short', hairColor: 1, beard: 'none', eyes: 0, boots: 0, height: 180, build: 1 }, rank: 1, ovr: 78, team: null, cups: { sd: {} }, cam: 0 });
-const fill = d => { const f = fresh(), p = { ...f, ...d, look: { ...f.look, ...d.look } }; if (!d.cups) p.cups = { sd: { read: d.letterRead, team: d.team || undefined, forced: d.forced } }; return p; }; // старые сохранения без турниров
+const fill = d => { const f = fresh(), p = { ...f, ...d, look: { ...f.look, ...d.look } }; if (!d.cups) p.cups = { sd: { read: d.letterRead, team: d.team || undefined, forced: d.forced } }; if (p.rank < 2 && Object.values(p.cups).some(c => c.res === 'win')) p.rank = 2; return p; }; // старые сохранения без турниров
 // Турниры карьеры. Запись игрока: { at — когда придёт письмо, read, team, forced, res: 'win' | 'loss', score }
 const WAIT = 60000, CUPS = {
   bp: { name: 'Best Playler', text: 'Мы видели твою игру на Socker Dream. Да, матч вы проиграли, но сдаваться рано. Приглашаем тебя на турнир Best Playler: выбери сторону, за красных или за синих, и покажи, на что ты способен.' },
@@ -165,23 +165,25 @@ let toastT; const toast = t => { $('toast').textContent = t; $('toast').classLis
 const setPause = v => { if (!field || field.phase === 'over') return; field.paused = v; $('pause').hidden = !v; camLabel(); if (v) { document.exitPointerLock?.(); $('resume').focus(); } else document.activeElement?.blur(); };
 const camLabel = () => { $('camBtn').textContent = `Камера: ${CAMS[field.cam]}`; $('sndBtn').textContent = sound.isOn() ? 'Звук: включён' : 'Звук: выключен'; };
 const banner = (t, sub, kind = '') => { const b = $('banner'); b.className = kind; $('bT').textContent = t; $('bS').textContent = sub; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => b.hidden = true, 2900); };
+const who = p => { $('hName').textContent = p.name; $('hNum').textContent = p.number; };
 let cupId = null, again;
 function play(team, mode, cup = null) {
   field?.dispose(); cupId = cup; again = [team, mode, cup]; sound.start();
-  $('mode').textContent = mode; $('hName').textContent = full(S); $('hNum').textContent = S.number; $('intro').hidden = false; $('pause').hidden = $('end').hidden = $('banner').hidden = true; $('toast').classList.remove('on'); $('match').classList.add('walk'); show('match');
+  $('mode').textContent = mode; who({ name: full(S), number: S.number }); $('intro').hidden = false; $('pause').hidden = $('end').hidden = $('banner').hidden = true; $('toast').classList.remove('on'); $('match').classList.add('walk'); show('match');
   field = new Field(S, team, {
-    cam: S.cam, onPause: setPause, onCam: c => { S.cam = c; save(); toast(`Камера: ${CAMS[c]}`); }, onSay: toast, onBanner: banner, onEnd: finish,
+    cam: S.cam, onPause: setPause, onCam: c => { S.cam = c; save(); toast(`Камера: ${CAMS[c]}`); }, onSay: toast, onBanner: banner, onSelect: who, onEnd: finish,
     onWipe: () => { const w = $('wipe'); w.classList.remove('go2'); void w.offsetWidth; w.classList.add('go2'); },
-    onStart: () => { $('intro').hidden = true; $('match').classList.remove('walk'); toast(coarse ? 'Стик слева, кнопки справа. Удар держи дольше, чтобы бить сильнее' : 'Shift рывок, F пас, Пробел удар, Q подкат, V камера'); }, onFrame: hud,
+    onStart: () => { $('intro').hidden = true; $('match').classList.remove('walk'); toast(coarse ? 'Стик слева, кнопки справа. Удар держи дольше, чтобы бить сильнее' : 'Shift рывок, F пас или смена игрока, Пробел удар, Q подкат, V камера'); }, onFrame: hud,
   }, { cup: cup ? mode : 'Свободный матч', decisive: !!cup });
   document.activeElement?.blur();
 }
 function finish(f) {
   const us = f.score[f.team], them = f.score[f.team === 'red' ? 'blue' : 'red'], win = us > them, score = `${us}:${them}`; document.exitPointerLock?.();
-  if (cupId) { const c = S.cups[cupId]; c.res = win ? 'win' : 'loss'; c.score = score; if (!win && cupId === 'sd') S.cups.bp = { at: Date.now() + WAIT }; save(); }
+  let up = false; // первая победа в карьере поднимает игровой ранг до 2
+  if (cupId) { const c = S.cups[cupId]; c.res = win ? 'win' : 'loss'; c.score = score; if (win && S.rank < 2) { S.rank = 2; up = true; } if (!win && cupId === 'sd') S.cups.bp = { at: Date.now() + WAIT }; save(); }
   $('eT').textContent = win ? 'Поздравляем!' : us === them ? 'Ничья' : 'Поражение';
   $('eS').textContent = win ? `${full(S)}, твоя команда победила${cupId ? ` на турнире ${CUPS[cupId].name}` : ''}!` : us === them ? 'Команды сыграли вничью.' : cupId === 'sd' ? 'Не расстраивайся. Загляни в письма через минуту.' : 'В следующий раз получится.';
-  $('eScore').innerHTML = `<span class="b">Синие</span><b>${f.score.blue}:${f.score.red}</b><span class="r">Красные</span>`;
+  $('eRank').hidden = !up; $('eScore').innerHTML = `<span class="b">Синие</span><b>${f.score.blue}:${f.score.red}</b><span class="r">Красные</span>`;
   $('eGoals').innerHTML = f.goals.map(g => `<li class="${g.side}">${g.min}′ ${esc(g.name)}</li>`).join(''); $('eAgain').hidden = !!cupId && (win || cupId === 'sd');
   $('confetti').innerHTML = win ? Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#dc152c', '#fff', '#2c4fc4'][i % 3]};animation-delay:${-Math.random() * 4}s;animation-duration:${3 + Math.random() * 2}s"></i>`).join('') : ''; if (win) sound.cheer();
   $('end').hidden = false; $(cupId || win ? 'eMenu' : 'eAgain').focus();
@@ -189,7 +191,7 @@ function finish(f) {
 const rc = $('radar').getContext('2d');
 function hud(f) {
   const o = f.ball.owner, m = Math.floor(f.minute), q = Math.floor(f.minute % 1 * 60); $('sB').textContent = f.score.blue; $('sR').textContent = f.score.red; $('clock').textContent = `${String(m).padStart(2, '0')}:${String(q).padStart(2, '0')}`;
-  $('holder').textContent = o ? (o.mine ? 'Мяч у тебя' : `Мяч: ${o.name}`) : ''; $('power').style.transform = `scaleX(${f.charge})`; $('match').classList.toggle('charging', f.charge > 0);
+  $('holder').textContent = o ? (o.mine ? 'Мяч у тебя' : `Мяч: ${o.name}`) : ''; const pt = o === f.me ? 'Пас' : 'Сменить'; if ($('tPass').textContent !== pt) $('tPass').textContent = pt; $('power').style.transform = `scaleX(${f.charge})`; $('match').classList.toggle('charging', f.charge > 0);
   $('stam').style.transform = `scaleX(${f.stamina})`; $('speed').textContent = `${Math.round(f.me.v * 3.6)} км/ч`;
   const g = rc, w = 420, h = 272, x = v => w / 2 + v * 3.7, y = v => h / 2 + v * 3.7; g.clearRect(0, 0, w, h); g.fillStyle = '#0a1233cc'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff80'; g.lineWidth = 2;
   g.strokeRect(x(-52.5), y(-34), 388.5, 251.6); g.beginPath(); g.moveTo(x(0), y(-34)); g.lineTo(x(0), y(34)); g.moveTo(x(9.15), y(0)); g.arc(x(0), y(0), 34, 0, 7); g.stroke(); g.strokeRect(x(-52.5), y(-20.2), 61, 149); g.strokeRect(x(36), y(-20.2), 61, 149);

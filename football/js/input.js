@@ -18,7 +18,7 @@ export function read() {
     const b = i => !!pad.buttons[i]?.pressed, h = i => b(i) && !prevPad[i];
     const [px, py] = pad.axes; if (Math.hypot(px, py) > .18) { x = px; y = -py; }
     if (b(14) || b(15) || b(12) || b(13)) { x = b(15) - b(14); y = b(12) - b(13); }
-    sprint ||= (pad.buttons[7]?.value || 0) > .3; slow ||= (pad.buttons[6]?.value || 0) > .3; cam ||= h(8); pause ||= h(9); skip ||= h(0); pass ||= h(0); slide ||= h(2); shoot ||= b(1);
+    sprint ||= (pad.buttons[7]?.value || 0) > .3; slow ||= (pad.buttons[6]?.value || 0) > .3; cam ||= h(8); pause ||= h(9); skip ||= h(0); pass ||= h(0) || h(4); slide ||= h(2); shoot ||= b(1);
     const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0; if (Math.hypot(rx, ry) > .2) { lx += rx * 14; ly += ry * 9; }
     prevPad = pad.buttons.map(q => q.pressed);
   }
