@@ -9,11 +9,15 @@ const BONES = [[-1, 0, .93, 0], [0, 0, 1.06, 0], [1, 0, 1.24, 0], [2, 0, 1.53, 0
 const THIGH = .42, SHIN = .415, ANKLE = .085;
 
 export const SKINS = ['#f6d3b8', '#e9b88f', '#d29a6c', '#ad7446', '#7d4d2c', '#4d2e1c'];
-export const HAIR_COLORS = ['#15100d', '#3a2417', '#6e4424', '#b98545', '#e6cc8f', '#a63a1c', '#9a9a9e', '#d8202f', '#2447b8', '#f2f2f2'];
-export const EYES = ['#4a2c17', '#7a5a2a', '#3f6b3a', '#3d6fa8', '#6d7780'];
-export const BOOTS = ['#d8152a', '#ffffff', '#101c46', '#15151a', '#f0c419', '#19b5a5'];
-export const HAIRS = [['short', 'Короткая'], ['fade', 'Фейд'], ['buzz', 'Под машинку'], ['curly', 'Кудри'], ['afro', 'Афро'], ['mohawk', 'Ирокез'], ['long', 'Длинные'], ['pony', 'Хвост'], ['bald', 'Без волос']];
-export const BEARDS = [['none', 'Нет'], ['stubble', 'Щетина'], ['goatee', 'Эспаньолка'], ['full', 'Борода']];
+export const HAIR_COLORS = ['#15100d', '#3a2417', '#6e4424', '#b98545', '#e6cc8f', '#a63a1c', '#9a9a9e', '#d8202f', '#2447b8', '#f2f2f2', '#2f9e6b', '#d65a9d', '#e07a22', '#7a4bc2'];
+export const EYES = ['#4a2c17', '#7a5a2a', '#3f6b3a', '#3d6fa8', '#6d7780', '#1f1512', '#2f9a94', '#a8812f'];
+export const BOOTS = ['#d8152a', '#ffffff', '#101c46', '#15151a', '#f0c419', '#19b5a5', '#2c4fc4', '#ff7a1a', '#e85a9b', '#7ed321', '#8a8f9c', '#6a3fc0'];
+export const HAIRS = [['short', 'Короткая'], ['fade', 'Фейд'], ['buzz', 'Под машинку'], ['curly', 'Кудри'], ['afro', 'Афро'], ['mohawk', 'Ирокез'], ['long', 'Длинные'], ['pony', 'Хвост'], ['bald', 'Без волос'], ['quiff', 'Чёлка вверх'], ['dreads', 'Дреды'], ['bun', 'Пучок'], ['bob', 'Каре'], ['spikes', 'Шипы'], ['stripes', 'Полоски']];
+export const BEARDS = [['none', 'Нет'], ['stubble', 'Щетина'], ['goatee', 'Эспаньолка'], ['full', 'Борода'], ['mustache', 'Усы'], ['strap', 'По контуру'], ['long', 'Длинная борода']];
+export const FAT = [.93, 1, 1.09, 1.18];
+// Экипировка: повязка на голове, рукава, гетры, перчатки, капитанская повязка
+export const BANDS = [['none', 'Нет'], ['white', 'Белая'], ['red', 'Красная'], ['navy', 'Тёмно-синяя'], ['black', 'Чёрная']];
+const BAND = { white: '#f6f6f6', red: '#d8152a', navy: '#16235a', black: '#17171c' };
 
 export const KITS = {
   neutral: { shirt: '#f4f5f8', trim: '#d8152a', shorts: '#101c46', socks: '#f4f5f8', text: '#101c46' },
@@ -117,6 +121,11 @@ function hairThick(style, d) {
   if (style === 'curly') t = .017 + .016 * top + .013 * n;
   if (style === 'afro') t = .05 + .012 * top + .005 * n;
   if (style === 'mohawk') t = .003 + .05 * sstep(.36, .14, Math.abs(x)) * sstep(.1, .5, y + Math.max(0, -z));
+  if (style === 'quiff') t = .006 + .012 * top + .05 * sstep(.15, .7, z) * sstep(.5, .8, y) + .002 * Math.sin(x * 44);
+  if (style === 'dreads') t = .016 + .012 * Math.abs(Math.sin(x * 15) * Math.cos(z * 13)) + .006 * top;
+  if (style === 'spikes') t = .008 + .045 * top * Math.max(0, Math.sin(x * 17) * Math.sin(z * 15 + 1)) + .008 * top;
+  if (style === 'stripes') t = .003 + .017 * sstep(.35, .6, y) + (Math.abs(((y * 7) % 1) - .5) < .16 && y < .45 ? -.012 : 0);
+  if (style === 'bun') t = .007 + .003 * top; if (style === 'bob') t = .016 + .01 * top;
   if (style === 'long' || style === 'pony') t = .009 + .009 * top + .002 * Math.sin(x * 40);
   return -.008 + inside * (t + .008);
 }
@@ -124,13 +133,15 @@ function beardThick(style, d) {
   const [x, y, z] = d; if (z < -.05) return -.008;
   const jaw = sstep(-.22, -.4, y + Math.abs(x) * .1 - sstep(.5, .85, Math.abs(x)) * .45), lip = Math.exp(-((x / .3) ** 2 + ((y + .3) / .07) ** 2) * 1.2);
   const mouth = 1 - Math.exp(-((x / .24) ** 2 + ((y + .44) / .07) ** 2) * 1.4);
+  if (style === 'mustache') return -.008 + .023 * sstep(.35, .7, Math.exp(-((x / .3) ** 2 + ((y + .3) / .06) ** 2) * 1.1));
+  if (style === 'strap') return -.008 + .02 * jaw * sstep(-.72, -.5, -Math.abs(y + .62 + .1 * z) * 2.6) * sstep(.25, .6, mouth);
   const wide = style === 'goatee' ? sstep(.36, .26, Math.abs(x)) : 1;
   const k = Math.max(jaw * wide, sstep(.45, .7, lip)) * sstep(.25, .6, mouth);
-  return -.008 + k * ({ stubble: .0095, goatee: .015, full: .02 }[style] + (style === 'full' ? .003 * noise(d) : 0));
+  return -.008 + k * ({ stubble: .0095, goatee: .015, full: .02, long: .026 }[style] + (style === 'long' ? .07 * sstep(-.6, -.95, y) : 0) + (style === 'full' ? .003 * noise(d) : 0));
 }
 
 function buildGeometry(look, kit, hi) {
-  const b = new Builder(), N = hi ? 28 : 12, st = hi ? .018 : .045, skin = SKINS[look.skin], fat = [.93, 1, 1.09][look.build ?? 1];
+  const b = new Builder(), N = hi ? 28 : 12, st = hi ? .018 : .045, skin = SKINS[look.skin], fat = FAT[look.build ?? 1], sleeve = look.sleeves === 'long', glove = look.gloves === 'yes' ? '#16181f' : skin, sock = { low: .24, high: .53 }[look.socks] || .385, tight = look.tights === 'yes' ? '#14161f' : skin;
   const T = torsoKnots(fat);
   b.tube(T, [[.895, kit.trim], [1.485, kit.shirt], [2, kit.trim]], torsoW, st, hi ? 40 : 18);
   b.tube([[1.44, 0, -.008, .06, .06], [1.52, 0, 0, .052, .055], [1.6, 0, .004, .05, .055]], [[2, skin]], y => blend(y, 1.52, .04, B.chest, B.head), st, N);
@@ -139,17 +150,18 @@ function buildGeometry(look, kit, hi) {
     const m = (k, f) => k.map(([y, cx, cz, rx, rz]) => [y, cx * s, cz, rx * f, rz * f]);
     b.tube(m([[1.205, .236, 0, .056, .06], [1.3, .22, 0, .055, .062], [1.38, .2, 0, .055, .064], [1.425, .182, 0, .043, .054], [1.45, .165, 0, .024, .034], [1.458, .155, 0, .0005, .0005]], fat),
       [[1.225, kit.trim], [2, kit.shirt]], y => blend(y, 1.42, .05, arm, B.chest), st, N);
-    b.tube(m([[.885, .266, .004, .023, .02], [.95, .26, .002, .029, .026], [1.06, .251, 0, .04, .038], [1.14, .243, 0, .037, .037], [1.25, .23, 0, .045, .046], [1.34, .215, 0, .045, .046]], fat),
-      [[2, skin]], y => y > 1.3 ? [[arm, 1]] : blend(y, 1.14, .04, fore, arm), st, N);
-    b.ell([.27 * s, .85, .006], [.02, .045, .036], skin, fore, hi ? 14 : 8, hi ? 10 : 6);
+    b.tube(m([[.885, .266, .004, .023, .02], [.95, .26, .002, .029, .026], [1.06, .251, 0, .04, .038], [1.14, .243, 0, .037, .037], [1.25, .23, 0, .045, .046], [1.34, .215, 0, .045, .046]], fat * (sleeve ? 1.09 : 1)),
+      sleeve ? [[.905, kit.trim], [2, kit.shirt]] : [[2, skin]], y => y > 1.3 ? [[arm, 1]] : blend(y, 1.14, .04, fore, arm), st, N);
+    if (look.captain === 'yes' && s > 0) b.tube(m([[1.262, .226, 0, .06, .066], [1.27, .225, 0, .063, .069], [1.31, .217, 0, .063, .07], [1.318, .216, 0, .06, .067]], fat), [[2, '#f0c419']], () => [[arm, 1]], st, N);
+    b.ell([.27 * s, .85, .006], [.02, .045, .036], glove, fore, hi ? 14 : 8, hi ? 10 : 6);
     if (hi) {
-      for (let f = 0; f < 4; f++) b.ell([.268 * s, .797 + Math.abs(f - 1.4) * .005, .032 - f * .017], [.0095, .036, .0085], skin, fore);
-      b.ell([.262 * s, .845, .044], [.01, .032, .011], skin, fore);
+      for (let f = 0; f < 4; f++) b.ell([.268 * s, .797 + Math.abs(f - 1.4) * .005, .032 - f * .017], [.0095, .036, .0085], glove, fore);
+      b.ell([.262 * s, .845, .044], [.01, .032, .011], glove, fore);
     }
     b.tube(m([[.6, .112, .004, .098, .108], [.74, .104, .002, .097, .108], [.84, .093, 0, .09, .112], [.88, .085, 0, .078, .1], [.95, .075, 0, .05, .07]], fat),
       [[.615, kit.trim], [2, kit.shorts]], y => blend(y, .9, .07, th, B.hips), st, N);
     b.tube(m([[.06, .1, -.012, .036, .042], [.13, .1, -.012, .034, .039], [.22, .1, -.014, .045, .05], [.34, .1, -.02, .056, .063], [.44, .1, -.006, .05, .054], [.505, .1, .006, .053, .057], [.58, .1, .004, .059, .063], [.72, .1, 0, .073, .08], [.86, .095, 0, .08, .09]], fat),
-      [[.385, kit.socks], [.425, kit.trim], [2, skin]], y => y < .2 ? blend(y, .1, .03, ft, sh) : blend(y, .5, .06, sh, th), st, N);
+      [[sock, kit.socks], [sock + .04, kit.trim], [2, tight]], y => y < .2 ? blend(y, .1, .03, ft, sh) : blend(y, .5, .06, sh, th), st, N);
     const boot = lin(BOOTS[look.boots]), sole = lin(look.boots === 1 ? '#d8152a' : '#f4f4f4');
     b.ball(d => {
       const z = d[2], toe = sstep(0, 1, z), y = .05 + d[1] * (.052 - .018 * toe);
@@ -185,6 +197,10 @@ function buildGeometry(look, kit, hi) {
     if (look.hair === 'long') b.ball(d => { const p = [d[0] * .088, HY - .06 + d[1] * .15, -.05 + d[2] * .05]; if (d[2] > 0) p[2] = -.05 + d[2] * .02; return p; }, hairC, B.head, hi ? 28 : 12, hi ? 20 : 8);
     if (look.hair === 'pony') { b.ell([0, HY + .06, -.112], [.024, .024, .026], '#d8152a', B.head); b.ball(d => [d[0] * .03 * (1 - .4 * Math.max(0, -d[1])), HY - .02 + d[1] * .1, -.14 + d[2] * .028], hairC, B.head, hi ? 18 : 10, hi ? 16 : 8); }
   }
+  if (look.hair === 'bun') b.ell([0, HY + .125, -.07], [.036, .034, .036], hairC, B.head, hi ? 20 : 8, hi ? 14 : 6);
+  if (look.hair === 'bob') b.ball(d => { const p = [d[0] * .108, HY - .025 + d[1] * .1, -.03 + d[2] * .085]; if (d[2] > 0) p[2] = -.03 + d[2] * .045; return p; }, hairC, B.head, hi ? 28 : 12, hi ? 20 : 8);
+  if (look.hair === 'dreads') for (let q = 0; q < (hi ? 11 : 7); q++) { const a = Math.PI * (.62 + .76 * q / (hi ? 10 : 6)), x = Math.sin(a) * .088, z = Math.cos(a) * .088; b.ell([x, HY - .045, z - .012], [.0125, .085, .0125], hairC, B.head, 8, 8); }
+  if (BAND[look.band]) b.ball(d => { const y = d[1] - .1 * Math.max(0, d[2]), on = sstep(.2, .24, y) * sstep(.46, .42, y); return headPoint(d, on * (Math.max(0, look.hair === 'bald' ? 0 : hairThick(look.hair, d)) * .75 + .014) - .012); }, BAND[look.band], B.head, hi ? 64 : 24, hi ? 90 : 30);
   if (look.beard !== 'none') {
     const c = look.beard === 'stubble' ? mix(skin, HAIR_COLORS[look.hairColor], .5) : hairC;
     b.ball(d => headPoint(d, beardThick(look.beard, d)), c, B.head, hi ? 80 : 22, hi ? 60 : 16);
@@ -226,7 +242,7 @@ export class Footballer {
     const bones = BONES.map(() => new THREE.Bone());
     BONES.forEach(([p, x, y, z], i) => { const q = p < 0 ? [0, 0, 0, 0] : BONES[p]; bones[i].position.set(x - q[1], y - q[2], z - q[3]); if (p >= 0) bones[p].add(bones[i]); });
     this.bones = bones; this.root.add(bones[0]); this.root.updateMatrixWorld(true);
-    const sk = new THREE.Skeleton(bones), fat = [.93, 1, 1.09][look.build ?? 1];
+    const sk = new THREE.Skeleton(bones), fat = FAT[look.build ?? 1];
     this.meshes = [new THREE.SkinnedMesh(buildGeometry(look, kit, hi), bodyMat), decal({ name, number }, kit, fat, false), decal({ name, number }, kit, fat, true)];
     for (const m of this.meshes) { m.bind(sk, new THREE.Matrix4()); m.frustumCulled = false; this.root.add(m); }
     this.meshes[0].castShadow = true; this.meshes[0].receiveShadow = hi;
@@ -259,7 +275,8 @@ export class Footballer {
   // Поза поверх бега: k — ход движения 0..1, w — сила смешивания, side — сторона прыжка вратаря
   pose(kind, k, w = 1, side = 1) {
     const b = this.bones, r = (i, x, y = 0, z = 0) => { const q = b[i].rotation; q.set(q.x + (x - q.x) * w, q.y + (y - q.y) * w, q.z + (z - q.z) * w); }, h = y => { b[0].position.y += (y - b[0].position.y) * w; };
-    if (kind === 'kick') { const s = k < .35 ? .75 * k / .35 : .75 - 1.95 * sstep(.35, .7, k); r(11, s); r(12, k < .35 ? 1.3 * k / .35 : 1.3 * (1 - sstep(.35, .6, k)) + .05); r(4, -s * .7, 0, .5); r(6, s * .6, 0, -.5); r(1, .1 + s * .1); }
+    if (kind === 'kick' && side < 0) { const s = k < .35 ? .75 * k / .35 : .75 - 1.95 * sstep(.35, .7, k); r(8, s); r(9, k < .35 ? 1.3 * k / .35 : 1.3 * (1 - sstep(.35, .6, k)) + .05); r(6, -s * .7, 0, -.5); r(4, s * .6, 0, .5); r(1, .1 + s * .1); }
+    else if (kind === 'kick') { const s = k < .35 ? .75 * k / .35 : .75 - 1.95 * sstep(.35, .7, k); r(11, s); r(12, k < .35 ? 1.3 * k / .35 : 1.3 * (1 - sstep(.35, .6, k)) + .05); r(4, -s * .7, 0, .5); r(6, s * .6, 0, -.5); r(1, .1 + s * .1); }
     if (kind === 'slide') { h(.2); r(0, -1.12); r(1, .3); r(2, .25); r(3, .35); r(11, -.42, 0, 0); r(12, .05); r(8, -.75, 0, .35); r(9, 1.5); r(4, .9, 0, .7); r(6, .9, 0, -.7); r(5, -.3); r(7, -.3); }
     if (kind === 'fall') { h(.17); r(0, 1.5); r(1, 0); r(2, -.1); r(3, -.4); r(8, .1); r(9, .5); r(11, -.1); r(12, .2); r(4, -2.4, 0, .4); r(6, -2.2, 0, -.4); }
     if (kind === 'dive') { h(.35 + .75 * Math.sin(Math.min(1, k) * Math.PI)); r(0, .1, 0, -side * 1.35); r(4, -2.95, 0, .1); r(6, -2.95, 0, -.1); r(5, -.1); r(7, -.1); r(8, -.3); r(9, .6); r(11, .1); r(12, .3); }
@@ -278,5 +295,5 @@ export class Footballer {
 
 export function randomLook() {
   const r = n => Math.floor(Math.random() * n), skin = r(6);
-  return { skin, hair: HAIRS[r(HAIRS.length)][0], hairColor: skin > 2 ? r(2) : r(6), beard: BEARDS[r(2) ? 0 : r(4)][0], eyes: skin > 2 ? 0 : r(5), boots: r(6), height: 172 + r(22), build: r(3) };
+  return { skin, hair: HAIRS[r(HAIRS.length)][0], hairColor: skin > 2 ? r(2) : r(6), band: r(9) ? 'none' : BANDS[1 + r(4)][0], sleeves: r(4) ? 'short' : 'long', gloves: r(7) ? 'no' : 'yes', socks: r(5) ? 'normal' : r(2) ? 'low' : 'high', beard: BEARDS[r(2) ? 0 : r(BEARDS.length)][0], eyes: skin > 2 ? 0 : r(5), boots: r(BOOTS.length), height: 172 + r(22), build: r(3) };
 }

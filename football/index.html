@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Путь к 123</title>
-<meta name="claude:search" content="Футбольная 3D-игра в стиле FIFA и EA FC на русском языке. Можно завести несколько аккаунтов и футболистов: имя, внешность, страна. Дальше меню с карьерой, письмами и свободным матчем, приглашения на турниры Socker Dream и Best Playler, матчи 11 на 11 с пасами, ударами, подкатами и видом от первого лица, комментатор, фирменные празднования и повторы голов. Красный, белый и тёмно-синий.">
+<meta name="claude:search" content="Футбольная 3D-игра в стиле FIFA и EA FC на русском языке. Можно завести несколько аккаунтов и футболистов: имя, внешность, страна. Дальше меню с карьерой, письмами и свободным матчем, приглашения на турниры Socker Dream и Best Playler, матчи 11 на 11 с пасами, ударами, подкатами и видом от первого лица, комментатор, фирменные празднования и повторы голов. Маленький клуб зовёт к себе и присылает срочные письма о матчах лиги страны. Красный, белый и тёмно-синий.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:ital,wght@0,700;0,900;1,900&family=Sofia+Sans:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -60,7 +60,7 @@
     <div class="rank"><h2>Игровой ранг</h2><p class="big"><b id="cRank"></b> из 10</p><div class="pips" id="pips"></div></div>
     <div class="rank"><h2>Футбольный рейтинг</h2><p class="big"><b id="cOvr"></b> из 123</p><div class="bar"><i id="ovrBar"></i></div><p class="ends"><span>78</span><span>123</span></p></div>
   </div>
-  <div class="stagecard" id="stagecard"></div>
+  <div id="stagecards"></div>
 </div></section>
 
 <section id="letters" class="screen sheet"><div class="inner">
@@ -75,7 +75,7 @@
 
 <section id="match" class="screen">
   <div id="look"></div><div id="wipe"></div>
-  <div class="top"><div class="plate"><span class="b">Синие</span><span class="s" id="sB">0</span><span class="s" id="sR">0</span><span class="r">Красные</span><span class="s" id="clock">00:00</span></div><p id="mode"></p><button id="pauseBtn" aria-label="Пауза"><i></i><i></i></button></div>
+  <div class="top"><div class="plate"><span class="b" id="nB">Синие</span><span class="s" id="sB">0</span><span class="s" id="sR">0</span><span class="r" id="nR">Красные</span><span class="s" id="clock">00:00</span></div><p id="mode"></p><button id="pauseBtn" aria-label="Пауза"><i></i><i></i></button></div>
   <p id="intro">Команды выходят на поле<button id="skip">Пропустить</button></p>
   <div class="me"><p><b id="hNum"></b> <span id="hName"></span></p><div class="stam"><i id="stam"></i></div><p id="speed"></p><p id="holder"></p></div>
   <p id="comm" aria-live="off"></p>
