@@ -5,6 +5,7 @@ import { COUNTRIES, land, clubName, leagueName } from './countries.js';
 import { invite, newSeason, rival, table, place, result, later, TEAMS, ROUNDS } from './club.js';
 import * as input from './input.js';
 import * as sound from './sound.js';
+import * as cloud from './cloud.js';
 import { CHEERS, applyCheer, cheerName } from './cheers.js';
 import { Commentator, MODES } from './commentary.js';
 import { ANGLES } from './replay.js';
@@ -25,11 +26,31 @@ const newAccount = (n, players = []) => ({ id: uid(), name: `Аккаунт ${n}
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 let D = load(KEY), S, acc, dirty = true;
 if (D?.accounts?.length) D.accounts.forEach(a => a.players = a.players.map(fill));
-else { const old = load(OLD), a = newAccount(1, old ? [fill(old)] : []); D = { accounts: [a], acc: a.id, player: a.players[0]?.id }; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {} };
+else { const old = load(OLD), a = newAccount(1, old ? [fill(old)] : []); a.auto = !old; D = { accounts: [a], acc: a.id, player: a.players[0]?.id }; }
 const done = a => a.players.filter(p => p.created), anyDone = () => D.accounts.some(a => done(a).length);
 function select(a, p) { acc = a; S = p; D.acc = a.id; D.player = p.id; dirty = true; save(); }
 function draft(a) { let p = a.players.find(x => !x.created); if (!p) a.players.push(p = fresh()); return p; } // незаконченный игрок в аккаунте один
+// Сохраняем в браузер и в базу артефакта. at — время последней правки аккаунта: при слиянии остаётся более свежая версия.
+const real = a => !a.auto || done(a).length, body = a => ({ name: a.name, players: done(a) }), prefs = () => ({ acc: D.acc, player: D.player, vol: D.vol }), sig = {}, stamp = old => Math.max(Date.now(), (old || 0) + 1);
+D.gone ||= {}; for (const a of D.accounts) if (real(a)) { a.at ||= 1; sig[a.id] = JSON.stringify(body(a)); }
+function save() {
+  for (const a of D.accounts) if (real(a)) { const j = JSON.stringify(body(a)); if (sig[a.id] !== j) { sig[a.id] = j; a.at = stamp(a.at); } }
+  for (const id in sig) if (!D.accounts.some(a => a.id === id)) { delete sig[id]; D.gone[id] = Date.now(); }
+  const j = JSON.stringify(prefs()); if (save.prefs !== j) { save.prefs = j; D.at = stamp(D.at); }
+  try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {} cloud.push();
+}
+cloud.from(() => [...D.accounts.filter(real).map(a => ({ id: a.id, at: a.at, body: body(a) })), ...Object.entries(D.gone).map(([id, at]) => ({ id, at, gone: true })), ...(anyDone() ? [{ id: 'settings', at: D.at, body: prefs() }] : [])]);
+function merge(docs) {
+  const empty = !anyDone();
+  for (const d of docs) {
+    if (d.id === 'settings') { if (empty && d.body) { Object.assign(D, d.body, { at: d.at }); save.prefs = JSON.stringify(prefs()); } continue; }
+    const a = D.accounts.find(x => x.id === d.id); if (d.gone) { if (a) D.accounts = D.accounts.filter(x => x !== a); delete sig[d.id]; delete D.gone[d.id]; continue; }
+    if (D.gone[d.id] || !Array.isArray(d.body?.players) || a && a.at >= d.at) continue;
+    const drafts = a ? a.players.filter(p => !p.created) : [], n = a || { id: d.id }; Object.assign(n, { name: d.body.name, at: d.at, players: [...d.body.players.map(fill), ...drafts] }); if (!a) D.accounts.push(n); sig[n.id] = JSON.stringify(body(n));
+  }
+  D.accounts.sort((x, y) => x.id < y.id ? -1 : 1); tidy(); if (!D.accounts.length) D.accounts.push({ ...newAccount(1), auto: true }); cloud.merged(docs);
+}
+const tidy = () => { const keep = D.accounts.filter(a => real(a) || a.players.includes(S)); if (keep.length) D.accounts = keep; }; // пустой аккаунт, созданный самой игрой, рядом с настоящими не нужен
 const teamName = t => t === 'red' ? 'красные' : 'синие';
 
 // ---------- 3D ----------
@@ -123,15 +144,18 @@ $('form').onsubmit = e => {
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), country = c => land(c).name;
 const sure = (key, text, data) => ask === key ? `<div class="sure"><p>${text}</p><button class="del" ${data}>Удалить</button><button class="keep" data-ask="">Оставить</button></div>` : '';
 function drawPlayers() {
+  drawSaved();
   $('playersBack').hidden = !S.created; $('accName').value = acc.name;
   $('accounts').innerHTML = D.accounts.map(a => `<button data-acc="${a.id}" aria-pressed="${a === acc}">${esc(a.name)} <small>${done(a).length}</small></button>`).join('') + '<button data-newacc class="plus">Новый аккаунт</button>';
   $('cards').innerHTML = done(acc).map(p => `<article class="card"><button class="pick" data-pick="${p.id}"><span class="num ${p.team || ''}">${p.number}</span><span class="who"><b>${esc(full(p))}</b><span><img src="flags/${p.country}.svg" alt=""> ${country(p.country)}</span><span>Ранг ${p.rank}, рейтинг ${p.ovr}</span></span></button>${sure(p.id, 'Удалить игрока и его карьеру?', `data-delp="${p.id}"`) || `<button class="link" data-ask="${p.id}" aria-label="Удалить игрока ${esc(full(p))}">Удалить</button>`}</article>`).join('') + `<button class="card new" data-newp>Новый игрок</button>`;
   $('accDel').innerHTML = D.accounts.length < 2 ? '' : sure('acc', 'Удалить аккаунт и всех его игроков?', 'data-dela') || '<button class="link" data-ask="acc">Удалить аккаунт</button>';
 }
+const SAVED = { wait: 'Загружаем сохранённые аккаунты…', on: 'Аккаунты сохраняются в твоём профиле Claude. Можно закрыть игру и вернуться с любого устройства.', local: 'Аккаунты сохраняются только в этом браузере.', error: 'Последние изменения пока не сохранились. Не закрывай игру, мы пробуем ещё раз.' };
+const drawSaved = () => { $('saved').textContent = SAVED[cloud.status]; }; cloud.watch(drawSaved);
 // после удаления текущим становится другой готовый игрок или пустой черновик
 function reselect() { const a = done(acc).length ? acc : D.accounts.find(x => done(x).length); const keep = acc; if (!acc.players.includes(S)) { a ? select(a, done(a)[0]) : select(keep, draft(keep)); acc = keep; } }
-$('accName').oninput = e => { acc.name = e.target.value.trim() || 'Без названия'; save(); $('accounts').querySelector('[aria-pressed=true]').firstChild.textContent = acc.name + ' '; };
-$('createBack').onclick = () => { acc.players = acc.players.filter(p => p !== S); reselect(); save(); show('players'); };
+$('accName').oninput = e => { delete acc.auto; acc.name = e.target.value.trim() || 'Без названия'; save(); $('accounts').querySelector('[aria-pressed=true]').firstChild.textContent = acc.name + ' '; };
+$('createBack').onclick = () => { acc.players = acc.players.filter(p => p !== S); reselect(); tidy(); if (!D.accounts.includes(acc)) acc = D.accounts.find(a => a.players.includes(S)); save(); show('players'); };
 $('players').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if ('go' in d) return;
@@ -195,6 +219,7 @@ function drawLetter() {
 }
 // раз в секунду: не пришло ли новое письмо
 function tick() {
+  if (!S) return; // аккаунты ещё загружаются
   if (!S.cups) return; document.querySelectorAll('[data-at]').forEach(e => e.textContent = clock(+e.dataset.at)); if (screen === 'match' || screen === 'create') return;
   const l = L(); let redraw = false; if (l && l.done && here(l)) { S.league = newSeason(C(), l); save(); redraw = true; }
   const fresh = [[S.cups.bp, 'Новое письмо', 'Турнир Best Playler. Открыть'], [C(), 'Новое письмо', C() && `${cName(C().i)}. Открыть`], [L(), 'Срочное письмо', C() && `${cName(C().i)}: матч лиги. Открыть`]].find(([x]) => x && here(x) && !x.told && !x.done);
@@ -322,9 +347,22 @@ $('tCam').onclick = () => input.press('KeyV');
 const run = $('tRun'); run.onpointerdown = e => { run.setPointerCapture(e.pointerId); input.touch.sprint = true; }; run.onpointerup = run.onpointercancel = () => input.touch.sprint = false;
 const st = $('stick'), nub = st.firstElementChild, mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 50, y = (e.clientY - r.top - r.height / 2) / 50; const m = Math.max(1, Math.hypot(x, y)); x /= m; y /= m; input.touch.x = x; input.touch.y = -y; nub.style.transform = `translate(${x * 42}px,${y * 42}px)`; };
 st.onpointerdown = e => { st.setPointerCapture(e.pointerId); mv(e); }; st.onpointermove = e => { if (st.hasPointerCapture(e.pointerId)) mv(e); }; st.onpointerup = st.onpointercancel = () => { input.touch.x = input.touch.y = 0; nub.style.transform = ''; };
-document.addEventListener('visibilitychange', () => { if (document.hidden && field) setPause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (field) setPause(true); cloud.flush(); } else if (cloud.status === 'on') cloud.read().then(late); });
+addEventListener('pagehide', () => cloud.flush());
+// Ответ базы пришёл, когда игра уже открыта: применяем не во время матча и не посреди правки игрока
+function late(docs) {
+  if (!docs) return; const scr = document.body.dataset.screen, making = scr === 'create' && !S.created; if (field || !(making || scr === 'menu' || scr === 'players')) return setTimeout(late, 1000, docs);
+  const n = JSON.stringify(D.accounts.map(body)); merge(docs); if (n === JSON.stringify(D.accounts.map(body))) return save();
+  if (making && D.accounts.some(a => a.players.includes(S))) { $('createBack').hidden = !anyDone(); if (anyDone()) $('err').textContent = 'Нашлись сохранённые игроки. Чтобы выбрать их, нажми «Отмена».'; return save(); }
+  const shown = D.accounts.find(a => a.id === acc.id); choose(); if (scr === 'players' && shown) acc = shown; show(S.created ? scr : 'create');
+}
+const choose = () => { const a = D.accounts.find(x => x.id === D.acc && x.players.some(p => p.id === D.player)) || D.accounts.find(x => done(x).length) || D.accounts[0], p = a.players.find(x => x.id === D.player); select(a, p || done(a)[0] || draft(a)); };
 
 try { await Promise.race([document.fonts.load('900 40px "Sofia Sans Extra Condensed"', 'Ая1'), new Promise(r => setTimeout(r, 2500))]); } catch {}
-{ const a = D.accounts.find(x => x.id === D.acc) || D.accounts[0], p = a.players.find(x => x.id === D.player); select(a, p || done(a)[0] || draft(a)); }
+if (cloud.status === 'wait') {
+  $('loadmsg').textContent = 'Загружаем твои аккаунты…'; let timeUp = false; const got = cloud.read();
+  await Promise.race([got.then(d => { if (d && !timeUp) merge(d); else if (d) late(d); }), new Promise(r => setTimeout(r, 10000))]); timeUp = true;
+}
+choose();
 show(!S.created ? 'create' : D.accounts.reduce((n, a) => n + done(a).length, 0) > 1 ? 'players' : 'menu'); requestAnimationFrame(frame);
 window.game = { get field() { return field; }, get state() { return S; }, get data() { return D; } };

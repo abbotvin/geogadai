@@ -154,3 +154,4 @@ table{border-collapse:collapse;width:100%;margin-top:10px;font-size:15px}th,td{t
 @media(max-width:640px){.tabs{flex-wrap:nowrap;gap:4px}.tabs button{padding:0 3px;font-size:13px}}
 #comm span{display:block}#comm small{display:block;font-size:14px;font-weight:600;color:#c9d3f5}#comm small:empty{display:none}
 .vol{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;width:100%}.vol label{margin:0}.ai{font-size:14px;opacity:.8}
+.saved{margin-top:24px;max-width:560px;opacity:.85}
