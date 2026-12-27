@@ -152,3 +152,5 @@ table{border-collapse:collapse;width:100%;margin-top:10px;font-size:15px}th,td{t
 .skill{display:grid;grid-template-columns:130px 1fr 36px;gap:12px;align-items:center;margin-bottom:6px}.skill label{margin:0}.skill b{font:800 18px "Sofia Sans",sans-serif;text-align:right}.free{margin:0 0 12px}.free b{font:inherit;font-weight:800}
 .plate .b,.plate .r{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:560px){.top .plate .b,.top .plate .r{max-width:92px}.res .plate .b,.res .plate .r{max-width:130px}}
 @media(max-width:640px){.tabs{flex-wrap:nowrap;gap:4px}.tabs button{padding:0 3px;font-size:13px}}
+#comm span{display:block}#comm small{display:block;font-size:14px;font-weight:600;color:#c9d3f5}#comm small:empty{display:none}
+.vol{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;width:100%}.vol label{margin:0}.ai{font-size:14px;opacity:.8}

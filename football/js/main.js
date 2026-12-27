@@ -230,19 +230,24 @@ const setCheer = id => { S.cheer = id; cheerT = 0; save(); $('cheerNow').textCon
 $('cheerList').onclick = e => { const id = e.target.dataset.ch; if (id) setCheer(id); }; $('cq').oninput = drawCheers; $('cheerRnd').onclick = () => { $('cq').value = ''; drawCheers(); setCheer(CHEERS[Math.random() * CHEERS.length | 0][0]); };
 
 // ---------- поле ----------
-const voice = new Commentator(t => { $('comm').textContent = t; $('comm').classList.toggle('on', !!t); });
+const voice = new Commentator((t, note) => { const e = $('comm'); if (t) { e.firstElementChild.textContent = t; e.lastElementChild.textContent = note || ''; } e.classList.toggle('on', !!t); });
+// трибуны отвечают на события матча
+const CROWD = { goal: 'goal', goalfar: 'goal', goalpen: 'goal', equal: 'goal', double: 'goal', hat: 'goal', own: 'goal', save: 'save', post: 'near', bar: 'near', miss: 'near', foul: 'foul', card: 'foul', pen: 'foul', tackle: 'good', half: 'good', kickoff: 'start', win: 'win', loss: 'loss', draw: 'good' };
+const onEvent = (t, d) => { voice.say(t, d); if (CROWD[t]) sound.react(CROWD[t], t === 'own' ? !d.ours : d.ours); };
+// важность матча 0…1: от неё зависят громкость и число кричалок
+const weight = id => id === 'league' ? (L().round >= ROUNDS - 1 ? 1 : .55 + L().round * .09) : id === 'bp' ? .7 : id === 'sd' ? .55 : .25;
 const COMM = Object.keys(MODES);
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3200); };
-const setPause = v => { if (!field || field.phase === 'over') return; field.paused = v; $('pause').hidden = !v; camLabel(); if (v) { voice.hush(); document.exitPointerLock?.(); $('resume').focus(); } else document.activeElement?.blur(); };
-const camLabel = () => { $('camBtn').textContent = `Камера: ${CAMS[field.cam]}`; $('commBtn').textContent = `Комментатор: ${S.comm === 'voice' && !voice.voice ? 'текст, русского голоса нет' : MODES[S.comm]}`; $('sndBtn').textContent = sound.isOn() ? 'Звук: включён' : 'Звук: выключен'; };
+const setPause = v => { if (!field || field.phase === 'over') return; field.paused = v; $('pause').hidden = !v; camLabel(); sound.hold(v); if (v) { voice.hush(); document.exitPointerLock?.(); $('resume').focus(); } else document.activeElement?.blur(); };
+const camLabel = () => { $('camBtn').textContent = `Камера: ${CAMS[field.cam]}`; $('commBtn').textContent = `Комментатор: ${MODES[S.comm]}`; $('sndBtn').textContent = sound.isOn() ? 'Звук: включён' : 'Звук: выключен'; };
 const banner = (t, sub, kind = '') => { const b = $('banner'); b.className = kind; $('bT').textContent = t; $('bS').textContent = sub; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => b.hidden = true, 2900); };
 const who = p => { $('hName').textContent = p.name; $('hNum').textContent = p.number; };
 let cupId = null, again, names;
 function play(team, mode, cup = null, o = {}) {
-  field?.dispose(); cupId = cup; again = [team, mode, cup]; const nm = names = o.names || { blue: 'Синие', red: 'Красные' }; $('nB').textContent = nm.blue; $('nR').textContent = nm.red; sound.start(); voice.hush(); voice.mode = S.comm; $('replay').hidden = true;
+  field?.dispose(); cupId = cup; again = [team, mode, cup]; const nm = names = o.names || { blue: 'Синие', red: 'Красные' }; $('nB').textContent = nm.blue; $('nR').textContent = nm.red; sound.start(weight(cup)); setVol(); voice.hush(); voice.mode = S.comm; voice.big = weight(cup) >= .8; $('replay').hidden = true;
   $('mode').textContent = mode; who({ name: full(S), number: S.number }); $('intro').hidden = false; $('pause').hidden = $('end').hidden = $('banner').hidden = true; $('toast').classList.remove('on'); $('match').classList.add('walk'); show('match');
   field = new Field(S, team, {
-    cam: S.cam, onPause: setPause, onCam: c => { S.cam = c; save(); toast(`Камера: ${CAMS[c]}`); }, onSay: toast, onEvent: (t, d) => voice.say(t, d), onBanner: (...a) => { $('toast').classList.remove('on'); banner(...a); }, onSelect: who, onEnd: finish,
+    cam: S.cam, onPause: setPause, onCam: c => { S.cam = c; save(); toast(`Камера: ${CAMS[c]}`); }, onSay: toast, onEvent, onBanner: (...a) => { $('toast').classList.remove('on'); banner(...a); }, onSelect: who, onEnd: finish,
     onWipe: () => { const w = $('wipe'); w.classList.remove('go2'); void w.offsetWidth; w.classList.add('go2'); },
     onStart: () => { $('intro').hidden = true; $('match').classList.remove('walk'); toast(coarse ? 'Стик слева, кнопки справа. Удар держи дольше, чтобы бить сильнее' : 'Shift рывок, F пас или смена игрока, Пробел удар, Q подкат, V камера'); }, onFrame: hud,
   }, { cup: cup ? mode : 'Свободный матч', decisive: !!cup && cup !== 'league', ...o });
@@ -256,12 +261,12 @@ function finish(f) {
   $('eS').textContent = win ? `${full(S)}, твоя команда победила${cupId === 'league' ? `! Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : cupId ? ` на турнире ${CUPS[cupId].name}!` : '!'}` : us === them ? `Команды сыграли вничью.${cupId === 'league' ? ` Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : ''}` : cupId === 'sd' ? 'Не расстраивайся. Загляни в письма через минуту.' : `В следующий раз получится.${cupId === 'league' ? ` Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : ''}`;
   $('eRank').hidden = !up; $('eScore').innerHTML = `<span class="b">${names.blue}</span><b>${f.score.blue}:${f.score.red}</b><span class="r">${names.red}</span>`;
   $('eGoals').innerHTML = f.goals.map((g, i) => `<li class="${g.side}"><span>${g.min}′ ${esc(g.name)}</span>${g.rec ? `<button data-goal="${i}" aria-label="Смотреть гол: ${esc(g.name)}">Смотреть гол</button>` : ''}</li>`).join(''); $('eAgain').hidden = !!cupId && (win || cupId === 'sd' || cupId === 'league');
-  $('confetti').innerHTML = win ? Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#dc152c', '#fff', '#2c4fc4'][i % 3]};animation-delay:${-Math.random() * 4}s;animation-duration:${3 + Math.random() * 2}s"></i>`).join('') : ''; if (win) sound.cheer();
+  $('confetti').innerHTML = win ? Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#dc152c', '#fff', '#2c4fc4'][i % 3]};animation-delay:${-Math.random() * 4}s;animation-duration:${3 + Math.random() * 2}s"></i>`).join('') : '';
   $('end').hidden = false; $(cupId || win ? 'eMenu' : 'eAgain').focus();
 }
 const rc = $('radar').getContext('2d');
 function hud(f) {
-  if (!f.replay) voice.tick(); point(f); if (f.replay) { const r = f.replay; if (document.activeElement !== $('rSeek') || r.play) $('rSeek').value = r.t; if (arrows.was !== r.play) { arrows.was = r.play; repUI(); } return; }
+  if (!f.replay) voice.tick(); point(f); if (f.replay) { const r = f.replay; if (document.activeElement !== $('rSeek') || r.play) $('rSeek').value = r.t; if (r.play && r.heard !== r.t > r.goalT) { if (r.heard === false) sound.react('goal'); r.heard = r.t > r.goalT; } if (arrows.was !== r.play) { arrows.was = r.play; repUI(); } return; }
   const o = f.ball.owner, m = Math.floor(f.minute), q = Math.floor(f.minute % 1 * 60); $('sB').textContent = f.score.blue; $('sR').textContent = f.score.red; $('clock').textContent = `${String(m).padStart(2, '0')}:${String(q).padStart(2, '0')}`;
   $('holder').textContent = o ? (o.mine ? 'Мяч у тебя' : `Мяч: ${o.name}`) : ''; const pt = o === f.me ? 'Пас' : 'Сменить'; if ($('tPass').textContent !== pt) $('tPass').textContent = pt; $('power').style.transform = `scaleX(${f.charge})`; $('match').classList.toggle('charging', f.charge > 0);
   $('stam').style.transform = `scaleX(${f.stamina})`; $('speed').textContent = `${Math.round(f.me.v * 3.6)} км/ч`;
@@ -285,6 +290,8 @@ $('eGoals').onclick = e => { const n = e.target.dataset.goal; if (n !== undefine
 $('rPlay').onclick = () => { const r = field.replay; if (r.t >= r.len) { r.seek(Math.max(0, r.goalT - 5.5)); r.play = true; } else r.play = !r.play; repUI(); };
 $('rSlow').onclick = () => { field.replay.slow = !field.replay.slow; repUI(); }; $('rAngle').onclick = () => { const r = field.replay; r.angle = (r.angle + 1) % ANGLES.length; $('replay').dataset.angle = r.angle; r.cut = true; repUI(); };
 $('rSeek').oninput = e => { field.replay.play = false; field.replay.seek(+e.target.value); repUI(); }; $('rNext').onclick = () => { do goalN = (goalN + 1) % field.goals.length; while (!field.goals[goalN].rec); openGoal(goalN); }; $('rClose').onclick = closeGoal;
+const setVol = () => { D.vol ||= { voice: 90, stands: 70 }; for (const k of ['voice', 'stands']) { $('vol-' + k).value = D.vol[k]; sound.volume(k, D.vol[k] / 100); } };
+for (const k of ['voice', 'stands']) $('vol-' + k).oninput = e => { D.vol[k] = +e.target.value; sound.volume(k, D.vol[k] / 100); save(); };
 $('commBtn').onclick = () => { S.comm = voice.mode = COMM[(COMM.indexOf(S.comm) + 1) % 3]; voice.hush(); save(); camLabel(); };
 
 // ---------- стрелки: где мяч и где твой футболист ----------
@@ -301,7 +308,7 @@ function point(f) {
   const b = f.ball, h = f.hero, m = f.me, on = !f.replay && !f.star && f.phase !== 'intro' && f.phase !== 'over', far = p => Math.hypot(p.x - m.x, p.z - m.z);
   arrow('arBall', on && b.owner !== m, b.x, b.y + .25, b.z, far(b), 'Мяч'); arrow('arHero', on && h !== m, h.x, 2.05 * h.model.root.scale.x, h.z, far(h), S.name);
 }
-const leave = () => { voice.hush(); $('replay').hidden = true; $('match').classList.remove('replaying'); document.exitPointerLock?.(); field.dispose(); field = null; $('pause').hidden = $('end').hidden = true; show('menu'); tick(); };
+const leave = () => { sound.hold(false); voice.hush(); sound.stop(); $('replay').hidden = true; $('match').classList.remove('replaying'); document.exitPointerLock?.(); field.dispose(); field = null; $('pause').hidden = $('end').hidden = true; show('menu'); tick(); };
 $('quit').onclick = $('eMenu').onclick = leave; $('eAgain').onclick = () => play(...again); $('sndBtn').onclick = () => { sound.toggle(); camLabel(); };
 $('tPass').onpointerdown = () => input.press('KeyF'); $('tSlide').onpointerdown = () => input.press('KeyQ');
 const sh = $('tShoot'); sh.onpointerdown = e => { sh.setPointerCapture(e.pointerId); input.press('Enter'); input.touch.shoot = true; }; sh.onpointerup = sh.onpointercancel = () => input.touch.shoot = false;

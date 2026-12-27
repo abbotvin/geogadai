@@ -91,8 +91,9 @@ export class Field {
   // навык своего футболиста: 0 при 78, около ±1 на краях; у остальных игроков всегда 0
   sk(p, k) { return p === this.hero ? ((this.skills[k] ?? 78) - 78) / 18 : 0; }
   // события для комментатора
-  tell(type, p, q, o = {}) { if (type === 'walk' && this.names.blue !== 'Синие') type = 'walkclub'; const mine = this.score[this.team], his = this.score[other(this.team)]; this.ui.onEvent(type, { p: p?.name, pl: p?.last, q: q?.name, s: `${this.score.blue}:${this.score.red}`, m: Math.max(1, Math.ceil(this.minute)), c: this.cup, a: this.names.blue, b: this.names.red, mine, his, ...o }); }
+  tell(type, p, q, o = {}) { if (type === 'walk' && this.names.blue !== 'Синие') type = 'walkclub'; const mine = this.score[this.team], his = this.score[other(this.team)]; this.ui.onEvent(type, { p: p?.name, pl: p?.last, q: q?.name, s: `${this.score.blue}:${this.score.red}`, m: Math.max(1, Math.ceil(this.minute)), c: this.cup, a: this.names.blue, b: this.names.red, ours: p?.side === this.team, hero: p === this.hero && !!p, mine, his, ...o }); }
   chat(dt) {
+    const bl = this.ball, hot = this.phase === 'play' ? clamp((Math.abs(bl.x) - 16) / 30, 0, 1) * clamp(1.25 - Math.abs(bl.z) / 34, .2, 1) : 0, close = Math.abs(this.score.blue - this.score.red) < 2; sound.update(hot, dt, this.extra ? .3 : this.minute > 80 && close ? .18 : 0);
     const o = this.ball.owner; this.evT += dt; if (this.phase !== 'play' || o?.fixed) return; const m = this.minute;
     if (o && !o.keeper && o.x * o.s > 30 && this.hot !== o) { this.hot = o; this.tell('danger', o); } if (o && o.x * o.s < 22) this.hot = null;
     if (this.evT > 13) { this.evT = 0; this.tell(!this.extra && m > 83 ? 'late' : Math.random() < .4 ? 'time' : 'calm'); }
@@ -156,7 +157,7 @@ export class Field {
     const n = this.goals.filter(g => g.who === sc && !g.own).length, far = sc && Math.hypot(this.shotX - Math.sign(b.x) * X, this.shotZ) > 21;
     this.goals.push({ side, who, own, name: who.name + (own ? ' (автогол)' : ''), min, mine: who === this.hero, rec: this.rec.mark(who, Math.sign(b.x)) });
     this.tell(own ? 'own' : n === 2 ? 'hat' : n === 1 ? 'double' : this.shotPen ? 'goalpen' : this.score.blue === this.score.red ? 'equal' : far ? 'goalfar' : 'goal', who);
-    if (sc) { const gs = Math.sign(b.x); this.star = { p: sc, t: 0, on: false, id: sc === this.hero ? this.signature : randomCheer(), x: clamp(sc.x * gs, 30, 44) * gs, z: clamp(sc.z + 5, -14, 18) }; this.fly(1); } sound.whistle(2); sound.cheer(); for (const p of this.players) p.cheer = p.side === side;
+    if (sc) { const gs = Math.sign(b.x); this.star = { p: sc, t: 0, on: false, id: sc === this.hero ? this.signature : randomCheer(), x: clamp(sc.x * gs, 30, 44) * gs, z: clamp(sc.z + 5, -14, 18) }; this.fly(1); } sound.whistle(2); for (const p of this.players) p.cheer = p.side === side;
     this.ui.onBanner('Гол!', `${who.name}${own ? ', автогол' : ''}, ${min}-я минута`, side); this.stop(this.extra ? { type: 'end' } : { type: 'kick', side: other(side) }, this.star ? 8.5 : 4.2);
   }
   foul(p, v) {
