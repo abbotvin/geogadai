@@ -58,16 +58,20 @@ export function buildStadium() {
     goal(scene, s, X);
   }
 
-  const boards = canvasTex(2048, 64, (g, w, h) => {
-    const c = [['#d8152a', '#fff', 'SOCKER DREAM'], ['#fff', '#101c46', 'ГОРОДСКОЙ ТУРНИР'], ['#101c46', '#fff', 'SOCKER DREAM'], ['#fff', '#d8152a', 'ПУТЬ К 123']];
+  let cup = 'SOCKER DREAM'; const texs = [];
+  const drawBoards = (g, w, h) => {
+    const c = [['#d8152a', '#fff', cup], ['#fff', '#101c46', 'ФУТБОЛЬНЫЙ ТУРНИР'], ['#101c46', '#fff', cup], ['#fff', '#d8152a', 'ПУТЬ К 123']];
     c.forEach(([b, f, t], i) => { g.fillStyle = b; g.fillRect(i * w / 4, 0, w / 4, h); g.fillStyle = f; g.font = 'italic 900 48px "Sofia Sans Extra Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, (i + .5) * w / 4, h / 2 + 3); });
-  }); boards.wrapS = THREE.RepeatWrapping;
+  };
+  const boards = canvasTex(2048, 64, drawBoards); boards.wrapS = THREE.RepeatWrapping;
+  const setCup = n => { cup = n.toUpperCase(); drawBoards(boards.image.getContext('2d'), 2048, 64); texs.forEach(t => t.needsUpdate = true); };
   const board = (len, x, z, ry) => {
-    const t = boards.clone(); t.repeat.x = Math.round(len / 27) || 1; t.needsUpdate = true;
+    const t = boards.clone(); t.repeat.x = Math.round(len / 27) || 1; t.needsUpdate = true; texs.push(t);
     const side = new THREE.MeshStandardMaterial({ color: '#101c46' }), m = new THREE.Mesh(new THREE.BoxGeometry(len, .9, .12), [side, side, side, side, new THREE.MeshStandardMaterial({ map: t, roughness: .5 }), side]);
     m.position.set(x, .45, z); m.rotation.y = ry; m.castShadow = true; scene.add(m);
   };
-  board(L + 8, 0, -Z - 5, 0); board(L + 8, 0, Z + 5, Math.PI); board(W + 6, -X - 7, 0, Math.PI / 2); board(W + 6, X + 7, 0, -Math.PI / 2);
+  for (const s of [-1, 1]) board((L + 2) / 2, s * (3 + (L + 2) / 4), -Z - 5, 0); // проход для команд
+  board(L + 8, 0, Z + 5, Math.PI); board(W + 6, -X - 7, 0, Math.PI / 2); board(W + 6, X + 7, 0, -Math.PI / 2);
 
   // трибуны со зрителями
   const seats = [], concrete = new THREE.MeshStandardMaterial({ color: '#a9b0ba', roughness: .9 }), navy = new THREE.MeshStandardMaterial({ color: '#16255c', roughness: .7 }), steel = new THREE.MeshStandardMaterial({ color: '#e9edf3', roughness: .5, side: THREE.DoubleSide });
@@ -86,7 +90,7 @@ export function buildStadium() {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(len + 2, top, .3), navy); wall.position.set(0, top / 2, -rows * .85 - .6); g.add(wall);
     }
   };
-  stand(100, 20, 0, -Z - 9, 0, true); stand(104, 12, 0, Z + 9.5, Math.PI, false); stand(62, 15, -X - 11, 0, Math.PI / 2, true); stand(62, 15, X + 11, 0, -Math.PI / 2, true);
+  stand(46.6, 20, -26.8, -Z - 9, 0, true); stand(46.6, 20, 26.8, -Z - 9, 0, true); tunnel(scene, -Z - 8.6, navy, steel); stand(104, 12, 0, Z + 9.5, Math.PI, false); stand(62, 15, -X - 11, 0, Math.PI / 2, true); stand(62, 15, X + 11, 0, -Math.PI / 2, true);
   const time = { value: 0 }, sway = m => { m.onBeforeCompile = s => { s.uniforms.uT = time; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y+=max(0.,sin(uT*3.+instanceMatrix[3].x*.7+instanceMatrix[3].z*1.9))*.07;'); }; return m; };
   const body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.2, .36, 2, 6), sway(new THREE.MeshLambertMaterial()), seats.length), head = new THREE.InstancedMesh(new THREE.SphereGeometry(.125, 7, 6), sway(new THREE.MeshLambertMaterial()), seats.length);
   const cols = ['#cf1226', '#cf1226', '#17338f', '#17338f', '#f2f4f8', '#f2f4f8', '#101c46', '#6c7686', '#c9a27a'].map(c => new THREE.Color(c)), sk = ['#f0c8a8', '#d8a57a', '#a56e45', '#5f3a24'].map(c => new THREE.Color(c)), M = new THREE.Matrix4(), pick = a => a[Math.random() * a.length | 0];
@@ -106,7 +110,14 @@ export function buildStadium() {
   for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, r = 150 + Math.random() * 90, h = 18 + Math.random() * 40, b = new THREE.Mesh(new THREE.BoxGeometry(16 + Math.random() * 16, h, 16 + Math.random() * 12), new THREE.MeshLambertMaterial({ map: win, color: pick(['#ffffff', '#e8d6c4', '#cfd8e4', '#d9b7a5']) })); b.position.set(Math.cos(a) * r * 1.15, h / 2, Math.sin(a) * r); b.rotation.y = -a; scene.add(b); }
 
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
-  return { scene, sun, time };
+  return { scene, sun, time, setCup };
+}
+
+// Туннель, из которого выходят команды
+function tunnel(scene, z, navy, steel) {
+  const box = (w, h, d, x, y, zz, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, zz); scene.add(b); }, dark = new THREE.MeshStandardMaterial({ color: '#0b1230', side: THREE.DoubleSide }), red = new THREE.MeshStandardMaterial({ color: '#d8152a' });
+  for (const s of [-1, 1]) box(.5, 3.2, 17, s * 3.2, 1.6, z - 8.5, navy);
+  box(6.9, .4, 17, 0, 3.3, z - 8.5, red); box(6, 3.2, .3, 0, 1.6, z - 17, dark); box(6.9, 12, .5, 0, 9.4, z - 16.5, navy); box(6.9, .3, 19, 0, 15.2, z - 8, steel);
 }
 
 function goal(scene, s, X) {

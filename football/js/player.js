@@ -254,6 +254,18 @@ export class Footballer {
     b[3].rotation.set(-m * (.05 + .09 * j + .08 * sp) + brake * .12, Math.sin(p) * -.1 * m + (1 - m) * Math.sin(this.time * .55) * .12, 0);
     this.root.rotation.z += (lean - this.root.rotation.z) * Math.min(1, dt * 7);
   }
+  // Поза поверх бега: k — ход движения 0..1, w — сила смешивания, side — сторона прыжка вратаря
+  pose(kind, k, w = 1, side = 1) {
+    const b = this.bones, r = (i, x, y = 0, z = 0) => { const q = b[i].rotation; q.set(q.x + (x - q.x) * w, q.y + (y - q.y) * w, q.z + (z - q.z) * w); }, h = y => { b[0].position.y += (y - b[0].position.y) * w; };
+    if (kind === 'kick') { const s = k < .35 ? .75 * k / .35 : .75 - 1.95 * sstep(.35, .7, k); r(11, s); r(12, k < .35 ? 1.3 * k / .35 : 1.3 * (1 - sstep(.35, .6, k)) + .05); r(4, -s * .7, 0, .5); r(6, s * .6, 0, -.5); r(1, .1 + s * .1); }
+    if (kind === 'slide') { h(.2); r(0, -1.12); r(1, .3); r(2, .25); r(3, .35); r(11, -.42, 0, 0); r(12, .05); r(8, -.75, 0, .35); r(9, 1.5); r(4, .9, 0, .7); r(6, .9, 0, -.7); r(5, -.3); r(7, -.3); }
+    if (kind === 'fall') { h(.17); r(0, 1.5); r(1, 0); r(2, -.1); r(3, -.4); r(8, .1); r(9, .5); r(11, -.1); r(12, .2); r(4, -2.4, 0, .4); r(6, -2.2, 0, -.4); }
+    if (kind === 'dive') { h(.35 + .75 * Math.sin(Math.min(1, k) * Math.PI)); r(0, .1, 0, -side * 1.35); r(4, -2.95, 0, .1); r(6, -2.95, 0, -.1); r(5, -.1); r(7, -.1); r(8, -.3); r(9, .6); r(11, .1); r(12, .3); }
+    if (kind === 'cheer') { const u = Math.sin(this.time * 9) * .15; r(4, -2.7 + u, 0, .45); r(6, -2.7 - u, 0, -.45); r(5, -.2); r(7, -.2); }
+    if (kind === 'hold') { r(4, -.75, 0, -.12); r(6, -.75, 0, .12); r(5, -1.1); r(7, -1.1); }
+    if (kind === 'throw') { r(4, -2.9, 0, -.12); r(6, -2.9, 0, .12); r(5, -.5); r(7, -.5); }
+  }
+  hideHead(v) { this.bones[3].scale.setScalar(v ? .001 : 1); }
   dispose() { this.root.removeFromParent(); for (const m of this.meshes) { m.geometry.dispose(); if (m.material !== bodyMat) { m.material.map.dispose(); m.material.dispose(); } } this.meshes[0].skeleton.dispose(); }
 }
 
