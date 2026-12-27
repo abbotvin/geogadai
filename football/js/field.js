@@ -4,6 +4,8 @@ import * as THREE from '../lib/three.module.min.js';
 import { Footballer, KITS, randomLook } from './player.js';
 import { buildStadium, L, W } from './stadium.js';
 import { randomNames } from './names.js';
+import { applyCheer, cheerName, randomCheer } from './cheers.js';
+import { Recorder, Replay } from './replay.js';
 import * as input from './input.js';
 import * as sound from './sound.js';
 
@@ -48,13 +50,14 @@ export class Field {
     });
     const m = new THREE.Mesh(new THREE.ConeGeometry(.13, .19, 4), new THREE.MeshBasicMaterial({ color: '#f04a5c', toneMapped: false })); m.rotation.set(Math.PI, Math.PI / 4, 0); this.marker = m;
     const ring = (r, w, c, o) => { const g = new THREE.RingGeometry(r, r + w, 48); g.rotateX(-Math.PI / 2); const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 })); q.position.y = .02; this.scene.add(q); return q; };
-    this.ring = ring(.46, .07, '#ffffff', .85); this.aimRing = ring(.5, .05, '#ffd95a', 0); this.fo = { x: 0, z: -Z, zoom: 1 };
+    this.ring = ring(.46, .07, '#ffffff', .85); this.aimRing = ring(.5, .05, '#ffd95a', 0); this.fo = { x: 0, z: -Z, zoom: 1 }; this.rec = new Recorder(this); this.cup = cup; this.signature = me.cheer; this.evT = 0;
     this.bm = ballMesh(); this.ball = { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, owner: null, side: team, target: null, shooter: null, shotT: 0 }; this.scene.add(m, this.bm);
-    this.top = 7.9 + (me.ovr - 78) * .035;
+    this.tell('walk'); this.top = 7.9 + (me.ovr - 78) * .035;
   }
 
   // ---------- главный цикл ----------
   update(dt) {
+    if (this.replay) { input.read(); this.replay.update(dt); this.ui.onFrame(this); return; }
     const i = input.read(); if (i.pause) this.ui.onPause(!this.paused); if (i.cam) { this.fly(.6); this.cam = (this.cam + 1) % CAMS.length; this.ui.onCam(this.cam); }
     if (this.paused) return; this.t += dt; world.time.value = this.t; this.lookT = Math.max(0, this.lookT - dt); this.swT = Math.max(0, (this.swT || 0) - dt);
     if (i.lx || i.ly) { this.yaw = ang(this.yaw - i.lx * .0032); this.pitch = clamp(this.pitch - i.ly * .0026, -1.1, .6); this.lookT = 1.6; }
@@ -65,10 +68,12 @@ export class Field {
       if (p.down > 0) { p.down -= dt; p.v = Math.max(0, p.v - 7 * dt); this.step(p, dt); }
       else if (p.slide > 0) this.sliding(p, dt);
       else if (this.phase === 'intro') this.walkOut(p, dt);
+      else if (this.star?.p === p && this.phase === 'dead') this.party(p, dt);
       else if (p === this.taker && this.phase === 'walk') this.go(p, this.spot.x - Math.sin(this.spot.a) * .5, this.spot.z - Math.cos(this.spot.a) * .5, 6.5, dt);
       else if (p.mine && !this.auto) this.control(p, i, dt); else this.brain(p, dt);
     }
-    this.collide(dt); this.moveBall(dt); this.draw(dt); this.follow(dt); this.ui.onFrame(this);
+    if (this.star && i.skip && this.deadT < 6) this.deadT = Math.min(this.deadT, .05); this.chat(dt);
+    this.collide(dt); this.moveBall(dt); this.draw(dt); this.rec.sample(dt); this.follow(dt); this.ui.onFrame(this);
   }
   get stamina() { return this.me.stam; }
   // Управление переходит к другому игроку своей команды
@@ -81,6 +86,20 @@ export class Field {
   closest() { const at = this.ahead(.4); return this.players.filter(p => p.side === this.team && !p.keeper && p !== this.me && p.down <= 0).sort((a, b) => dist(a, at) - dist(b, at))[0]; }
   get minute() { return Math.min(this.clock / HALF * 45, this.extra ? 999 : this.half * 45); }
   say(t) { this.ui.onSay(t); }
+  // события для комментатора
+  tell(type, p, q, o = {}) { const mine = this.score[this.team], his = this.score[other(this.team)]; this.ui.onEvent(type, { p: p?.name, pl: p?.last, q: q?.name, s: `${this.score.blue}:${this.score.red}`, m: Math.max(1, Math.ceil(this.minute)), c: this.cup, mine, his, ...o }); }
+  chat(dt) {
+    const o = this.ball.owner; this.evT += dt; if (this.phase !== 'play' || o?.fixed) return; const m = this.minute;
+    if (o && !o.keeper && o.x * o.s > 30 && this.hot !== o) { this.hot = o; this.tell('danger', o); } if (o && o.x * o.s < 22) this.hot = null;
+    if (this.evT > 13) { this.evT = 0; this.tell(!this.extra && m > 83 ? 'late' : Math.random() < .4 ? 'time' : 'calm'); }
+  }
+  // автор гола отбегает от ворот, поворачивается к камере и празднует
+  party(p, dt) {
+    const st = this.star; st.t += dt; if (!st.on) { this.go(p, st.x, st.z, 6.2, dt); if (dist(p, st) < .8 || st.t > 2.6) { st.on = true; st.t0 = st.t; if (p === this.hero) this.tell('cheer', p, null, { n: cheerName(st.id) }); } return; }
+    p.v = Math.max(0, p.v - 14 * dt); this.spin(p, clamp(ang(-p.a) * 6, -7, 7), 14, dt); this.step(p, dt);
+  }
+  startReplay(g) { this.replay = new Replay(this, g.rec); }
+  stopReplay() { this.replay = null; for (const p of this.players) p.model.prev = null; }
 
   // ---------- правила ----------
   rules(dt) {
@@ -100,12 +119,13 @@ export class Field {
       if (!this.ball.owner?.fixed) this.clock += dt;
       if (!this.extra && this.clock >= HALF * this.half && !this.ball.owner?.fixed) {
         sound.whistle(this.half === 1 ? 2 : 3); const tie = this.score.blue === this.score.red;
-        if (this.half === 1) { this.half = 2; this.ui.onBanner('Перерыв', `Синие ${this.score.blue}:${this.score.red} Красные`); this.stop({ type: 'kick', side: other(this.first) }, 3); }
-        else if (tie && this.decisive) { this.extra = true; this.ui.onBanner('Дополнительное время', 'Играем до первого гола'); this.stop({ type: 'kick', side: this.first }, 3); }
-        else { this.ui.onBanner('Матч окончен', `Синие ${this.score.blue}:${this.score.red} Красные`); this.stop({ type: 'end' }, 2.6); }
+        if (this.half === 1) { this.half = 2; this.tell('half'); this.ui.onBanner('Перерыв', `Синие ${this.score.blue}:${this.score.red} Красные`); this.stop({ type: 'kick', side: other(this.first) }, 3); }
+        else if (tie && this.decisive) { this.extra = true; this.tell('extra'); this.ui.onBanner('Дополнительное время', 'Играем до первого гола'); this.stop({ type: 'kick', side: this.first }, 3); }
+        else { this.final(); this.ui.onBanner('Матч окончен', `Синие ${this.score.blue}:${this.score.red} Красные`); this.stop({ type: 'end' }, 2.6); }
       }
     }
   }
+  final() { const a = this.score[this.team], b = this.score[other(this.team)]; this.tell(a > b ? 'win' : a < b ? 'loss' : 'draw'); }
   stop(n, t) { this.phase = 'dead'; this.next = n; this.deadT = t; const o = this.ball.owner; if (o) { o.fixed = false; this.ball.owner = null; } this.charge = 0; }
   begin(k, n) {
     this.select(k);
@@ -113,6 +133,7 @@ export class Field {
     Object.assign(this.ball, { owner: k, side: k.side, vx: 0, vy: 0, vz: 0 }); this.grab = 1; this.phase = 'play'; if (k.mine) { this.yaw = n.a; if (n.type !== 'kick') this.say(n.type === 'throw' ? 'Твой аут: выбери сторону и отдай пас' : 'Твой удар: прицелься, потом пас или удар'); } sound.whistle();
   }
   kickoff(side) {
+    this.tell(this.clock < 1 ? 'kickoff' : this.half === 2 && !this.second ? 'second' : 'restart'); if (this.half === 2) this.second = true; this.star = null; this.rec.clear(); this.evT = 0;
     this.ui.onWipe(); for (const p of this.players) { Object.assign(p, { x: p.home.x, z: p.home.z, a: Math.PI / 2 * p.s, v: 0, w: 0, tx: null, mark: null, still: true, slide: 0, down: 0, dive: 0, fixed: false, cheer: false }); }
     const k = this.players.find(p => p.side === side && p.i === 9); this.spot = { type: 'kick', side, x: 0, z: 0, a: Math.PI / 2 * k.s }; this.taker = k; this.select(this.hero); Object.assign(this.ball, { x: 0, y: R, z: 0, target: null, shooter: null }); this.begin(k, this.spot); this.yaw = this.me.a; this.from = null; this.fo = { x: 0, z: 0, zoom: 1 };
   }
@@ -122,35 +143,41 @@ export class Field {
       const s = Math.sign(b.x), att = s > 0 ? 'blue' : 'red', def = other(att);
       if (Math.abs(b.z) < GZ && b.y < GH) return this.goal(att);
       sound.whistle(); const z = Math.sign(b.z) || 1;
-      if (b.side === att) { this.say('Удар от ворот'); this.stop({ type: 'goal', side: def, x: s * (X - 5.5), z: z * 5, a: -s * Math.PI / 2 }, 1.3); }
-      else { this.say('Угловой'); this.stop({ type: 'corner', side: att, x: s * (X - .3), z: z * (Z - .3), a: Math.atan2(-s * 9, -z * 30) }, 1.3); }
-    } else if (Math.abs(b.z) > Z + R) { const z = Math.sign(b.z); sound.whistle(); this.say('Аут'); this.stop({ type: 'throw', side: other(b.side), x: clamp(b.x, -X + 1, X - 1), z: z * Z, a: z > 0 ? Math.PI : 0 }, 1); }
+      if (b.side === att) { this.say('Удар от ворот'); if (b.shooter) this.tell('miss'); this.stop({ type: 'goal', side: def, x: s * (X - 5.5), z: z * 5, a: -s * Math.PI / 2 }, 1.3); }
+      else { this.say('Угловой'); this.tell('corner'); this.stop({ type: 'corner', side: att, x: s * (X - .3), z: z * (Z - .3), a: Math.atan2(-s * 9, -z * 30) }, 1.3); }
+    } else if (Math.abs(b.z) > Z + R) { const z = Math.sign(b.z); sound.whistle(); this.say('Аут'); this.tell('throw'); this.stop({ type: 'throw', side: other(b.side), x: clamp(b.x, -X + 1, X - 1), z: z * Z, a: z > 0 ? Math.PI : 0 }, 1); }
   }
   goal(side) {
     this.score[side]++; const b = this.ball, sc = b.shooter?.side === side ? b.shooter : b.last?.side === side ? b.last : null, own = !sc, who = sc || b.last, min = Math.min(Math.floor(this.minute) + 1, this.extra ? 999 : 90);
-    this.goals.push({ side, name: who.name + (own ? ' (автогол)' : ''), min, mine: who === this.hero }); sound.whistle(2); sound.cheer(); for (const p of this.players) p.cheer = p.side === side;
-    this.ui.onBanner('Гол!', `${who.name}${own ? ', автогол' : ''}, ${min}-я минута`, side); this.stop(this.extra ? { type: 'end' } : { type: 'kick', side: other(side) }, 4.2);
+    const n = this.goals.filter(g => g.who === sc && !g.own).length, far = sc && Math.hypot(this.shotX - Math.sign(b.x) * X, this.shotZ) > 21;
+    this.goals.push({ side, who, own, name: who.name + (own ? ' (автогол)' : ''), min, mine: who === this.hero, rec: this.rec.mark(who, Math.sign(b.x)) });
+    this.tell(own ? 'own' : n === 2 ? 'hat' : n === 1 ? 'double' : this.shotPen ? 'goalpen' : this.score.blue === this.score.red ? 'equal' : far ? 'goalfar' : 'goal', who);
+    if (sc) { const gs = Math.sign(b.x); this.star = { p: sc, t: 0, on: false, id: sc === this.hero ? this.signature : randomCheer(), x: clamp(sc.x * gs, 30, 44) * gs, z: clamp(sc.z + 5, -14, 18) }; this.fly(1); } sound.whistle(2); sound.cheer(); for (const p of this.players) p.cheer = p.side === side;
+    this.ui.onBanner('Гол!', `${who.name}${own ? ', автогол' : ''}, ${min}-я минута`, side); this.stop(this.extra ? { type: 'end' } : { type: 'kick', side: other(side) }, this.star ? 8.5 : 4.2);
   }
   foul(p, v) {
-    if (this.phase !== 'play') return; sound.whistle(); const s = v.s, x = clamp(v.x, -X + 1, X - 1), z = clamp(v.z, -Z + 1, Z - 1), pen = x * s > X - 16.5 && Math.abs(z) < 20.16, card = Math.random() < .4 && ++p.cards;
+    if (this.phase !== 'play') return; sound.whistle(); const s = v.s, x = clamp(v.x, -X + 1, X - 1), z = clamp(v.z, -Z + 1, Z - 1), pen = x * s > X - 16.5 && Math.abs(z) < 20.16, card = Math.random() < .4 && ++p.cards; this.tell(pen ? 'pen' : card ? 'card' : 'foul', p);
     this.ui.onBanner(pen ? 'Пенальти!' : 'Фол', `${p.name}${card ? (card > 1 ? ' снова получает жёлтую карточку' : ' получает жёлтую карточку') : ' сбивает соперника'}`, card ? 'card' : p.side); const gx = s * X;
     this.stop(pen ? { type: 'pen', side: v.side, x: s * (X - 11), z: 0, a: s * Math.PI / 2 } : { type: 'free', side: v.side, x, z, a: Math.atan2(gx - x, -z), victim: v }, 2);
   }
 
   // ---------- мяч ----------
-  kick(p, vx, vy, vz, o = {}) { const b = this.ball; if (p.fixed) { b.x = this.spot.x; b.z = this.spot.z; } Object.assign(b, { owner: null, vx, vy, vz, last: p, side: p.side, target: o.target || null, shooter: o.shot ? p : null, shotT: 0, react: rnd(.46, .26) }); if (b.y < R) b.y = R; p.cd = .5; p.kickT = .36; p.fixed = false; p.hold = 0; sound.kick(Math.hypot(vx, vz) / 30); if (p === this.me && p.keeper) this.select(o.target || this.closest()); }
+  kick(p, vx, vy, vz, o = {}) { const b = this.ball; if (p.fixed) { b.x = this.spot.x; b.z = this.spot.z; } this.kx = p.x; this.kz = p.z; Object.assign(b, { owner: null, vx, vy, vz, last: p, side: p.side, target: o.target || null, shooter: o.shot ? p : null, shotT: 0, react: rnd(.46, .26) }); if (b.y < R) b.y = R; p.cd = .5; p.kickT = .36; p.fixed = false; p.hold = 0; sound.kick(Math.hypot(vx, vz) / 30); if (p === this.me && p.keeper) this.select(o.target || this.closest()); }
   passTo(p, q, err = 1) {
     let d = dist(p, q), t = d / 13; const tx = q.x + Math.sin(q.a) * q.v * t * .75 + gauss() * err * d * .03, tz = clamp(q.z + Math.cos(q.a) * q.v * t * .75, -Z + 1, Z - 1) + gauss() * err * d * .03; d = Math.hypot(tx - p.x, tz - p.z) || 1;
     const loft = p.fixed === 'throw' || p.fixed === 'corner' || d > 27 || (d > 12 && this.block(p, q) < .9), nx = (tx - p.x) / d, nz = (tz - p.z) / d;
     if (loft) { const T = Math.max(.55, d / (p.fixed === 'throw' ? 13 : 19)), v = d / T; this.kick(p, nx * v, (G * T) / 2 - (this.ball.y - .5) / T, nz * v, { target: q }); } else { const v = Math.min(25, 5.5 + d * .68); this.kick(p, nx * v, .4, nz * v, { target: q }); }
   }
   shoot(p, z, y, speed, err) {
+    this.shotX = p.x; this.shotZ = p.z; this.shotPen = p.fixed === 'pen'; this.tell(Math.hypot(p.s * X - p.x, p.z) > 22 ? 'farshot' : 'shot', p);
     const gx = p.s * X, tz = z + gauss() * err, ty = Math.max(.15, y + gauss() * err * .45), dx = gx - this.ball.x, dz = tz - this.ball.z, d = Math.hypot(dx, dz) || 1, T = d / speed; this.kick(p, dx / T, (ty - this.ball.y) / T + .5 * G * T, dz / T, { shot: true });
   }
   block(p, q) { let m = 99; const dx = q.x - p.x, dz = q.z - p.z, l = dx * dx + dz * dz || 1; for (const o of this.players) if (o.side !== p.side) { const t = clamp(((o.x - p.x) * dx + (o.z - p.z) * dz) / l, .08, 1); m = Math.min(m, Math.hypot(p.x + dx * t - o.x, p.z + dz * t - o.z)); } return m; }
   near(p, side) { let m = 99; for (const o of this.players) if (o.side === side && o !== p) m = Math.min(m, dist(o, p)); return m; }
   ahead(t) { const b = this.ball, k = (1 - Math.exp(-.55 * t)) / .55; return { x: b.x + b.vx * k, z: b.z + b.vz * k }; }
-  take(p) { const b = this.ball; b.owner = p; p.head = null; this.grab = 0; b.side = p.side; b.last = p; b.target = null; b.shooter = null; b.vx = b.vy = b.vz = 0; p.think = rnd(.5, .15); if (p.keeper) { p.hold = 1; p.think = rnd(1.8, 1.1); p.dive = 0; } if (p.side === this.team) this.select(p); else if (dist(this.me, p) > 18 && !(this.swT > 0)) this.select(this.closest()); if (p.mine && !this.auto) p.think = p.keeper ? 7 : 9; }
+  take(p) { const b = this.ball, was = b.last;
+    if (was && was !== p && this.phase === 'play') { if (was.side !== p.side) this.tell(p.keeper ? 'catch' : 'steal', p); else if (p === this.hero && Math.random() < .5) this.tell('hero', p); else if (!p.keeper) this.tell(this.kx !== undefined && Math.hypot(this.kx - p.x, this.kz - p.z) > 28 ? 'long' : 'pass', p, was); }
+    b.owner = p; p.head = null; this.grab = 0; b.side = p.side; b.last = p; b.target = null; b.shooter = null; b.vx = b.vy = b.vz = 0; p.think = rnd(.5, .15); if (p.keeper) { p.hold = 1; p.think = rnd(1.8, 1.1); p.dive = 0; } if (p.side === this.team) this.select(p); else if (dist(this.me, p) > 18 && !(this.swT > 0)) this.select(this.closest()); if (p.mine && !this.auto) p.think = p.keeper ? 7 : 9; }
   moveBall(dt) {
     const b = this.ball, o = b.owner, px = b.x, pz = b.z, py = b.y;
     if (o) {
@@ -169,9 +196,9 @@ export class Field {
         for (const p of this.players) { if (p.cd || p.down > 0 || p.slide > 0) continue; const d = dist(p, b), own = p.keeper && p.x * -p.s > X - 16.5 && Math.abs(p.z) < 20, reach = own ? (p.dive > 0 ? .92 : .72) : .85; if (d < reach && b.y < (own ? 2.35 : 1.85) && d < bd) { best = p; bd = d; } }
         if (best) {
           const sp = Math.hypot(b.vx, b.vz), own = best.keeper;
-          if (own && sp > 17 && Math.random() < .6) { b.vx *= -.25; b.vz = (Math.sign(b.z - best.z) || 1) * rnd(9, 4); b.vy = rnd(4, 1); best.cd = .6; b.last = best; b.side = best.side; sound.kick(.5); this.say(`${best.name} отбивает удар`); }
-          else if (!own && sp > 21) { b.vx *= rnd(.35, -.2); b.vz = b.vz * .3 + rnd(3, -3); b.vy = rnd(3.5, .5); best.cd = .35; b.last = best; b.side = best.side; b.target = null; }
-          else { if (own && b.shooter && b.shooter.side !== best.side) this.say(`${best.name} ловит мяч`); this.take(best); }
+          if (own && sp > 17 && Math.random() < .6) { b.vx *= -.25; b.vz = (Math.sign(b.z - best.z) || 1) * rnd(9, 4); b.vy = rnd(4, 1); best.cd = .6; b.last = best; b.side = best.side; sound.kick(.5); this.tell('save', best); }
+          else if (!own && sp > 21) { b.vx *= rnd(.35, -.2); b.vz = b.vz * .3 + rnd(3, -3); b.vy = rnd(3.5, .5); best.cd = .35; if (b.shooter) this.tell('block', best); b.last = best; b.side = best.side; b.target = null; }
+          else this.take(best);
         }
       }
     }
@@ -180,7 +207,7 @@ export class Field {
   }
   frame(px, py, pz) { // штанги, перекладина и сетка
     const b = this.ball, s = Math.sign(b.x), g = X, a = Math.abs(b.x), was = Math.abs(px);
-    if (was <= g && a > g && Math.sign(px) === s) { const post = Math.abs(Math.abs(b.z) - GZ) < .16 && b.y < GH + .1, bar = Math.abs(b.y - GH) < .16 && Math.abs(b.z) < GZ + .1; if (post || bar) { b.x = s * (g - .02); b.vx *= -.55; if (post) b.vz += rnd(3, -3); else b.vy = -Math.abs(b.vy) * .5; sound.kick(1); this.say(post ? 'Штанга!' : 'Перекладина!'); return; } }
+    if (was <= g && a > g && Math.sign(px) === s) { const post = Math.abs(Math.abs(b.z) - GZ) < .16 && b.y < GH + .1, bar = Math.abs(b.y - GH) < .16 && Math.abs(b.z) < GZ + .1; if (post || bar) { b.x = s * (g - .02); b.vx *= -.55; if (post) b.vz += rnd(3, -3); else b.vy = -Math.abs(b.vy) * .5; sound.kick(1); this.tell(post ? 'post' : 'bar'); return; } }
     if (a > g && a < g + 2.1) { if (Math.abs(pz) < GZ && py < GH) { if (a > g + 1.8) { b.x = s * (g + 1.8); b.vx *= -.08; b.vz *= .3; } if (Math.abs(b.z) > GZ - .12) { b.z = Math.sign(b.z) * (GZ - .12); b.vz *= -.1; } if (b.y > GH - .15) { b.y = GH - .15; b.vy = 0; } } else if (Math.abs(b.z) < GZ && b.y < GH) { b.vx *= .2; b.vz *= -.2; b.z = pz; b.y = Math.max(py, R); } }
   }
 
@@ -227,7 +254,7 @@ export class Field {
   sliding(p, dt) {
     p.slide -= dt; p.v = Math.max(1, p.v - 6.5 * dt); this.step(p, dt); const b = this.ball, sx = Math.sin(p.a), cz = Math.cos(p.a);
     if (p.slide > .15 && this.phase === 'play' && !b.owner?.fixed && !b.owner?.hold) {
-      if (!p.won && b.y < .7 && Math.hypot(b.x - p.x - sx * .8, b.z - p.z - cz * .8) < .62) { p.won = true; if (b.owner) { b.owner.cd = .8; } this.kick(p, sx * 6 + rnd(1.5, -1.5), .8, cz * 6 + rnd(1.5, -1.5)); p.kickT = 0; p.cd = .1; }
+      if (!p.won && b.y < .7 && Math.hypot(b.x - p.x - sx * .8, b.z - p.z - cz * .8) < .62) { p.won = true; this.tell('tackle', p); if (b.owner) { b.owner.cd = .8; } this.kick(p, sx * 6 + rnd(1.5, -1.5), .8, cz * 6 + rnd(1.5, -1.5)); p.kickT = 0; p.cd = .1; }
       for (const o of this.players) if (o !== p && o.down <= 0 && o.side !== p.side && Math.hypot(o.x - p.x - sx * .5, o.z - p.z - cz * .5) < .52) { o.down = 1.5; o.slide = 0; if (b.owner === o) { b.owner = null; } if (!p.won) { this.foul(p, o); break; } }
     }
     if (p.slide <= 0) { p.slide = 0; p.cd = .55; p.v = .5; p.think = .4; }
@@ -264,7 +291,8 @@ export class Field {
     const b = this.ball, s = p.s, live = this.phase === 'play';
     if (p.keeper) return this.keeper(p, dt);
     if (b.owner === p) return this.carry(p, dt);
-    if (p.cheer && this.phase === 'dead') { const w = b.last?.side === p.side ? b.last : p; return this.go(p, w.x + (p.i % 4 - 1.5) * 1.2, w.z + (p.i % 3 - 1) * 1.3, 6, dt); }
+    if (p.cheer && this.phase === 'dead') { const st = this.star, r = p.keeper ? 9 : 2.9 + (p.i % 2) * 1.1, a = (p.i - 5.5) * .27; return st ? this.go(p, st.x + Math.sin(a) * r, st.z - Math.cos(a) * r, 5.6, dt, st) : this.go(p, p.x, p.z, 2, dt); }
+    if (this.star && this.phase === 'dead') return this.go(p, p.home.x, p.home.z * .8, 2.6, dt); // соперники бредут к центру
     const n = this.spot, wait = this.phase === 'walk' || b.owner?.fixed; let x, z, sp = 5, soft = false;
     const c = this.chase[p.side];
     if (live && !wait && c?.p === p && !(b.owner?.hold)) { x = c.at.x; z = c.at.z; sp = p.pace; if (b.owner && dist(p, b.owner) < 2.1 && b.owner.v > 3 && !(b.x * -s > X - 17 && Math.abs(b.z) < 20) && Math.random() < .13 * dt * 3 && !p.cd) return this.startSlide(p, Math.atan2(b.x + b.vx * .2 - p.x, b.z + b.vz * .2 - p.z)); }
@@ -320,16 +348,17 @@ export class Field {
 
   // ---------- картинка ----------
   draw(dt) {
-    const fp = this.cam === 3 && this.phase !== 'intro', o = this.ball.owner;
+    const fp = this.cam === 3 && this.phase !== 'intro' && !this.starCam, o = this.ball.owner;
     for (const p of this.players) {
       const m = p.model; m.root.position.set(p.x, 0, p.z); m.root.rotation.y = p.a; m.animate(dt, p.slide > 0 || p.down > 0 ? 0 : p.v, p.lean, p.brake);
       if (p.slide > 0) m.pose('slide', 0, Math.min(1, (.8 - p.slide) * 9, p.slide * 7 + .2)); else if (p.down > 0) m.pose('fall', 0, Math.min(1, (1.5 - p.down) * 5, p.down * 2.5));
       else if (p.dive > 0) { m.pose('dive', 1 - p.dive / .75, Math.min(1, (.75 - p.dive) * 9, p.dive * 5), this.diveSide(p)); }
-      else if (p.kickT > 0) m.pose('kick', 1 - p.kickT / .36, Math.min(1, p.kickT * 12)); else if (o === p && p.hold) m.pose('hold'); else if (o === p && p.fixed === 'throw') m.pose('throw'); else if (p.cheer && this.phase === 'dead') m.pose('cheer');
-      const posed = p.slide > 0 || p.down > 0 || p.dive > 0 || p.cheer || (o === p && (p.hold || p.fixed)); p.poseT = posed ? .35 : Math.max(0, (p.poseT || 0) - dt); m.settle(dt, p.kickT > 0 ? 26 : p.poseT ? 13 : 26);
-      if (p.tag) { const d = dist(p, this.me); const show = p !== this.me && this.phase !== 'intro' && (d < (this.cam > 1 ? 16 : 9) || p === o || p === this.aim) && !(fp && d < 1.4), mt = p.tag.material; mt.opacity += ((show ? .92 : 0) - mt.opacity) * Math.min(1, dt * 6); p.tag.visible = mt.opacity > .03; const k = this.cam > 1 ? clamp(d / 11, .25, 1.1) : 1.25; p.tag.scale.set(2.3 * k, .4 * k, 1); p.tag.position.set(p.x, (1.9 + .22 * k) * m.root.scale.x, p.z); }
+      else if (p.kickT > 0) m.pose('kick', 1 - p.kickT / .36, Math.min(1, p.kickT * 12)); else if (o === p && p.hold) m.pose('hold'); else if (o === p && p.fixed === 'throw') m.pose('throw'); else if (this.star?.p === p && this.star.on && this.phase !== 'play') { const q = applyCheer(m, this.star.id, this.star.t - this.star.t0), sn = Math.sin(p.a), cs = Math.cos(p.a); m.root.position.x += q.dx * cs + q.dz * sn; m.root.position.z += q.dz * cs - q.dx * sn; }
+      else if (p.cheer && this.phase === 'dead' && p.v < 2.5) m.pose('cheer');
+      const posed = p.slide > 0 || p.down > 0 || p.dive > 0 || p.cheer || (o === p && (p.hold || p.fixed)); p.poseT = posed ? .35 : Math.max(0, (p.poseT || 0) - dt); m.settle(dt, this.star?.p === p ? 17 : p.kickT > 0 ? 26 : p.poseT ? 13 : 26);
+      if (p.tag) { const d = dist(p, this.me); const show = !this.star && p !== this.me && this.phase !== 'intro' && (d < (this.cam > 1 ? 16 : 9) || p === o || p === this.aim) && !(fp && d < 1.4), mt = p.tag.material; mt.opacity += ((show ? .92 : 0) - mt.opacity) * Math.min(1, dt * 6); p.tag.visible = mt.opacity > .03; const k = this.cam > 1 ? clamp(d / 11, .25, 1.1) : 1.25; p.tag.scale.set(2.3 * k, .4 * k, 1); p.tag.position.set(p.x, (1.9 + .22 * k) * m.root.scale.x, p.z); }
     }
-    const m = this.me; m.model.hideHead(fp && !this.from); const vis = this.phase !== 'intro' && !fp; this.marker.visible = this.ring.visible = vis; this.marker.position.set(m.x, 2.12 * m.model.root.scale.x, m.z); this.ring.position.x = m.x; this.ring.position.z = m.z;
+    const m = this.me; m.model.hideHead(fp && !this.from); const vis = this.phase !== 'intro' && !fp; this.marker.visible = this.ring.visible = vis && !this.star; this.marker.position.set(m.x, 2.12 * m.model.root.scale.x, m.z); this.ring.position.x = m.x; this.ring.position.z = m.z;
     const q = o === m && !m.hold && this.phase === 'play' ? this.aim : null, ar = this.aimRing; ar.material.opacity += ((q ? .8 : 0) - ar.material.opacity) * Math.min(1, dt * 10); if (q) { ar.position.x = q.x; ar.position.z = q.z; } ar.visible = ar.material.opacity > .02;
     this.shade(this.cam > 1 ? m.x : this.fo.x, this.cam > 1 ? m.z : this.fo.z - 3);
   }
@@ -340,12 +369,15 @@ export class Field {
   }
   diveSide(p) { return p.diveS * -Math.sin(p.a) > 0 ? 1 : -1; } // +1 — в сторону левой руки модели (локальная +X)
   follow(dt) {
-    const m = this.me, b = this.ball, c = this.camera, asp = c.aspect, port = asp < 1 ? 1.35 : 1, f = this.fo; let P, T, fov; const intro = this.phase === 'intro', cam = intro ? -1 : this.cam;
-    if (cam > 1 && this.lookT <= 0) { // камера мягко доворачивает за бегом, а у стоящего игрока смотрит на мяч
+    const m = this.me, b = this.ball, c = this.camera, asp = c.aspect, port = asp < 1 ? 1.35 : 1, f = this.fo; let P, T, fov; const intro = this.phase === 'intro', st = this.star, cam = intro ? -1 : st ? 9 : this.cam; this.starCam = !!st;
+    if (cam === 9) { // камера смотрит на автора гола
+      const s = st.p, near = st.on; damp(f, 'x', s.x, .4, dt); damp(f, 'z', s.z, .4, dt); damp(f, 'zoom', near ? 1 : 1.5, .7, dt); T = new THREE.Vector3(f.x, 1, f.z); P = new THREE.Vector3(f.x + 1.6, 1.1 + 1 * f.zoom, f.z + 6.6 * f.zoom); fov = 36;
+    }
+    if (cam > 1 && cam < 4 && this.lookT <= 0) { // камера мягко доворачивает за бегом, а у стоящего игрока смотрит на мяч
       const still = m.v < .6 && !m.fixed, far = dist(m, b) > 1.5, to = m.fixed || !still ? m.a : far ? Math.atan2(b.x - m.x, b.z - m.z) : this.yaw, back = Math.abs(ang(to - this.yaw)) > 2.4 && !still; damp(this, 'yaw', to, back ? 1.6 : still ? .8 : .55, dt, true); damp(this, 'pitch', b.owner === m && cam === 3 ? -.46 : -.1, .6, dt);
     }
     const y = this.yaw, sy = Math.sin(y), cy = Math.cos(y);
-    if (cam === -1) {
+    if (cam === 9) { /* уже задано выше */ } else if (cam === -1) {
       const e = Math.min(1, (8 - this.intro) / 8); damp(f, 'x', 0, .8, dt); damp(f, 'z', Math.max(m.z, -Z - 6.5), .9, dt); T = new THREE.Vector3(f.x, 1.3, f.z); P = new THREE.Vector3(5.5 - e * 2, 1.9 + e, f.z + 8.5); fov = 40;
     } else if (cam === 3) {
       const low = m.slide > 0 || m.down > 0 ? .6 : 1.68 * m.model.root.scale.x, cp = Math.cos(this.pitch); this.eyeY ??= low; damp(this, 'eyeY', low, .18, dt);
@@ -359,7 +391,7 @@ export class Field {
     }
     c.position.copy(P); c.lookAt(T); fov *= port; const r = this.from;
     if (r) { r.t -= dt; const k = 1 - clamp(r.t / r.T, 0, 1), e = k * k * (3 - 2 * k), q = c.quaternion.clone(); c.position.lerpVectors(r.p, P, e); c.quaternion.slerpQuaternions(r.q, q, e); fov = r.f + (fov - r.f) * e; if (r.t <= 0) this.from = null; }
-    const near = cam > 1 ? .08 : 1; if (Math.abs(c.fov - fov) > .001 || c.near !== near) { c.fov = fov; c.near = near; c.updateProjectionMatrix(); } // дальняя ближняя плоскость убирает мерцание разметки
+    const near = cam > 1 ? .08 : 1; c.updateMatrixWorld(); if (Math.abs(c.fov - fov) > .001 || c.near !== near) { c.fov = fov; c.near = near; c.updateProjectionMatrix(); } // дальняя ближняя плоскость убирает мерцание разметки
   }
   dispose() { this.players.forEach(p => { p.model.dispose(); if (p.tag) { p.tag.removeFromParent(); p.tag.material.map.dispose(); p.tag.material.dispose(); } }); for (const m of [this.marker, this.bm, this.ring, this.aimRing]) { m.removeFromParent(); m.geometry.dispose(); } sound.stop(); }
 }

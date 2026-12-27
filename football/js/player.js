@@ -270,7 +270,7 @@ export class Footballer {
   // Сглаживание итоговой позы: ни один сустав не прыгает за кадр
   settle(dt, k) {
     const e = 1 - Math.exp(-dt * k), h = this.bones[0].position; this.prev ||= this.bones.map(b => b.rotation.toArray().slice(0, 3)); this.py ??= h.y;
-    this.bones.forEach((b, i) => { const q = this.prev[i], r = b.rotation; q[0] += (r.x - q[0]) * e; q[1] += (r.y - q[1]) * e; q[2] += (r.z - q[2]) * e; r.set(q[0], q[1], q[2]); }); h.y = this.py += (h.y - this.py) * e;
+    this.bones.forEach((b, i) => { const q = this.prev[i], r = b.rotation; if (!i) [r.x, r.y, r.z].forEach((v, k) => { q[k] += Math.round((v - q[k]) / 6.28318) * 6.28318; }); q[0] += (r.x - q[0]) * e; q[1] += (r.y - q[1]) * e; q[2] += (r.z - q[2]) * e; r.set(q[0], q[1], q[2]); }); h.y = this.py += (h.y - this.py) * e;
   }
   hideHead(v) { this.bones[3].scale.setScalar(v ? .001 : 1); }
   dispose() { this.root.removeFromParent(); for (const m of this.meshes) { m.geometry.dispose(); if (m.material !== bodyMat) { m.material.map.dispose(); m.material.dispose(); } } this.meshes[0].skeleton.dispose(); }
