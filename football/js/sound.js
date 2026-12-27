@@ -10,7 +10,7 @@ function load() {
 const loop = (n, rate, at, g) => { if (!buf[n]) return null; const s = ctx.createBufferSource(); s.buffer = buf[n]; s.loop = true; s.loopStart = .4; s.loopEnd = .4 + { bed: 14, buzz: 10 }[n]; s.playbackRate.value = rate; s.connect(g); s.start(0, at); return s; };
 const loadVoice = async k => clips[k] ||= await get('voice-' + k).catch(() => null);
 // Дикторы на выбор: файл каждого загружается, только когда его выбрали
-export const VOICES = { deep: 'глубокий', calm: 'спокойный', bright: 'звонкий' };
+export const VOICES = { deep: 'глубокий', calm: 'спокойный' };
 export function setVoice(k) { who = VOICES[k] ? k : 'deep'; if (ctx) loadVoice(who); }
 export const has = id => !!ALL[who][id];
 function ambience() { if (bed) return; bed = gain(0, stands); bed2 = gain(0, stands); buzz = gain(0, stands); loop('bed', 1, .5, bed); loop('bed', .91, 7, bed2); loop('buzz', 1, .5, buzz); mix(); }

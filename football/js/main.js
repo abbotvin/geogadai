@@ -6,6 +6,7 @@ import { invite, newSeason, rival, table, place, result, later, TEAMS, ROUNDS } 
 import * as input from './input.js';
 import * as sound from './sound.js';
 import * as cloud from './cloud.js';
+import { TOP } from './charts.js';
 import { CHEERS, applyCheer, cheerName } from './cheers.js';
 import { Commentator, MODES } from './commentary.js';
 import { ANGLES } from './replay.js';
@@ -68,7 +69,7 @@ function rebuild() { dirty = false; hero?.dispose(); hero = new Footballer(S.loo
 let screen = 'load', ask = '';
 function show(name) {
   screen = document.body.dataset.screen = name; input.setActive(name === 'match'); faceTo = 0;
-  if (name === 'create') drawPane(); if (name === 'menu') drawMenu(); if (name === 'cheer') { turn = .25; drawCheers(); } if (name === 'career') drawCareer(); if (name === 'letters') drawLetter(); ask = ''; if (name === 'players') drawPlayers();
+  if (name === 'create') drawPane(); if (name === 'menu') drawMenu(); if (name === 'cheer') { turn = .25; drawCheers(); } if (name === 'career') drawCareer(); if (name === 'letters') drawLetter(); ask = ''; if (name === 'players') drawPlayers(); if (name === 'charts') { drawCharts(); $('charts').scrollTop = 0; }
 }
 
 let last = 0, VW = 0, VH = 0, step = .016;
@@ -152,6 +153,11 @@ function drawPlayers() {
 }
 const SAVED = { wait: 'Загружаем сохранённые аккаунты…', on: 'Аккаунты сохраняются в твоём профиле Claude. Можно закрыть игру и вернуться с любого устройства.', local: 'Аккаунты сохраняются только в этом браузере.', error: 'Последние изменения пока не сохранились. Не закрывай игру, мы пробуем ещё раз.' };
 const drawSaved = () => { $('saved').textContent = SAVED[cloud.status]; }; cloud.watch(drawSaved);
+// ---------- чарты ----------
+function drawCharts() {
+  $('top').innerHTML = TOP.map((p, i) => `<li><img class="photo" src="charts/${i + 1}.jpg" alt="Фото: ${p.first} ${p.name}" width="${i ? 640 : 960}" height="${i ? 800 : 1080}"><div class="cap"><b class="place">${i + 1}</b><h2>${p.first} ${p.name}</h2><p class="land"><img src="flags/${p.country}.svg" alt=""> ${country(p.country)}</p><p>${p.pos}, рейтинг ${p.ovr}</p><p class="bio">${p.note}</p></div></li>`).join('');
+  const last = TOP[TOP.length - 1].ovr; $('topMe').textContent = S.ovr >= last ? `${full(S)}: рейтинг ${S.ovr}. Это уровень лучших в мире.` : `${full(S)}: рейтинг ${S.ovr}. До десятки не хватает ${last - S.ovr}.`;
+}
 // после удаления текущим становится другой готовый игрок или пустой черновик
 function reselect() { const a = done(acc).length ? acc : D.accounts.find(x => done(x).length); const keep = acc; if (!acc.players.includes(S)) { a ? select(a, done(a)[0]) : select(keep, draft(keep)); acc = keep; } }
 $('accName').oninput = e => { delete acc.auto; acc.name = e.target.value.trim() || 'Без названия'; save(); $('accounts').querySelector('[aria-pressed=true]').firstChild.textContent = acc.name + ' '; };
