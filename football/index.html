@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Путь к 123</title>
+<meta name="claude:search" content="Футбольная 3D-игра в стиле FIFA и EA FC на русском языке. Игрок создаёт футболиста: имя, внешность, страна. Дальше меню с карьерой, письмами и свободным матчем, приглашение на городской турнир Socker Dream и свободный бег по полю с ботами. Красный, белый и тёмно-синий.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:ital,wght@0,700;0,900;1,900&family=Sofia+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="load">
+<div class="ground" aria-hidden="true"></div>
+<canvas id="gl"></canvas>
+
+<section id="load" class="screen"><h1>Путь к 123</h1><p id="loadmsg">Загружаем игру…</p></section>
+
+<section id="create" class="screen">
+  <div class="stage" id="stageCreate"></div>
+  <form id="form" autocomplete="off">
+    <h1>Создай игрока</h1>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="pane" id="pane"></div>
+    <div class="foot"><p id="err" role="alert"></p><button class="go" id="createGo">Готово</button></div>
+  </form>
+</section>
+
+<section id="menu" class="screen">
+  <div class="stage" id="stageMenu"></div>
+  <div class="side">
+    <header><img id="mFlag" alt=""><div><h1 id="mName"></h1><p id="mCountry"></p></div></header>
+    <nav>
+      <button class="tile red" data-go="career"><b>Карьера</b><span id="tCareer"></span></button>
+      <button class="tile white" data-go="letters"><b>Письма</b><span id="tLetters"></span><i id="badge" hidden></i></button>
+      <button class="tile navy" data-go="free"><b>Свободный матч</b><span>Выбери форму и бегай по полю</span></button>
+    </nav>
+    <button class="link" id="edit">Изменить игрока</button>
+  </div>
+</section>
+
+<section id="career" class="screen sheet"><div class="inner">
+  <button class="back" data-go="menu">Меню</button><h1>Карьера</h1>
+  <div class="ranks">
+    <div class="rank"><h2>Игровой ранг</h2><p class="big"><b id="cRank"></b> из 10</p><div class="pips" id="pips"></div></div>
+    <div class="rank"><h2>Футбольный рейтинг</h2><p class="big"><b id="cOvr"></b> из 123</p><div class="bar"><i id="ovrBar"></i></div><p class="ends"><span>78</span><span>123</span></p></div>
+  </div>
+  <div class="stagecard" id="stagecard"></div>
+</div></section>
+
+<section id="letters" class="screen sheet"><div class="inner">
+  <button class="back" data-go="menu">Меню</button><h1>Письма</h1>
+  <article class="letter" id="letter"></article>
+</div></section>
+
+<section id="free" class="screen sheet"><div class="inner">
+  <button class="back" data-go="menu">Меню</button><h1>Свободный матч</h1><p>Пока без мяча и счёта: выбери форму и выходи на поле.</p>
+  <div class="teams"><button class="team red" data-free="red">Красные</button><button class="team blue" data-free="blue">Синие</button></div>
+</div></section>
+
+<section id="match" class="screen">
+  <div class="top"><div class="plate"><span class="b">Синие</span><span class="r">Красные</span></div><p id="mode"></p><button id="pauseBtn" aria-label="Пауза"><i></i><i></i></button></div>
+  <p id="intro">Команды выходят на поле<button id="skip">Пропустить</button></p>
+  <div class="me"><p><b id="hNum"></b> <span id="hName"></span></p><div class="stam"><i id="stam"></i></div><p id="speed"></p></div>
+  <canvas id="radar" width="420" height="272" aria-label="Радар"></canvas>
+  <p id="toast" role="status"></p>
+  <div id="pad"><div id="stick"><i></i></div><div class="btns"><button id="tCam">Камера</button><button id="tRun">Рывок</button></div></div>
+  <div id="pause" hidden><div>
+    <h1>Пауза</h1><button class="go" id="resume">Продолжить</button><button class="alt" id="camBtn"></button><button class="alt" id="quit">Выйти в меню</button>
+    <table><thead><tr><th>Действие</th><th>Клавиатура</th><th>Геймпад</th></tr></thead><tbody>
+    <tr><td>Бег</td><td>WASD или стрелки</td><td>Левый стик</td></tr><tr><td>Рывок</td><td>Shift или E</td><td>RT / R2</td></tr><tr><td>Шаг</td><td>C или левый Ctrl</td><td>LT / L2</td></tr><tr><td>Камера</td><td>V</td><td>View / Create</td></tr><tr><td>Пауза</td><td>Esc или P</td><td>Menu / Options</td></tr></tbody></table>
+  </div></div>
+</section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
