@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Путь к 123</title>
-<meta name="claude:search" content="Футбольная 3D-игра в стиле FIFA и EA FC на русском языке. Игрок создаёт футболиста: имя, внешность, страна. Дальше меню с карьерой, письмами и свободным матчем, приглашение на городской турнир Socker Dream и свободный бег по полю с ботами. Красный, белый и тёмно-синий.">
+<meta name="claude:search" content="Футбольная 3D-игра в стиле FIFA и EA FC на русском языке. Можно завести несколько аккаунтов и футболистов: имя, внешность, страна. Дальше меню с карьерой, письмами и свободным матчем, приглашение на городской турнир Socker Dream и свободный бег по полю с ботами. Красный, белый и тёмно-синий.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:ital,wght@0,700;0,900;1,900&family=Sofia+Sans:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -20,7 +20,7 @@
     <h1>Создай игрока</h1>
     <div class="tabs" role="tablist" id="tabs"></div>
     <div class="pane" id="pane"></div>
-    <div class="foot"><p id="err" role="alert"></p><button class="go" id="createGo">Готово</button></div>
+    <div class="foot"><button type="button" class="link" id="createBack" hidden>Отмена</button><p id="err" role="alert"></p><button class="go" id="createGo">Готово</button></div>
   </form>
 </section>
 
@@ -33,9 +33,16 @@
       <button class="tile white" data-go="letters"><b>Письма</b><span id="tLetters"></span><i id="badge" hidden></i></button>
       <button class="tile navy" data-go="free"><b>Свободный матч</b><span>Выбери форму и бегай по полю</span></button>
     </nav>
-    <button class="link" id="edit">Изменить игрока</button>
+    <div class="links"><button class="link" data-go="players">Аккаунты и игроки</button><button class="link" id="edit">Изменить игрока</button></div>
   </div>
 </section>
+
+<section id="players" class="screen sheet"><div class="inner">
+  <button class="back" id="playersBack" data-go="menu">Меню</button><h1>Кто играет?</h1>
+  <div class="opts" id="accounts"></div>
+  <div class="accrow"><div><label for="accName">Название аккаунта</label><input id="accName" type="text" maxlength="20"></div><div id="accDel"></div></div>
+  <div class="cards" id="cards"></div>
+</div></section>
 
 <section id="career" class="screen sheet"><div class="inner">
   <button class="back" data-go="menu">Меню</button><h1>Карьера</h1>

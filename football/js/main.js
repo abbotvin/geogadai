@@ -7,9 +7,19 @@ const $ = id => document.getElementById(id);
 const COUNTRIES = 'ru Россия,by Беларусь,kz Казахстан,ua Украина,uz Узбекистан,am Армения,az Азербайджан,ge Грузия,kg Киргизия,md Молдавия,tj Таджикистан,ar Аргентина,br Бразилия,pt Португалия,fr Франция,es Испания,gb Великобритания,de Германия,it Италия,nl Нидерланды,be Бельгия,hr Хорватия,rs Сербия,pl Польша,cz Чехия,sk Словакия,ch Швейцария,at Австрия,dk Дания,se Швеция,no Норвегия,fi Финляндия,is Исландия,ie Ирландия,tr Турция,gr Греция,ro Румыния,bg Болгария,hu Венгрия,ee Эстония,lv Латвия,lt Литва,uy Уругвай,co Колумбия,cl Чили,pe Перу,ec Эквадор,py Парагвай,mx Мексика,us США,ca Канада,jm Ямайка,jp Япония,kr Южная Корея,cn Китай,in Индия,il Израиль,ir Иран,sa Саудовская Аравия,qa Катар,ae ОАЭ,eg Египет,ma Марокко,dz Алжир,tn Тунис,sn Сенегал,ng Нигерия,gh Гана,cm Камерун,ci Кот-д’Ивуар,za ЮАР,au Австралия,nz Новая Зеландия'
   .split(',').map(s => [s.slice(0, 2), s.slice(3)]);
 
-const KEY = 'path123.v1', fresh = () => ({ created: false, name: '', number: 10, country: 'ru', look: { skin: 1, hair: 'short', hairColor: 1, beard: 'none', eyes: 0, boots: 0, height: 180, build: 1 }, rank: 1, ovr: 78, letterRead: false, team: null, forced: false, cam: 0 });
-let S = fresh(); try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) S = { ...S, ...d, look: { ...S.look, ...d.look } }; } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+// Сохранение: аккаунты, в каждом свои игроки со своей карьерой и письмами. S — текущий игрок.
+const KEY = 'path123.v2', OLD = 'path123.v1', uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const fresh = () => ({ id: uid(), created: false, name: '', number: 10, country: 'ru', look: { skin: 1, hair: 'short', hairColor: 1, beard: 'none', eyes: 0, boots: 0, height: 180, build: 1 }, rank: 1, ovr: 78, letterRead: false, team: null, forced: false, cam: 0 });
+const fill = d => { const f = fresh(); return { ...f, ...d, look: { ...f.look, ...d.look } }; };
+const newAccount = (n, players = []) => ({ id: uid(), name: `Аккаунт ${n}`, players });
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+let D = load(KEY), S, acc, dirty = true;
+if (D?.accounts?.length) D.accounts.forEach(a => a.players = a.players.map(fill));
+else { const old = load(OLD), a = newAccount(1, old ? [fill(old)] : []); D = { accounts: [a], acc: a.id, player: a.players[0]?.id }; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {} };
+const done = a => a.players.filter(p => p.created), anyDone = () => D.accounts.some(a => done(a).length);
+function select(a, p) { acc = a; S = p; D.acc = a.id; D.player = p.id; dirty = true; save(); }
+function draft(a) { let p = a.players.find(x => !x.created); if (!p) a.players.push(p = fresh()); return p; } // незаконченный игрок в аккаунте один
 const teamName = t => t === 'red' ? 'красные' : 'синие';
 
 // ---------- 3D ----------
@@ -21,13 +31,13 @@ studio.add(new THREE.HemisphereLight('#e8eeff', '#38406a', 1.7));
 const key = new THREE.DirectionalLight('#fff4e6', 2.9); key.position.set(-2.2, 3.6, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 3, bottom: -2.4 }); key.shadow.bias = -.0005; key.shadow.normalBias = .008;
 const rim = new THREE.DirectionalLight('#ff8b98', 2); rim.position.set(3, 2.4, -3); studio.add(key, rim);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), new THREE.ShadowMaterial({ opacity: .4 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; studio.add(floor);
-let hero, turn = .35, face = 0, faceTo = 0, dirty = true, field = null;
+let hero, turn = .35, face = 0, faceTo = 0, field = null;
 function rebuild() { dirty = false; hero?.dispose(); hero = new Footballer(S.look, KITS[S.team || 'neutral'], { name: S.name || 'Игрок', number: S.number, hi: true }); studio.add(hero.root); }
 
-let screen = 'load';
+let screen = 'load', ask = '';
 function show(name) {
   screen = document.body.dataset.screen = name; input.setActive(name === 'match'); faceTo = 0;
-  if (name === 'create') drawPane(); if (name === 'menu') drawMenu(); if (name === 'career') drawCareer(); if (name === 'letters') drawLetter();
+  if (name === 'create') drawPane(); if (name === 'menu') drawMenu(); if (name === 'career') drawCareer(); if (name === 'letters') drawLetter(); ask = ''; if (name === 'players') drawPlayers();
 }
 
 let last = 0, VW = 0, VH = 0;
@@ -61,7 +71,7 @@ const PANES = [
 ];
 function drawFlags() { const q = ($('q')?.value || '').trim().toLowerCase(); $('flags').innerHTML = COUNTRIES.filter(c => c[1].toLowerCase().includes(q)).map(([c, n]) => `<button type="button" data-c="${c}" aria-pressed="${S.country === c}"><img src="flags/${c}.svg" alt="" loading="lazy">${n}</button>`).join('') || '<p>Такой страны нет в списке.</p>'; }
 function drawPane() {
-  $('pane').innerHTML = PANES[tab](); $('createGo').textContent = tab < 4 && !S.created ? 'Дальше' : 'Готово'; $('err').textContent = '';
+  $('createBack').hidden = S.created || !anyDone(); $('pane').innerHTML = PANES[tab](); $('createGo').textContent = tab < 4 && !S.created ? 'Дальше' : 'Готово'; $('err').textContent = '';
   document.querySelectorAll('[data-tab]').forEach((b, i) => b.setAttribute('aria-selected', i === tab)); faceTo = tab === 1 || tab === 2 ? 1 : 0;
   if (tab === 0) { $('name').value = S.name; $('number').value = S.number; turn = Math.PI + .3; } else turn = .35; if (tab === 4) drawFlags();
 }
@@ -83,9 +93,35 @@ $('form').onsubmit = e => {
   S.created = true; save(); turn = .35; show('menu');
 };
 
+// ---------- аккаунты и игроки ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), country = c => COUNTRIES.find(x => x[0] === c)?.[1] || '';
+const sure = (key, text, data) => ask === key ? `<div class="sure"><p>${text}</p><button class="del" ${data}>Удалить</button><button class="keep" data-ask="">Оставить</button></div>` : '';
+function drawPlayers() {
+  $('playersBack').hidden = !S.created; $('accName').value = acc.name;
+  $('accounts').innerHTML = D.accounts.map(a => `<button data-acc="${a.id}" aria-pressed="${a === acc}">${esc(a.name)} <small>${done(a).length}</small></button>`).join('') + '<button data-newacc class="plus">Новый аккаунт</button>';
+  $('cards').innerHTML = done(acc).map(p => `<article class="card"><button class="pick" data-pick="${p.id}"><span class="num ${p.team || ''}">${p.number}</span><span class="who"><b>${esc(p.name)}</b><span><img src="flags/${p.country}.svg" alt=""> ${country(p.country)}</span><span>Ранг ${p.rank}, рейтинг ${p.ovr}</span></span></button>${sure(p.id, 'Удалить игрока и его карьеру?', `data-delp="${p.id}"`) || `<button class="link" data-ask="${p.id}" aria-label="Удалить игрока ${esc(p.name)}">Удалить</button>`}</article>`).join('') + `<button class="card new" data-newp>Новый игрок</button>`;
+  $('accDel').innerHTML = D.accounts.length < 2 ? '' : sure('acc', 'Удалить аккаунт и всех его игроков?', 'data-dela') || '<button class="link" data-ask="acc">Удалить аккаунт</button>';
+}
+// после удаления текущим становится другой готовый игрок или пустой черновик
+function reselect() { const a = done(acc).length ? acc : D.accounts.find(x => done(x).length); const keep = acc; if (!acc.players.includes(S)) { a ? select(a, done(a)[0]) : select(keep, draft(keep)); acc = keep; } }
+$('accName').oninput = e => { acc.name = e.target.value.trim() || 'Без названия'; save(); $('accounts').querySelector('[aria-pressed=true]').firstChild.textContent = acc.name + ' '; };
+$('createBack').onclick = () => { acc.players = acc.players.filter(p => p !== S); reselect(); save(); show('players'); };
+$('players').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('go' in d) return;
+  if (d.pick) { select(acc, acc.players.find(p => p.id === d.pick)); turn = .35; show('menu'); return; }
+  if ('newp' in d) { select(acc, draft(acc)); tab = 0; show('create'); return; }
+  if (d.acc) { acc = D.accounts.find(a => a.id === d.acc); ask = ''; }
+  if ('newacc' in d) { let n = D.accounts.length + 1; while (D.accounts.some(a => a.name === `Аккаунт ${n}`)) n++; D.accounts.push(acc = newAccount(n)); ask = ''; }
+  if ('ask' in d) ask = d.ask;
+  if (d.delp) { acc.players = acc.players.filter(p => p.id !== d.delp); reselect(); ask = ''; }
+  if ('dela' in d) { const gone = acc; D.accounts = D.accounts.filter(a => a !== gone); acc = D.accounts[0]; if (gone.players.includes(S)) reselect(); ask = ''; }
+  save(); drawPlayers();
+};
+
 // ---------- меню, карьера, письма ----------
 function drawMenu() {
-  $('mName').textContent = S.name; $('mCountry').textContent = `${COUNTRIES.find(c => c[0] === S.country)[1]}, номер ${S.number}`; $('mFlag').src = `flags/${S.country}.svg`;
+  acc = D.accounts.find(a => a.players.includes(S)); $('mName').textContent = S.name; $('mCountry').textContent = `${country(S.country)}, номер ${S.number}. ${acc.name}`; $('mFlag').src = `flags/${S.country}.svg`;
   $('tCareer').textContent = `Ранг ${S.rank} из 10, рейтинг ${S.ovr}`; $('tLetters').textContent = S.team ? 'Новых писем нет' : S.letterRead ? 'Турнир ждёт ответа' : 'Новое письмо от Socker Dream'; $('badge').hidden = !!S.team; $('badge').textContent = 1;
 }
 function drawCareer() {
@@ -136,5 +172,6 @@ st.onpointerdown = e => { st.setPointerCapture(e.pointerId); mv(e); }; st.onpoin
 document.addEventListener('visibilitychange', () => { if (document.hidden && field) setPause(true); });
 
 try { await Promise.race([document.fonts.load('900 40px "Sofia Sans Extra Condensed"', 'Ая1'), new Promise(r => setTimeout(r, 2500))]); } catch {}
-show(S.created ? 'menu' : 'create'); requestAnimationFrame(frame);
-window.game = { get field() { return field; }, state: S };
+{ const a = D.accounts.find(x => x.id === D.acc) || D.accounts[0], p = a.players.find(x => x.id === D.player); select(a, p || done(a)[0] || draft(a)); }
+show(!S.created ? 'create' : D.accounts.reduce((n, a) => n + done(a).length, 0) > 1 ? 'players' : 'menu'); requestAnimationFrame(frame);
+window.game = { get field() { return field; }, get state() { return S; }, get data() { return D; } };
