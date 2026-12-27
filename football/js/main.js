@@ -7,6 +7,8 @@ import * as input from './input.js';
 import * as sound from './sound.js';
 import * as cloud from './cloud.js';
 import { TOP } from './charts.js';
+import { advance, parts, passed, wins, DAY_SECONDS, MATCH_DAYS } from './calendar.js';
+import { lightFromSky, studioLight } from './materials.js';
 import { CHEERS, applyCheer, cheerName } from './cheers.js';
 import { Commentator, MODES } from './commentary.js';
 import { ANGLES } from './replay.js';
@@ -59,10 +61,10 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alp
 const coarse = matchMedia('(pointer:coarse)').matches; if (coarse) document.body.classList.add('touch');
 renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
 const studio = new THREE.Scene(), eye = new THREE.PerspectiveCamera(26, 1, .1, 50);
-studio.add(new THREE.HemisphereLight('#e8eeff', '#38406a', 1.7));
+studio.add(new THREE.HemisphereLight('#e8eeff', '#38406a', .75));
 const key = new THREE.DirectionalLight('#fff4e6', 2.9); key.position.set(-2.2, 3.6, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 3, bottom: -2.4 }); key.shadow.bias = -.0005; key.shadow.normalBias = .008;
 const rim = new THREE.DirectionalLight('#ff8b98', 2); rim.position.set(3, 2.4, -3); studio.add(key, rim);
-const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), new THREE.ShadowMaterial({ opacity: .4 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; studio.add(floor);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), new THREE.ShadowMaterial({ opacity: .4 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; studio.add(floor); lightFromSky(renderer, studio, studioLight());
 let hero, turn = .35, face = 0, faceTo = 0, field = null;
 function rebuild() { dirty = false; hero?.dispose(); hero = new Footballer(S.look, KITS[S.team || 'neutral'], { name: S.name || 'Игрок', number: S.number, hi: true }); studio.add(hero.root); }
 
@@ -83,6 +85,7 @@ function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; step += (Math.min(.05, raw) - step) * (raw > .05 ? 1 : .35); const dt = step; // ровный шаг времени
   if (innerWidth !== VW || innerHeight !== VH) { VW = innerWidth; VH = innerHeight; renderer.setSize(VW, VH, false); }
   if (screen === 'match' && field) {
+    if (!field.scene.environment) lightFromSky(renderer, field.scene, field.env);
     adapt(raw); field.camera.aspect = VW / VH; field.camera.updateProjectionMatrix(); field.update(dt); if (!field) return;
     renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.5; renderer.setViewport(0, 0, VW, VH); renderer.render(field.scene, field.camera);
   } else if (screen === 'create' || screen === 'menu' || screen === 'cheer') {
@@ -155,7 +158,7 @@ const SAVED = { wait: 'Загружаем сохранённые аккаунт�
 const drawSaved = () => { $('saved').textContent = SAVED[cloud.status]; }; cloud.watch(drawSaved);
 // ---------- чарты ----------
 function drawCharts() {
-  $('top').innerHTML = TOP.map((p, i) => `<li><img class="photo" src="charts/${i + 1}.jpg" alt="Фото: ${p.first} ${p.name}" width="${i ? 640 : 960}" height="${i ? 800 : 1080}"><div class="cap"><b class="place">${i + 1}</b><h2>${p.first} ${p.name}</h2><p class="land"><img src="flags/${p.country}.svg" alt=""> ${country(p.country)}</p><p>${p.pos}, рейтинг ${p.ovr}</p><p class="bio">${p.note}</p></div></li>`).join('');
+  $('top').innerHTML = TOP.map((p, i) => `<li><img class="photo" src="charts/${i + 1}.jpg" alt="Фото: ${p.first} ${p.name}" width="${i ? 640 : 960}" height="${i ? 800 : 1080}"><div class="cap"><b class="place">${i + 1}</b><h2>${p.first} ${p.name}</h2><p class="land"><img src="flags/${p.country}.svg" alt=""> ${country(p.country)}</p><p>${p.pos}, рейтинг ${p.ovr}</p>${wins(S, i) ? `<p class="won">«Золотой мяч»: ${wins(S, i)}</p>` : ''}<p class="bio">${p.note}</p></div></li>`).join('');
   const last = TOP[TOP.length - 1].ovr; $('topMe').textContent = S.ovr >= last ? `${full(S)}: рейтинг ${S.ovr}. Это уровень лучших в мире.` : `${full(S)}: рейтинг ${S.ovr}. До десятки не хватает ${last - S.ovr}.`;
 }
 // после удаления текущим становится другой готовый игрок или пустой черновик
@@ -181,6 +184,7 @@ const L = () => S.club?.in && S.league, C = () => S.club, cName = i => clubName(
 function inbox() {
   const out = letters().map(id => ({ id, name: `Турнир ${CUPS[id].name}`, wait: !S.cups[id].team, rec: S.cups[id] })), l = L();
   if (here(C())) out.unshift({ id: 'club', name: cName(C().i), wait: !C().in, rec: C() });
+  if (S.gold) out[S.gold.read ? 'push' : 'unshift']({ id: 'gold', name: '«Золотой мяч»', wait: !S.gold.read, rec: S.gold });
   if (l && here(l) && !l.done) out.unshift({ id: 'league', name: `Срочно: ${leagueName(C().c)}`, wait: true, rec: l });
   return out;
 }
@@ -188,7 +192,7 @@ const pendingMail = () => inbox().filter(m => m.wait), unread = () => pendingMai
 const clock = at => { const s = Math.max(0, Math.ceil((at - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, timer = at => `<strong data-at="${at}">${clock(at)}</strong>`;
 function drawMenu() {
   acc = D.accounts.find(a => a.players.includes(S)); $('mName').textContent = full(S); $('mCountry').textContent = `${country(S.country)}, номер ${S.number}. ${C()?.in ? cName(C().i) : acc.name}`; $('mFlag').src = `flags/${S.country}.svg`;
-  const m = pendingMail()[0]; $('tCheer').textContent = cheerName(S.cheer); $('tCareer').textContent = `Ранг ${S.rank} из 10, рейтинг ${S.ovr}`; $('tLetters').textContent = m ? `${m.rec.read ? 'Ждёт ответа' : 'Новое письмо'}: ${m.name}` : 'Новых писем нет'; $('badge').hidden = !m; $('badge').textContent = unread();
+  const m = pendingMail()[0]; $('tCheer').textContent = cheerName(S.cheer); $('tCareer').textContent = `Ранг ${S.rank} из 10, рейтинг ${S.ovr}`; $('tLetters').textContent = m ? `${m.rec.read ? 'Ждёт ответа' : 'Новое письмо'}: ${m.name}` : 'Новых писем нет'; $('badge').hidden = !m; $('badge').textContent = unread(); drawDate();
 }
 function leagueCard() {
   const c = C(), l = L(), last = l.log.at(-1), rows = table(l), go = here(l);
@@ -216,23 +220,30 @@ function leagueLetter() {
   const c = C(), l = L(), n = cName(c.i), op = cName(rival(l)), lg = leagueName(c.c);
   return `<article class="letter urgent"><p class="tagline">Срочно</p><h2>${l.round ? `Тур ${l.round + 1}: нужна твоя помощь` : `${lg} начинается`}</h2><p class="meta">От: ${n}</p><p>${esc(S.first || S.name)}, ${l.round ? `впереди матч тура ${l.round + 1} из ${ROUNDS}` : `${l.prev ? `прошлый сезон мы закончили, место ${l.prev}. Впереди сезон ${l.season}` : `просим тебя стать участником Лиги ${land(c.c).of}`}. Первый матч уже сейчас`}: <strong>${n} — ${op}</strong>. Выходи на поле!</p><button class="go" data-league="play">Играть матч</button><button class="link" data-league="later">Не сейчас</button></article>`;
 }
+function goldLetter() {
+  const g = S.gold.log.at(-1), [w] = g.top, p = TOP[w[0]], old = S.gold.log.slice(0, -1).reverse();
+  return `<article class="letter gold"><h2>«Золотой мяч» ${g.y}</h2><p class="meta">От: оргкомитет премии, 30 октября ${g.y} года</p><img class="photo" src="charts/${w[0] + 1}.jpg" alt="Фото: ${p.first} ${p.name}"><p class="winner">${p.first} ${p.name}</p><p class="land"><img src="flags/${p.country}.svg" alt=""> ${country(p.country)}</p>
+    <p>${esc(S.first || S.name)}, журналисты всего мира выбрали лучшего футболиста года. Победитель: <strong>${p.first} ${p.name}</strong>${wins(S, w[0]) > 1 ? `, это его награда номер ${wins(S, w[0])}` : ''}.</p><ol>${g.top.map(([i, v]) => `<li>${TOP[i].first} ${TOP[i].name} <b>${v}</b></li>`).join('')}</ol>${old.length ? `<p class="meta">Прошлые победители: ${old.map(o => `${o.y}, ${TOP[o.top[0][0]].name}`).join('; ')}.</p>` : ''}<button class="link" data-go="charts">Открыть чарты</button></article>`;
+}
+function drawDate() { const n = S.day || 0, q = parts(n); $('dD').textContent = q.d; $('dM').textContent = q.m; $('dY').textContent = q.y; $('dAll').textContent = `В карьере: ${passed(n)}`; }
 function drawLetter() {
-  inbox().forEach(m => m.rec.read = true); save();
+  const mail = inbox(); mail.forEach(m => m.rec.read = true); save(); // порядок до прочтения: свежее сверху
   const cup = id => { const c = S.cups[id], n = CUPS[id].name; return `<article class="letter"><h2>Приглашение на ${n}</h2><p class="meta">От: оргкомитет турнира ${n}</p><p>Здравствуй, ${esc(full(S))}!</p><p>${CUPS[id].text}</p>` +
     (!c.team ? `<div class="teams"><button class="team red" data-join="red" data-cup="${id}">За красных</button><button class="team blue" data-join="blue" data-cup="${id}">За синих</button></div><button class="link" data-join="no" data-cup="${id}">Отказаться</button>`
       : `<div class="answer">${c.forced ? 'Ответ был «нет», но игра согласилась за тебя.' : 'Приглашение принято.'} Твоя команда: <strong>${teamName(c.team)}</strong>.${c.res ? ` ${c.res === 'win' ? 'Победа' : 'Поражение'}, ${c.score}.` : ''}</div>${id === current() && !c.res ? '<button class="go" data-play>Играть матч</button>' : ''}`) + '</article>'; };
-  $('letterList').innerHTML = inbox().map(m => m.id === 'club' ? clubLetter() : m.id === 'league' ? leagueLetter() : cup(m.id)).join('');
+  $('letterList').innerHTML = mail.map(m => m.id === 'club' ? clubLetter() : m.id === 'league' ? leagueLetter() : m.id === 'gold' ? goldLetter() : cup(m.id)).join('');
 }
 // раз в секунду: не пришло ли новое письмо
 function tick() {
   if (!S) return; // аккаунты ещё загружаются
   if (!S.cups) return; document.querySelectorAll('[data-at]').forEach(e => e.textContent = clock(+e.dataset.at)); if (screen === 'match' || screen === 'create') return;
-  const l = L(); let redraw = false; if (l && l.done && here(l)) { S.league = newSeason(C(), l); save(); redraw = true; }
-  const fresh = [[S.cups.bp, 'Новое письмо', 'Турнир Best Playler. Открыть'], [C(), 'Новое письмо', C() && `${cName(C().i)}. Открыть`], [L(), 'Срочное письмо', C() && `${cName(C().i)}: матч лиги. Открыть`]].find(([x]) => x && here(x) && !x.told && !x.done);
+  let redraw = false; const awake = !document.hidden && S.created; if (awake && ++tick.s >= DAY_SECONDS) { tick.s = 0; const m = parts(S.day || 0).m, news = advance(S, 1); if (news) redraw = true; if (news || m !== parts(S.day).m) save(); if (screen === 'menu') drawDate(); }
+  const l = L(); if (l && l.done && here(l)) { S.league = newSeason(C(), l); save(); redraw = true; }
+  const fresh = [[S.cups.bp, 'Новое письмо', 'Турнир Best Playler. Открыть'], [C(), 'Новое письмо', C() && `${cName(C().i)}. Открыть`], [L(), 'Срочное письмо', C() && `${cName(C().i)}: матч лиги. Открыть`], [S.gold, '«Золотой мяч»', 'Названы лучшие игроки года. Открыть']].find(([x]) => x && here(x) && !x.told && !x.done);
   if (fresh) { fresh[0].told = true; save(); redraw = true; const m = $('mail'); m.firstElementChild.textContent = fresh[1]; m.lastElementChild.textContent = fresh[2]; m.hidden = false; clearTimeout(tick.t); tick.t = setTimeout(() => m.hidden = true, 9000); }
   if (!redraw) return; if (screen === 'menu') drawMenu(); if (screen === 'career') drawCareer(); if (screen === 'letters') { drawLetter(); $('mail').hidden = true; }
 }
-setInterval(tick, 1000);
+tick.s = 0; setInterval(tick, 1000);
 function playLeague() {
   const c = C(), op = rival(L()), sh = i => land(c.c).clubs[i], n = { [c.side]: sh(c.i), [c.side === 'red' ? 'blue' : 'red']: sh(op) };
   play(c.side, leagueName(c.c), 'league', { names: n, land: c.c });
@@ -287,6 +298,7 @@ function play(team, mode, cup = null, o = {}) {
 function finish(f) {
   const us = f.score[f.team], them = f.score[f.team === 'red' ? 'blue' : 'red'], win = us > them, score = `${us}:${them}`; document.exitPointerLock?.();
   let up = false; // первая победа в карьере поднимает игровой ранг до 2
+  advance(S, MATCH_DAYS); if (!cupId) save();
   if (cupId === 'league') { result(L(), us, them); save(); } else if (cupId) { const c = S.cups[cupId]; c.res = win ? 'win' : 'loss'; c.score = score; if (win && S.rank < 2) { S.rank = 2; up = true; } if (!win && cupId === 'sd') S.cups.bp = { at: Date.now() + WAIT }; if (!S.club) S.club = invite(S.country, win ? WAIT : WAIT * 2); save(); }
   $('eT').textContent = win ? 'Поздравляем!' : us === them ? 'Ничья' : 'Поражение';
   $('eS').textContent = win ? `${full(S)}, твоя команда победила${cupId === 'league' ? `! Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : cupId ? ` на турнире ${CUPS[cupId].name}!` : '!'}` : us === them ? `Команды сыграли вничью.${cupId === 'league' ? ` Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : ''}` : cupId === 'sd' ? 'Не расстраивайся. Загляни в письма через минуту.' : `В следующий раз получится.${cupId === 'league' ? ` Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : ''}`;

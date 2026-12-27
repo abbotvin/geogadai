@@ -1,0 +1,59 @@
+// Фактуры: газон, бетон, фасады — картинки из textures/; ткань, кожа, волосы и мяч считаются прямо на видеокарте.
+import * as THREE from '../lib/three.module.min.js';
+const loader = new THREE.TextureLoader(), url = n => new URL(`../textures/${n}.jpg`, import.meta.url).href;
+export function tex(n, color = true) { const t = loader.load(url(n)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; }
+const NOISE = `float hs(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec3 bump(vec3 N,vec3 P,float h,float face){vec3 a=dFdx(P),b=dFdy(P),r=cross(b,N),q=cross(N,a);float d=dot(a,r)*face;vec3 g=sign(d)*(dFdx(h)*r+dFdy(h)*q);return normalize(abs(d)*N-g);}
+`;
+const patch = (m, vert, vdecl, frag, uniforms = {}) => { m.onBeforeCompile = s => {
+  Object.assign(s.uniforms, uniforms); s.vertexShader = vdecl + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vert); s.fragmentShader = vdecl.replace(/attribute [^;]+;/g, '') + NOISE + frag.head + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (frag.color || '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (frag.rough || '')).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (frag.normal || ''));
+}; m.customProgramCacheKey = () => frag.key; return m; };
+
+// ---------- футболист: класс вершины aM — 0 кожа, 1 ткань, 2 волосы, 3 остальное ----------
+export const bodyMaterial = () => patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide, envMapIntensity: .8 }), 'vB=position;vM=aM;', 'attribute float aM;varying vec3 vB;varying float vM;\n', { key: 'body', head: '',
+  color: `float mS=step(vM,.5),mC=step(.5,vM)*step(vM,1.5),mH=step(1.5,vM)*step(vM,2.5),px=length(fwidth(vB)),near=smoothstep(.006,.0012,px);
+  vec3 wq=vB*vec3(8.,17.,8.);float wr=ns(wq+2.2*ns(vB*5.+3.));wr=1.-abs(wr*2.-1.);float fold=smoothstep(.1,1.,wr)*(1.-.45*smoothstep(.8,1.,wr))*(.35+.65*smoothstep(.16,.0,abs(vB.y-1.0))+.4*smoothstep(.12,.0,abs(vB.y-1.38))+.5*smoothstep(.12,.0,abs(vB.y-.68)));
+  float knit=sin(vB.y*2300.)*sin((vB.x+vB.z)*2300.),strand=ns(vB*vec3(620.,70.,620.))*.6+ns(vB*vec3(230.,30.,230.))*.4,pore=ns(vB*900.),mott=ns(vB*38.)*.6+ns(vB*90.)*.4;
+  vec3 cloth=diffuseColor.rgb*(.9+.13*fold+.05*knit*near)*(1.-.045*step(.0,sin(vB.x*62.))*step(1.05,vB.y));
+  vec3 skin=diffuseColor.rgb*(.93+.1*mott+.05*(pore-.5)*near);skin=mix(skin,skin*vec3(1.1,.86,.82),smoothstep(.45,.8,mott)*.45);
+  vec3 hair=diffuseColor.rgb*(.55+.85*strand);diffuseColor.rgb=skin*mS+cloth*mC+hair*mH+diffuseColor.rgb*step(2.5,vM);`,
+  rough: 'roughnessFactor=mS*(.5+.14*pore)+mC*.88+mH*.46+step(2.5,vM)*.38;',
+  normal: 'float bh=mC*(fold*.0048+knit*.00012*near)+mS*(pore*.00022*near+mott*.0006)+mH*strand*.0022*smoothstep(.012,.002,px);normal=bump(normal,-vViewPosition,bh,faceDirection);' });
+
+// ---------- мяч: швы между панелями, тиснение, цветные вставки ----------
+export function ballMaterial(R) {
+  const t = (1 + Math.sqrt(5)) / 2, c = [], v = (...a) => c.push(new THREE.Vector3(...a).normalize());
+  for (const a of [-1, 1]) for (const b of [-t, t]) { v(0, a, b); v(a, b, 0); v(b, 0, a); }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { for (const d of [-1, 1]) v(a, b, d); v(0, a / t, b * t); v(a / t, b * t, 0); v(b * t, 0, a / t); }
+  return patch(new THREE.MeshStandardMaterial({ color: '#f4f4f2', roughness: .42 }), 'vO=position;', 'varying vec3 vO;\n', { key: 'ball', head: 'uniform vec3 uC[32];\n',
+    color: `vec3 bd=normalize(vO);float b1=-1.,b2=-1.;int bi=0;for(int i=0;i<32;i++){float k=dot(bd,uC[i])-(i<12?.018:0.);if(k>b1){b2=b1;b1=k;bi=i;}else if(k>b2)b2=k;}
+    float seam=smoothstep(.0,.03,b1-b2),aw=smoothstep(.02,.004,fwidth(bd.x)+fwidth(bd.y));vec3 pc=bi<12?vec3(.02,.03,.13):vec3(.9);if(bi>=12&&bi%5==0)pc=vec3(.66,.02,.05);diffuseColor.rgb=pc*mix(.35,1.,seam)*(.95+.07*ns(bd*30.));`,
+    normal: `normal=bump(normal,-vViewPosition,(seam*.0022+aw*ns(bd*150.)*.0003)*${(R / .11).toFixed(2)},1.);` }, { uC: { value: c } });
+}
+
+// ---------- газон: травинки, полосы стрижки, вытоптанные места ----------
+const WORLD = ['vW=(modelMatrix*vec4(transformed,1.)).xyz;', 'varying vec3 vW;\n'];
+const WEAR = 'float wear(vec2 p){float a=length((abs(p)-vec2(50.,0.))*vec2(.3,.22)),b=length((abs(p)-vec2(41.5,0.))*vec2(.9,.9)),c=length(p*vec2(.35,.35));return clamp(smoothstep(1.,.2,a)*.75+smoothstep(1.,.1,b)*.5+smoothstep(1.,.1,c)*.35,0.,1.);}\n';
+export function grassMaterial() {
+  const map = tex('grass'); return patch(new THREE.MeshStandardMaterial({ map, normalMap: tex('grass_n', false), normalScale: new THREE.Vector2(.9, .9), roughness: .93, envMapIntensity: .45 }), ...WORLD, { key: 'grass', head: 'uniform sampler2D uG;\n' + WEAR,
+    color: `float gd=length(vViewPosition),far=smoothstep(14.,60.,gd);vec2 gp=vW.xz;vec3 g2=texture2D(uG,mat2(.8,-.6,.6,.8)*gp/7.3).rgb;vec3 mean=vec3(.118,.162,.055);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mean*1.02,far*.72);diffuseColor.rgb*=mix(vec3(1.),g2/mean,.42*(1.-far*.6));
+    float big=ns(vec3(gp*.09,1.))*.6+ns(vec3(gp*.35,4.))*.4,inp=step(abs(gp.x),52.5)*step(abs(gp.y),34.);float sw=sin(gp.x*3.14159/5.25),stripe=smoothstep(-.12,.12,sw+(ns(vec3(gp*3.,2.))-.5)*.16);
+    diffuseColor.rgb*=mix(.92,mix(.84,1.16,stripe),inp)*(.82+.36*big)*vec3(.8,.86,.84);diffuseColor.rgb*=mix(vec3(1.),vec3(1.09,1.,.86),smoothstep(.45,.75,big)*.7);
+    float wr=wear(gp)*smoothstep(.3,.72,ns(vec3(gp*1.6,7.))*.6+ns(vec3(gp*6.,9.))*.4)*inp;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.145,.075)*(.7+.6*ns(vec3(gp*22.,3.))),wr*.62);`, normal: '' }, { uG: { value: map } });
+}
+// краска разметки ложится на травинки, а не поверх них
+export const paintMaterial = map => patch(new THREE.MeshStandardMaterial({ color: '#eceee6', roughness: .95, envMapIntensity: .4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), ...WORLD, { key: 'paint', head: 'uniform sampler2D uG;\n',
+  color: 'float pl=dot(texture2D(uG,vW.xz/1.6).rgb,vec3(.33,.5,.17))/.13;float pf=smoothstep(12.,45.,length(vViewPosition));diffuseColor.rgb*=mix(clamp(.5+.42*pl,.35,1.12),.9,pf)*(.9+.14*ns(vec3(vW.xz*2.,1.)));' }, { uG: { value: map } });
+// картинка ложится на грани по размеру предмета, без растягивания; size — метров на одну плитку
+export function boxMaterial(name, size, o = {}, roof = false) {
+  const map = boxMaterial[name] ||= tex(name); return patch(new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .6, ...o }), 'vO=position;vN=normal;', 'varying vec3 vO;varying vec3 vN;\n', { key: 'box' + size + roof, head: 'uniform sampler2D uG;\n',
+    color: `vec3 an=abs(vN);vec2 buv=an.y>.6?vO.xz:an.x>.6?vO.zy:vO.xy;vec3 bt=texture2D(uG,buv/${size.toFixed(2)}).rgb;${roof ? 'if(an.y>.6)bt=vec3(.3);' : ''}diffuseColor.rgb*=bt*1.45;` }, { uG: { value: map } });
+}
+// Отражённый свет неба: material.envMap для всей сцены
+export function lightFromSky(renderer, scene, env) { const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(env, .02, 1, 900).texture; p.dispose(); }
+export function studioLight() { // студия меню: тёмная комната с тремя световыми панелями
+  const s = new THREE.Scene(), add = (c, k, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 16, 12), new THREE.MeshBasicMaterial({ color: '#2b3352', side: THREE.BackSide }))); add('#fff3e2', 9, 5, 7, -7, 5, 7); add('#dfe8ff', 4, 4, 8, 9, 3, 3); add('#ff8b98', 4, 3, 8, 6, 3, -9); add('#8a8fa6', 1, 18, 18, 0, -8, 0); return s;
+}

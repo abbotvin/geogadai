@@ -3,6 +3,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { Footballer, KITS, randomLook } from './player.js';
 import { buildStadium, L, W } from './stadium.js';
+import { ballMaterial } from './materials.js';
 import { randomNames } from './names.js';
 import { applyCheer, cheerName, randomCheer } from './cheers.js';
 import { Recorder, Replay } from './replay.js';
@@ -25,12 +26,7 @@ function damp(o, k, to, T, dt, angle) {
   const c = o[k] - to, t = (v + w * c) * dt; o[k + 'V'] = (v - w * t) * e; o[k] = to + (c + t) * e; if (angle) o[k] = ang(o[k]);
 }
 
-function ballMesh() {
-  const g = new THREE.IcosahedronGeometry(R, 7), p = g.attributes.position, c = [], n = new THREE.Vector3(), t = (1 + Math.sqrt(5)) / 2, spots = [];
-  for (const a of [-1, 1]) for (const b of [-t, t]) spots.push(new THREE.Vector3(0, a, b).normalize(), new THREE.Vector3(a, b, 0).normalize(), new THREE.Vector3(b, 0, a).normalize());
-  for (let i = 0; i < p.count; i++) { n.fromBufferAttribute(p, i).normalize(); const m = Math.max(...spots.map(s => s.dot(n))); c.push(...(m > .945 ? [.02, .035, .16] : m > .925 ? [.7, .02, .04] : [.95, .95, .95])); }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4 })); m.castShadow = true; return m;
-}
+const ballMesh = () => { const m = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), ballMaterial(R)); m.castShadow = true; return m; };
 function nameTag(text, side) { // имя без яркой плашки: белый текст на полупрозрачном фоне и тонкая полоска цвета команды
   const c = document.createElement('canvas'); c.width = 320; c.height = 56; const g = c.getContext('2d'); g.font = '600 30px "Sofia Sans",sans-serif'; const w = Math.min(316, g.measureText(text).width + 24);
   g.fillStyle = '#0a123399'; g.beginPath(); g.roundRect(160 - w / 2, 6, w, 42, 8); g.fill(); g.fillStyle = side === 'red' ? '#e8475a' : '#5f86e8'; g.fillRect(160 - w / 2 + 10, 43, w - 20, 4); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 26, 300);
@@ -40,7 +36,7 @@ function nameTag(text, side) { // имя без яркой плашки: бел�
 export class Field {
   // opts: cup — название турнира, decisive — ничьей не бывает (до первого гола)
   constructor(me, team, ui, { cup = 'Socker Dream', names: names2, land, decisive = false } = {}) {
-    world ||= buildStadium(matchMedia('(pointer:coarse)').matches); world.setCup(cup); this.scene = world.scene; this.ui = ui; this.cam = ui.cam || 0; this.camera = new THREE.PerspectiveCamera(30, 1, .06, 900);
+    world ||= buildStadium(matchMedia('(pointer:coarse)').matches); world.setCup(cup); this.scene = world.scene; this.env = world.env; this.ui = ui; this.cam = ui.cam || 0; this.camera = new THREE.PerspectiveCamera(30, 1, .06, 900);
     Object.assign(this, { team, decisive, names: names2 || { blue: 'Синие', red: 'Красные' }, players: [], t: 0, clock: 0, half: 1, extra: false, score: { blue: 0, red: 0 }, goals: [], phase: 'intro', intro: 8, paused: false, yaw: 0, pitch: 0, lookT: 0, charge: 0, auto: false });
     const slot = POSITIONS.find(x => x[0] === me.pos)?.[2] ?? 9, names = randomNames(21, land || me.country, [`${me.first || ''} ${me.name}`.trim()]);
     for (const side of ['blue', 'red']) FORM.forEach(([fx, fz], i) => {
@@ -157,7 +153,7 @@ export class Field {
     const n = this.goals.filter(g => g.who === sc && !g.own).length, far = sc && Math.hypot(this.shotX - Math.sign(b.x) * X, this.shotZ) > 21;
     this.goals.push({ side, who, own, name: who.name + (own ? ' (автогол)' : ''), min, mine: who === this.hero, rec: this.rec.mark(who, Math.sign(b.x)) });
     this.tell(own ? 'own' : n === 2 ? 'hat' : n === 1 ? 'double' : this.shotPen ? 'goalpen' : this.score.blue === this.score.red ? 'equal' : far ? 'goalfar' : 'goal', who);
-    if (sc) { const gs = Math.sign(b.x); this.star = { p: sc, t: 0, on: false, id: sc === this.hero ? this.signature : randomCheer(), x: clamp(sc.x * gs, 30, 44) * gs, z: clamp(sc.z + 5, -14, 18) }; this.fly(1); } sound.whistle(2); for (const p of this.players) p.cheer = p.side === side;
+    if (sc) { const gs = Math.sign(b.x); this.star = { p: sc, t: 0, on: false, id: sc === this.hero ? this.signature : randomCheer(), x: clamp(sc.x * gs, 30, 44) * gs, z: clamp(sc.z + 5, -14, 18) }; this.fly(1); } sound.hit('net', 1); sound.whistle(2); for (const p of this.players) p.cheer = p.side === side;
     this.ui.onBanner('Гол!', `${who.name}${own ? ', автогол' : ''}, ${min}-я минута`, side); this.stop(this.extra ? { type: 'end' } : { type: 'kick', side: other(side) }, this.star ? 8.5 : 4.2);
   }
   foul(p, v) {
@@ -196,7 +192,7 @@ export class Field {
       }
     } else {
       b.vy -= G * dt; const drag = Math.exp(-dt * (b.y > R + .05 ? .08 : .55)); b.vx *= drag; b.vz *= drag; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.shotT += dt;
-      if (b.y < R) { b.y = R; b.vy = b.vy < -1 ? -b.vy * .55 : 0; const v = Math.hypot(b.vx, b.vz), k = v > .01 ? Math.max(0, v - 1.1 * dt) / v : 0; b.vx *= k; b.vz *= k; }
+      if (b.y < R) { b.y = R; if (b.vy < -2) sound.hit('bounce', Math.min(1, -b.vy / 11)); b.vy = b.vy < -1 ? -b.vy * .55 : 0; const v = Math.hypot(b.vx, b.vz), k = v > .01 ? Math.max(0, v - 1.1 * dt) / v : 0; b.vx *= k; b.vz *= k; }
       this.frame(px, py, pz); if (Math.abs(b.x) > X + 6.8 && b.y < 1.1) { b.x = Math.sign(b.x) * (X + 6.8); b.vx *= -.4; } if (Math.abs(b.z) > Z + 4.8 && b.y < 1.1 && Math.abs(b.z) < Z + 5.6) { b.z = Math.sign(b.z) * (Z + 4.8); b.vz *= -.4; }
       if (this.phase === 'play') {
         let best = null, bd = 9;
@@ -214,7 +210,7 @@ export class Field {
   }
   frame(px, py, pz) { // штанги, перекладина и сетка
     const b = this.ball, s = Math.sign(b.x), g = X, a = Math.abs(b.x), was = Math.abs(px);
-    if (was <= g && a > g && Math.sign(px) === s) { const post = Math.abs(Math.abs(b.z) - GZ) < .16 && b.y < GH + .1, bar = Math.abs(b.y - GH) < .16 && Math.abs(b.z) < GZ + .1; if (post || bar) { b.x = s * (g - .02); b.vx *= -.55; if (post) b.vz += rnd(3, -3); else b.vy = -Math.abs(b.vy) * .5; sound.kick(1); this.tell(post ? 'post' : 'bar'); return; } }
+    if (was <= g && a > g && Math.sign(px) === s) { const post = Math.abs(Math.abs(b.z) - GZ) < .16 && b.y < GH + .1, bar = Math.abs(b.y - GH) < .16 && Math.abs(b.z) < GZ + .1; if (post || bar) { b.x = s * (g - .02); b.vx *= -.55; if (post) b.vz += rnd(3, -3); else b.vy = -Math.abs(b.vy) * .5; sound.hit('post', 1); this.tell(post ? 'post' : 'bar'); return; } }
     if (a > g && a < g + 2.1) { if (Math.abs(pz) < GZ && py < GH) { if (a > g + 1.8) { b.x = s * (g + 1.8); b.vx *= -.08; b.vz *= .3; } if (Math.abs(b.z) > GZ - .12) { b.z = Math.sign(b.z) * (GZ - .12); b.vz *= -.1; } if (b.y > GH - .15) { b.y = GH - .15; b.vy = 0; } } else if (Math.abs(b.z) < GZ && b.y < GH) { b.vx *= .2; b.vz *= -.2; b.z = pz; b.y = Math.max(py, R); } }
   }
 

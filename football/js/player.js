@@ -1,5 +1,6 @@
 // Процедурная 3D-модель футболиста: одна сетка со скелетом, цвета в вершинах.
 import * as THREE from '../lib/three.module.min.js';
+import { bodyMaterial } from './materials.js';
 
 const B = { hips: 0, spine: 1, chest: 2, head: 3, armL: 4, foreL: 5, armR: 6, foreR: 7, thighL: 8, shinL: 9, footL: 10, thighR: 11, shinR: 12, footR: 13 };
 // [родитель, x, y, z] в метрах, рост базовой модели около 1.80
@@ -33,13 +34,13 @@ const lin = c => new THREE.Color(c);
 const mix = (a, b, t) => lin(a).lerp(lin(b), t);
 
 class Builder {
-  constructor() { this.p = []; this.n = []; this.c = []; this.si = []; this.sw = []; this.i = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.si = []; this.sw = []; this.i = []; this.m = []; this.cls = new Map(); }
   // rows[r][k] = [x,y,z]; col(r,k), w(r,k) — цвет и веса костей
   grid(rows, col, w) {
     const base = this.p.length / 3, W = rows[0].length, acc = new Map(), keys = [];
     const key = p => p.map(v => Math.round(v * 2e4)).join();
     rows.forEach((row, r) => row.forEach((p, k) => {
-      this.p.push(...p); const c = col(r, k); this.c.push(c.r, c.g, c.b);
+      this.p.push(...p); const c = col(r, k); this.c.push(c.r, c.g, c.b); this.m.push(this.cls.get(c.getHex()) ?? 3); // материал определяется по цвету детали
       const ws = w(r, k); this.si.push(ws[0][0], ws[1] ? ws[1][0] : 0, 0, 0); this.sw.push(ws[0][1], ws[1] ? ws[1][1] : 0, 0, 0);
       const kk = key(p); keys.push(kk); if (!acc.has(kk)) acc.set(kk, new THREE.Vector3());
     }));
@@ -84,7 +85,7 @@ class Builder {
   ell(c, r, color, bone, nu = 10, nv = 7) { this.ball(d => [c[0] + d[0] * r[0], c[1] + d[1] * r[1], c[2] + d[2] * r[2]], color, bone, nu, nv); }
   build() {
     const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n);
-    g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('color', f(this.c, 3));
+    g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('color', f(this.c, 3)); g.setAttribute('aM', f(this.m, 1));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', f(this.sw, 4)); g.setIndex(this.i);
     return g;
   }
@@ -142,7 +143,8 @@ function beardThick(style, d) {
 
 function buildGeometry(look, kit, hi) {
   const b = new Builder(), N = hi ? 28 : 12, st = hi ? .018 : .045, skin = SKINS[look.skin], fat = FAT[look.build ?? 1], sleeve = look.sleeves === 'long', glove = look.gloves === 'yes' ? '#16181f' : skin, sock = { low: .24, high: .53 }[look.socks] || .385, tight = look.tights === 'yes' ? '#14161f' : skin;
-  const T = torsoKnots(fat);
+  const T = torsoKnots(fat), tag = (n, ...a) => a.forEach(c => b.cls.set(lin(c).getHex(), n)); tag(1, kit.shirt, kit.trim, kit.shorts, kit.socks, '#14161f', ...Object.values(BAND)); tag(2, HAIR_COLORS[look.hairColor]); tag(0, skin);
+  if (look.beard === 'stubble') b.cls.set(mix(skin, HAIR_COLORS[look.hairColor], .5).getHex(), 2);
   b.tube(T, [[.895, kit.trim], [1.485, kit.shirt], [2, kit.trim]], torsoW, st, hi ? 40 : 18);
   b.tube([[1.44, 0, -.008, .06, .06], [1.52, 0, 0, .052, .055], [1.6, 0, .004, .05, .055]], [[2, skin]], y => blend(y, 1.52, .04, B.chest, B.head), st, N);
   for (const s of [1, -1]) {
@@ -234,7 +236,7 @@ function decal(text, kit, fat, front) {
   return new THREE.SkinnedMesh(G, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }));
 }
 
-const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: THREE.DoubleSide });
+const bodyMat = bodyMaterial();
 
 export class Footballer {
   constructor(look, kit, { name = '', number = 10, hi = false } = {}) {

@@ -1,5 +1,6 @@
 // Поле 105×68 м и городской стадион вокруг него. Длина — ось X, ширина — ось Z.
 import * as THREE from '../lib/three.module.min.js';
+import { grassMaterial, paintMaterial, boxMaterial } from './materials.js';
 
 export const L = 105, W = 68;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -12,35 +13,31 @@ function canvasTex(w, h, draw) {
 export function buildStadium(light = false) {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#cfdde8', 70, 330);
   // небо
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.ShaderMaterial({
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 p;float h(vec2 v){return fract(sin(dot(v,vec2(12.9,78.2)))*43758.5);}
     float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
     void main(){vec3 d=normalize(p);float y=max(d.y,0.);vec3 c=mix(vec3(.74,.82,.88),vec3(.30,.48,.70),pow(y,.6));
     vec2 q=d.xz/(y+.12)*1.6;float k=n(q)*.5+n(q*2.1)*.27+n(q*4.3)*.15+n(q*9.)*.08;c=mix(c,vec3(.97),smoothstep(.52,.8,k)*smoothstep(.02,.2,y)*.85);
     c+=vec3(1.,.85,.6)*pow(max(dot(d,normalize(vec3(-.5,.62,.45))),0.),300.);gl_FragColor=vec4(c,1.);}`,
-  })));
-  scene.add(new THREE.HemisphereLight('#e6eefa', '#6b7a58', 1.9));
-  const sun = new THREE.DirectionalLight('#fff1de', 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  })); scene.add(sky); const env = new THREE.Scene(), low = new THREE.Mesh(new THREE.CircleGeometry(590, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4c5a38' })); low.position.y = -2; env.add(sky.clone(), low);
+  scene.add(new THREE.HemisphereLight('#e6eefa', '#6b7a58', 1.05));
+  const sun = new THREE.DirectionalLight('#ffeccf', 3.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 10, far: 180 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 3;
   scene.add(sun, sun.target);
 
-  // газон: мелкая фактура + полосы стрижки
-  const grass = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#d2d2cc'; g.fillRect(0, 0, w, h); // мягкая фактура: сильный шум рябит вдали
-    for (let i = 0; i < 26000; i++) { const v = 178 + Math.random() * 68 | 0; g.strokeStyle = `rgba(${v},${v},${v * .9 | 0},.4)`; const x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.random() * 4 - 2, y - 3 - Math.random() * 7); g.stroke(); }
-  }); grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
+  // газон одним полотном: травинки, полосы стрижки и вытоптанные места рисует материал
+  const grass = grassMaterial();
   const plane = (x0, x1, z0, z1, y, color, tile) => {
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
     const p = g.attributes.position, u = g.attributes.uv; if (tile) for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / tile, p.getZ(i) / tile);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, map: tile ? grass : null, roughness: .95 })); m.receiveShadow = true; scene.add(m); return m;
+    const m = new THREE.Mesh(g, tile ? grass : new THREE.MeshStandardMaterial({ color, roughness: .95 })); m.receiveShadow = true; scene.add(m); return m;
   };
   plane(-300, 300, -300, 300, -.08, '#7d8b78');
-  plane(-L / 2 - 9, L / 2 + 9, -W / 2 - 7, W / 2 + 7, -.02, '#567d42', 3.4);
-  for (let i = 0; i < 20; i++) plane(-L / 2 + i * L / 20, -L / 2 + (i + 1) * L / 20, -W / 2, W / 2, 0, i % 2 ? '#64904b' : '#5a8543', 3.4);
+  plane(-L / 2 - 9, L / 2 + 9, -W / 2 - 7, W / 2 + 7, -.02, '', 1.6);
 
   // разметка по правилам ФИФА, линия 12 см
-  const white = new THREE.MeshStandardMaterial({ color: '#e9ece4', roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), T = .12;
+  const white = paintMaterial(grass.map), T = .12;
   const put = g => { g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, white); m.position.y = .012; m.receiveShadow = true; scene.add(m); return m; };
   const line = (x0, z0, x1, z1) => { const m = put(new THREE.PlaneGeometry(Math.abs(x1 - x0) + T, Math.abs(z1 - z0) + T)); m.position.x = (x0 + x1) / 2; m.position.z = (z0 + z1) / 2; };
   const arc = (x, z, r, a, len) => { const m = put(new THREE.RingGeometry(r - T / 2, r + T / 2, 64, 1, a, len)); m.position.x = x; m.position.z = z; };
@@ -74,7 +71,7 @@ export function buildStadium(light = false) {
   board(L + 8, 0, Z + 5, Math.PI); board(W + 6, -X - 7, 0, Math.PI / 2); board(W + 6, X + 7, 0, -Math.PI / 2);
 
   // трибуны со зрителями
-  const seats = [], concrete = new THREE.MeshStandardMaterial({ color: '#a9b0ba', roughness: .9 }), navy = new THREE.MeshStandardMaterial({ color: '#16255c', roughness: .7 }), steel = new THREE.MeshStandardMaterial({ color: '#e9edf3', roughness: .5, side: THREE.DoubleSide });
+  const seats = [], concrete = boxMaterial('concrete', 4, { color: '#b4b8bd', roughness: .95 }), navy = boxMaterial('panel', 3, { color: '#1a2b68', roughness: .55 }), steel = boxMaterial('panel', 3, { color: '#dfe4ea', roughness: .42, side: THREE.DoubleSide });
   const stand = (len, rows, cx, cz, ry, roof) => {
     const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ry; scene.add(g);
     for (let r = 0; r < rows; r++) {
@@ -110,11 +107,11 @@ export function buildStadium(light = false) {
     const d = new THREE.Mesh(new THREE.BoxGeometry(8, 2, 1.4), new THREE.MeshStandardMaterial({ color: s < 0 ? '#17338f' : '#cf1226' })); d.position.set(s * 13, 1, -Z - 6.6); d.castShadow = true; scene.add(d);
     const i = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.5, .1), new THREE.MeshStandardMaterial({ color: '#0b1230' })); i.position.set(s * 13, 1, -Z - 5.88); scene.add(i);
   }
-  const win = canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#c3c9d2'; g.fillRect(0, 0, w, h); for (let y = 6; y < h; y += 12) for (let x = 5; x < w; x += 12) { g.fillStyle = Math.random() > .3 ? '#8c9aac' : '#a9b6c4'; g.fillRect(x, y, 7, 7); } });
-  for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, r = 150 + Math.random() * 90, h = 18 + Math.random() * 40, b = new THREE.Mesh(new THREE.BoxGeometry(16 + Math.random() * 16, h, 16 + Math.random() * 12), new THREE.MeshLambertMaterial({ map: win, color: pick(['#e9ecef', '#e4dcd2', '#d5dce4', '#ddd0c6']) })); b.position.set(Math.cos(a) * r * 1.15, h / 2, Math.sin(a) * r); b.rotation.y = -a; scene.add(b); }
+  const walls = ['#e9ecef', '#e4d8c8', '#c9ced4', '#d9c0ae'].map(color => boxMaterial('facade', 12, { color, roughness: .8 }, true));
+  for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, r = 150 + Math.random() * 90, h = 18 + Math.random() * 40, b = new THREE.Mesh(new THREE.BoxGeometry(16 + Math.random() * 16, h, 16 + Math.random() * 12), pick(walls)); b.position.set(Math.cos(a) * r * 1.15, h / 2, Math.sin(a) * r); b.rotation.y = -a; scene.add(b); }
 
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
-  return { scene, sun, time, setCup };
+  return { scene, sun, time, setCup, env };
 }
 
 // Туннель, из которого выходят команды
