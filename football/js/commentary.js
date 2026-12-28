@@ -1,6 +1,8 @@
 // Комментатор: заранее записанный диктор и субтитры. Говорит только о важном и не тараторит.
 import { PHRASES } from './phrases.js';
 import * as sound from './sound.js';
+import { land } from './countries.js';
+const LANDS = new Proxy({}, { get: (_, c) => land(c).of });
 export const MODES = { voice: 'голос и текст', text: 'только текст', off: 'выключен' };
 // важность 0…4; chance — как часто вообще комментировать; rest — пауза (с) до следующей такой же фразы
 const RULES = {
@@ -12,9 +14,13 @@ const RULES = {
 const GOALS = new Set(['goal', 'goalfar', 'goalpen', 'equal', 'double', 'hat']);
 const ALIAS = { walkclub: 'walk', time: 'calm' }, SCORED = new Set(['goal', 'heroGoal', 'goalfar', 'goalpen', 'equal', 'double', 'hat', 'own', 'half', 'win', 'loss', 'draw']), NAMED = new Set(['goal', 'heroGoal', 'goalfar', 'goalpen', 'equal', 'double', 'hat', 'own', 'save', 'card', 'foul', 'tackle', 'hero', 'farshot', 'shot', 'danger']);
 
+// что добавляет второй комментатор после первого: тип фразы и как часто
+const REPLY = { goal: ['xgoal', .85], heroGoal: ['xgoal', .85], goalfar: ['xgoal', .85], goalpen: ['xgoal', .4], equal: ['xgoal', .5], double: ['xgoal', .6], hat: ['xgoal', .6], own: ['xown', .9], save: ['xsave', .5], miss: ['xmiss', .45], post: ['xpost', .7], bar: ['xpost', .7], foul: ['xfoul', .4], card: ['xfoul', .5], pen: ['xpen', .9], tackle: ['xtackle', .35], half: ['xhalf', 1], walk: ['xwalk', .9], walkbig: ['xwalk', .9], win: ['xwin', 1], loss: ['xloss', 1], draw: ['xdraw', 1], calm: ['xcalm', .55] };
+const CRY = ['Го-о-о-ол!', 'Го-о-о-о-о-ол!', 'Го-ол! Го-о-о-ол!'];
+
 export class Commentator {
   constructor(show) { this.show = show; this.mode = 'voice'; this.big = false; this.reset(); this.bag = {}; }
-  reset() { this.until = 0; this.prio = -1; this.queue = null; this.last = {}; }
+  reset() { this.until = 0; this.prio = -1; this.queue = this.reply = null; this.last = {}; }
   // фразы одного типа идут вперемешку и не повторяются, пока не прозвучат все
   pick(type) { let b = this.bag[type]; if (!b?.length) { b = PHRASES[type].map((_, i) => i).sort(() => Math.random() - .5); if (b.length > 1 && b.at(-1) === this.bag[type + '!']) b.reverse(); this.bag[type] = b; } return this.bag[type + '!'] = b.pop(); }
   say(type, d = {}) {
@@ -22,11 +28,17 @@ export class Commentator {
     const now = performance.now() / 1000, [pr, chance = 1, rest = 0] = r, gap = pr >= 3 ? 0 : pr === 2 ? 2 : 5; if (now < (this.last[type] ?? -99) + rest) return;
     if (now < this.until) { if (pr < 3) return; if (pr <= this.prio) { this.queue = [type, d, now]; return; } } // важное перебивает, равное ждёт очереди
     else if (now < this.until + gap) return;
-    if (Math.random() > chance) return; const i = this.pick(type), ids = [type + i], sc = SCORED.has(type) && 's' + d.s?.replace(':', '_');
+    if (Math.random() > chance) return; const i = this.pick(type), ids = [type + i], pre = [], sc = SCORED.has(type) && 's' + d.s?.replace(':', '_');
+    let text = PHRASES[type][i]; const from = d.land && type === 'heroGoal' && Math.random() < .45 ? 'g_' : d.land && type === 'hero' && d.first ? 'c_' : '';
+    if (from && sound.has(from + d.land)) { const t = LANDS[d.land]; ids.unshift(from + d.land); pre.push(from === 'g_' ? `Гол! Забивает представитель ${t}!` : `В игре представитель ${t}.`); if (from === 'c_') { ids.length = 1; text = ''; } }
+    else if ((GOALS.has(type) || type === 'heroGoal') && Math.random() < .65) { const c = Math.random() * CRY.length | 0; if (sound.has('cry' + c)) { ids.unshift('cry' + c); pre.push(CRY[c]); d = { ...d, num: 0 }; } } // протяжный крик вместо номера
+    text = [...pre, text].filter(Boolean).join(' ');
     if (GOALS.has(type) && d.num) ids.push('n' + d.num); if (sc && sound.has(sc)) ids.push(sc); // гол: кто забил и какой счёт
-    const text = PHRASES[type][i], note = [NAMED.has(type) && d.p, SCORED.has(type) && d.s].filter(Boolean).join(', '); this.last[type] = now; this.prio = pr; this.queue = null; this.text = text; this.show(text, note);
-    const len = this.mode === 'voice' ? sound.speak(...ids) : 0; this.until = now + (len || 1 + text.length * .05);
+    const note = [NAMED.has(type) && d.p, SCORED.has(type) && d.s].filter(Boolean).join(', '); this.last[type] = now; this.prio = pr; this.queue = null; this.text = text; this.show(text, note);
+    const len = this.mode === 'voice' ? sound.speak(ids) : 0; this.until = now + (len || 1 + text.length * .05); const r2 = REPLY[type]; this.reply = r2 && sound.duo() && Math.random() < r2[1] ? { type: r2[0], at: this.until + .15 } : null;
   }
-  tick() { const now = performance.now() / 1000; if (now < this.until) return; if (this.queue) { const [t, d, at] = this.queue; this.queue = null; if (now - at < 5) return this.say(t, d); } if (now > this.until + .9) this.show(''); }
+  // второй комментатор отвечает, как только первый договорил; новое событие отменяет ответ
+  answer(now) { const t = this.reply.type; this.reply = null; const i = this.pick(t), text = PHRASES[t][i]; this.show(text, 'Второй комментатор'); this.prio = 0; const len = this.mode === 'voice' ? sound.speak([t + i], 'expert') : 0; this.until = now + (len || 1 + text.length * .05); }
+  tick() { const now = performance.now() / 1000; if (now < this.until) return; if (this.reply && !this.queue) { if (now >= this.reply.at) this.answer(now); return; } if (this.queue) { const [t, d, at] = this.queue; this.queue = null; if (now - at < 5) return this.say(t, d); } if (now > this.until + .9) this.show(''); }
   hush() { sound.hush(); this.reset(); this.show(''); }
 }

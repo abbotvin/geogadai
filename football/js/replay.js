@@ -26,7 +26,7 @@ export class Replay {
     const v = () => { const q = lerp(a[i], b[i], k); i++; return q; }, an = () => { const q = a[i] + wrap(b[i] - a[i]) * k; i++; return q; };
     for (const p of f.players) { const m = p.model, r = m.root; m.hideHead(false); r.position.set(v(), 0, v()); r.rotation.y = an(); r.rotation.z = v(); m.bones[0].position.y = v(); m.bones.forEach((c, j) => j ? c.rotation.set(v(), v(), v()) : c.rotation.set(an(), an(), an())); if (p.tag) { p.tag.visible = p === this.r.scorer; p.tag.material.opacity = .92; p.tag.scale.set(this.angle === 3 ? .9 : 1.5, this.angle === 3 ? .156 : .26, 1); p.tag.position.set(r.position.x, 2.05 * r.scale.x, r.position.z); } }
     f.bm.position.set(v(), v(), v()); f.bm.quaternion.set(a[i], a[i + 1], a[i + 2], a[i + 3]).slerp(new THREE.Quaternion(b[i], b[i + 1], b[i + 2], b[i + 3]), k); f.marker.visible = f.ring.visible = f.aimRing.visible = false;
-    this.film(dt, f.bm.position);
+    this.film(dt, f.bm.position); f.ground(f.bm.position);
   }
   film(dt, b) {
     const s = this.r.s, gx = s * 52.5, c = this.f.camera, sc = this.r.scorer.model.root, after = this.t > this.goalT + 1.1; let T, P, fov, k = 5; const V = (x, y, z) => new THREE.Vector3(x, y, z), star = V(sc.position.x, 1.05, sc.position.z);

@@ -34,7 +34,7 @@ const done = a => a.players.filter(p => p.created), anyDone = () => D.accounts.s
 function select(a, p) { acc = a; S = p; D.acc = a.id; D.player = p.id; dirty = true; save(); }
 function draft(a) { let p = a.players.find(x => !x.created); if (!p) a.players.push(p = fresh()); return p; } // незаконченный игрок в аккаунте один
 // Сохраняем в браузер и в базу артефакта. at — время последней правки аккаунта: при слиянии остаётся более свежая версия.
-const real = a => !a.auto || done(a).length, body = a => ({ name: a.name, players: done(a) }), prefs = () => ({ acc: D.acc, player: D.player, vol: D.vol, voice: D.voice }), sig = {}, stamp = old => Math.max(Date.now(), (old || 0) + 1);
+const real = a => !a.auto || done(a).length, body = a => ({ name: a.name, players: done(a) }), prefs = () => ({ acc: D.acc, player: D.player, vol: D.vol, voice: D.voice, voice2: D.voice2 }), sig = {}, stamp = old => Math.max(Date.now(), (old || 0) + 1);
 D.gone ||= {}; for (const a of D.accounts) if (real(a)) { a.at ||= 1; sig[a.id] = JSON.stringify(body(a)); }
 function save() {
   for (const a of D.accounts) if (real(a)) { const j = JSON.stringify(body(a)); if (sig[a.id] !== j) { sig[a.id] = j; a.at = stamp(a.at); } }
@@ -281,7 +281,7 @@ const weight = id => id === 'league' ? (L().round >= ROUNDS - 1 ? 1 : .55 + L().
 const COMM = Object.keys(MODES);
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3200); };
 const setPause = v => { if (!field || field.phase === 'over') return; field.paused = v; $('pause').hidden = !v; camLabel(); sound.hold(v); if (v) { voice.hush(); document.exitPointerLock?.(); $('resume').focus(); } else document.activeElement?.blur(); };
-const camLabel = () => { $('camBtn').textContent = `Камера: ${CAMS[field.cam]}`; $('commBtn').textContent = `Комментатор: ${MODES[S.comm]}`; $('voiceBtn').textContent = `Диктор: ${sound.VOICES[D.voice]}`; $('voiceBtn').hidden = S.comm !== 'voice'; $('sndBtn').textContent = sound.isOn() ? 'Звук: включён' : 'Звук: выключен'; };
+const camLabel = () => { $('camBtn').textContent = `Камера: ${CAMS[field.cam]}`; $('commBtn').textContent = `Комментатор: ${MODES[S.comm]}`; $('voiceBtn').textContent = `Голоса: ${sound.VOICES[D.voice]}`; $('voiceBtn').hidden = S.comm !== 'voice'; $('sndBtn').textContent = sound.isOn() ? 'Звук: включён' : 'Звук: выключен'; };
 const banner = (t, sub, kind = '') => { const b = $('banner'); b.className = kind; $('bT').textContent = t; $('bS').textContent = sub; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => b.hidden = true, 2900); };
 const who = p => { $('hName').textContent = p.name; $('hNum').textContent = p.number; };
 let cupId = null, again, names;
@@ -311,7 +311,7 @@ const rc = $('radar').getContext('2d');
 function hud(f) {
   if (!f.replay) voice.tick(); point(f); if (f.replay) { const r = f.replay; if (document.activeElement !== $('rSeek') || r.play) $('rSeek').value = r.t; if (r.play && r.heard !== r.t > r.goalT) { if (r.heard === false) sound.react('goal'); r.heard = r.t > r.goalT; } if (arrows.was !== r.play) { arrows.was = r.play; repUI(); } return; }
   const o = f.ball.owner, m = Math.floor(f.minute), q = Math.floor(f.minute % 1 * 60); $('sB').textContent = f.score.blue; $('sR').textContent = f.score.red; $('clock').textContent = `${String(m).padStart(2, '0')}:${String(q).padStart(2, '0')}`;
-  $('holder').textContent = o ? (o.mine ? 'Мяч у тебя' : `Мяч: ${o.name}`) : ''; const pt = o === f.me ? 'Пас' : 'Сменить'; if ($('tPass').textContent !== pt) $('tPass').textContent = pt; $('power').style.transform = `scaleX(${f.charge})`; $('match').classList.toggle('charging', f.charge > 0);
+  $('holder').textContent = o ? (o.mine ? 'Мяч у тебя' : `Мяч: ${o.name}`) : f.coming ? 'Мяч летит к тебе' : ''; const pt = o === f.me || f.coming ? 'Пас' : 'Сменить'; if ($('tPass').textContent !== pt) $('tPass').textContent = pt; $('power').style.transform = `scaleX(${f.charge})`; $('match').classList.toggle('charging', f.charge > 0);
   $('stam').style.transform = `scaleX(${f.stamina})`; $('speed').textContent = `${Math.round(f.me.v * 3.6)} км/ч`;
   const g = rc, w = 420, h = 272, x = v => w / 2 + v * 3.7, y = v => h / 2 + v * 3.7; g.clearRect(0, 0, w, h); g.fillStyle = '#0a1233cc'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff80'; g.lineWidth = 2;
   g.strokeRect(x(-52.5), y(-34), 388.5, 251.6); g.beginPath(); g.moveTo(x(0), y(-34)); g.lineTo(x(0), y(34)); g.moveTo(x(9.15), y(0)); g.arc(x(0), y(0), 34, 0, 7); g.stroke(); g.strokeRect(x(-52.5), y(-20.2), 61, 149); g.strokeRect(x(36), y(-20.2), 61, 149);
@@ -333,7 +333,7 @@ $('eGoals').onclick = e => { const n = e.target.dataset.goal; if (n !== undefine
 $('rPlay').onclick = () => { const r = field.replay; if (r.t >= r.len) { r.seek(Math.max(0, r.goalT - 5.5)); r.play = true; } else r.play = !r.play; repUI(); };
 $('rSlow').onclick = () => { field.replay.slow = !field.replay.slow; repUI(); }; $('rAngle').onclick = () => { const r = field.replay; r.angle = (r.angle + 1) % ANGLES.length; $('replay').dataset.angle = r.angle; r.cut = true; repUI(); };
 $('rSeek').oninput = e => { field.replay.play = false; field.replay.seek(+e.target.value); repUI(); }; $('rNext').onclick = () => { do goalN = (goalN + 1) % field.goals.length; while (!field.goals[goalN].rec); openGoal(goalN); }; $('rClose').onclick = closeGoal;
-const setVol = () => { sound.setVoice(D.voice ||= 'deep'); D.vol ||= { voice: 90, stands: 70 }; for (const k of ['voice', 'stands']) { $('vol-' + k).value = D.vol[k]; sound.volume(k, D.vol[k] / 100); } };
+const setVol = () => { if (!D.voice2) { D.voice2 = 1; D.voice = 'duo'; } sound.setVoice(D.voice ||= 'duo'); sound.setCountry(S.country); D.vol ||= { voice: 90, stands: 70 }; for (const k of ['voice', 'stands']) { $('vol-' + k).value = D.vol[k]; sound.volume(k, D.vol[k] / 100); } };
 for (const k of ['voice', 'stands']) $('vol-' + k).oninput = e => { D.vol[k] = +e.target.value; sound.volume(k, D.vol[k] / 100); save(); };
 $('voiceBtn').onclick = () => { const k = Object.keys(sound.VOICES); D.voice = k[(k.indexOf(D.voice) + 1) % k.length]; sound.setVoice(D.voice); sound.preview(); save(); camLabel(); };
 $('commBtn').onclick = () => { S.comm = voice.mode = COMM[(COMM.indexOf(S.comm) + 1) % 3]; voice.hush(); save(); camLabel(); };

@@ -1,6 +1,6 @@
 // Поле 105×68 м и городской стадион вокруг него. Длина — ось X, ширина — ось Z.
 import * as THREE from '../lib/three.module.min.js';
-import { grassMaterial, paintMaterial, boxMaterial } from './materials.js';
+import { grassBlades, grassMaterial, paintMaterial, boxMaterial } from './materials.js';
 
 export const L = 105, W = 68;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -111,7 +111,7 @@ export function buildStadium(light = false) {
   for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, r = 150 + Math.random() * 90, h = 18 + Math.random() * 40, b = new THREE.Mesh(new THREE.BoxGeometry(16 + Math.random() * 16, h, 16 + Math.random() * 12), pick(walls)); b.position.set(Math.cos(a) * r * 1.15, h / 2, Math.sin(a) * r); b.rotation.y = -a; scene.add(b); }
 
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
-  return { scene, sun, time, setCup, env };
+  const blades = light ? null : grassBlades(); if (blades) scene.add(blades); return { scene, sun, time, setCup, env, blades };
 }
 
 // Туннель, из которого выходят команды
