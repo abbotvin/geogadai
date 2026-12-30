@@ -49,7 +49,7 @@ if 'data' in what:
       ci=cc,c=[[r1(t[0]-c[0]*256),r1(-t[1]-c[1]*256),round(t[2]/(2*math.pi)*256)%256] for c in cc for t in cl[c[2]:c[2]+c[3]]],
       ln=[[h*2,c,[[r1(x),r1(z)] for x,z in p]] for p,h,c in ROAD+ROAD_L],
       pl=[[r1(x),r1(z),round(a),2] for x,z,a in SHADE]+[[r1(x),r1(z),round(a),3] for x,z,a in PALM],
-      boats=[[r1(x),r1(z),round(a,1),int(s)] for x,z,a,s in BOATS],pier=[[r1(v) for v in p[:4]]+[round(p[4],3)] for p in PIER],pont=PONT,yard=YARD,crane=CRANE,ships=SHIPS,hero=HERO,home=HOME,br=BR,sight=SIGHT,gate=GATE,rwy=[R0,R1,RWZ],
+      boats=[[r1(x),r1(z),round(a,1),int(s)] for x,z,a,s in BOATS],pier=[[r1(v) for v in p[:4]]+[round(p[4],3)] for p in PIER],pont=PONT,yard=YARD,crane=CRANE,ships=SHIPS,hero=HERO,home=HOME,br=BR,rb=RB,sight=SIGHT,gate=GATE,rwy=[R0,R1,RWZ],
       beach=shore(),edge=shore(1),
       land=sorted({f'{int((x+4096)//2048)}_{int((z+4096)//2048)}' for q in polys(land) for x,z in [(x,z) for x in range(-4096,4096,64) for z in range(-4096,4096,64) if q.buffer(60).contains(Point(x,z))]}))
     # heights of ordinary streets: chaikin beach outline is refined in the game

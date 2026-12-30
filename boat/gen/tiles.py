@@ -14,7 +14,7 @@ walk=main.difference(main.buffer(-7)).difference(beach_zone.buffer(-20)).differe
 drive=[]
 stree=shapely.STRtree([Point(t[0],t[1]) for t in TREES])
 LAY=[('city',city,(.150,.150,.151)),('port',port,(.118,.119,.122)),('park',parks,(.048,.07,.026)),('beach',beach,(.36,.305,.22)),('rock',rock,(.17,.155,.13)),
- ('walk',walk,(.225,.224,.222)),('plaza',plaza,(.205,.204,.203)),('paths',paths.union(pond.buffer(4)),(.26,.225,.17)),('pond',unary_union([pond]+POOL),(.012,.026,.048)),('pooledge',unary_union([p.buffer(1.1).difference(p) for p in POOL]),(.3,.29,.27)),('rw',rw,(.2,.2,.2)),('rs',rs,(.046,.048,.052)),('foot',foot,(.19,.185,.175))]
+ ('walk',walk,(.225,.224,.222)),('plaza',plaza,(.205,.204,.203)),('paths',paths.union(pond.buffer(4)),(.26,.225,.17)),('pond',unary_union([pond]+POOL),(.012,.026,.048)),('pooledge',unary_union([p.buffer(1.1).difference(p) for p in POOL]),(.3,.29,.27)),('rw',rw,(.2,.2,.2)),('rs',rs,(.046,.048,.052)),('riv',river,(.03,.05,.05)),('foot',foot,(.19,.185,.175))]
 LAY+=[('lm',LMP,(.23,.225,.215))]+AIRP
 for n,g,c in LAY: shapely.prepare(g)
 def draw(x0,z0,S,n):

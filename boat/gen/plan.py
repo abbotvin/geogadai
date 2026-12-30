@@ -368,3 +368,30 @@ print('аэропорт готов',len(TREES),len(B))
 for x in range(470,1490,19):
     if ok((x,-1122)): PALM.append((x,-1122,R.uniform(0,360)))
     if ok((x,-1064)): TREES.append((x+R.uniform(-3,3),-1066+R.uniform(-3,3),R.choice([0,0,1]),R.uniform(6,11),R.random()))
+# --- the river: from the end of the second canal from the south through the park into the harbour
+RIVP=chaikin([(-690,740),(-600,742),(-470,768),(-330,786),(-190,842),(-60,882),(90,878),(210,836),(310,800),(430,800),(560,800)],0) if 0 else [(-690,740),(-600,742),(-470,768),(-330,786),(-190,842),(-60,878),(90,876),(210,836),(310,804),(430,800),(560,800)]
+def smooth(p,n=3):
+    for _ in range(n):
+        q=[p[0]]
+        for a,b in zip(p,p[1:]): q+=[(a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25),(a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75)]
+        p=q+[p[-1]]
+    return p
+RIVL=LineString(smooth(RIVP));river=unary_union([RIVL.buffer(27),Point(-60,884).buffer(46)]).buffer(12).buffer(-12)
+river=unary_union([river,box(470,772,560,828)])
+land=land.difference(river);main=main.difference(river);PARK=[g.difference(river.buffer(5)) for g in PARK];PLAZA=[g.difference(river.buffer(7)) for g in PLAZA];LMP=LMP.difference(river.buffer(7))
+RB=[dict(x=-560,z=745,L=68,h=6,w=6.5),dict(x=-430,z=775,L=100,h=6.5,w=3.6),dict(x=-300,z=796,L=92,h=6.5,w=3.6),dict(x=430,z=800,L=105,h=6.8,w=7)]
+rb=unary_union([box(q['x']-q['w']-7,q['z']-q['L'],q['x']+q['w']+7,q['z']+q['L']) for q in RB]);no=unary_union([river.buffer(11),rb]);shapely.prepare(no)
+fun=box(-215,925,330,1000).difference(rw.buffer(4))   # the fair south of the river
+mill=(-205,905);pag=(150,790)
+no2=unary_union([no,fun,Point(*mill).buffer(16),Point(-250,740).buffer(20)]);shapely.prepare(no2)
+B=[b for b in B if not Polygon(b['P']).buffer(0).intersects(no2)]
+TREES=[t for t in TREES if not no2.contains(Point(t[0],t[1]))];PALM=[t for t in PALM if not no2.contains(Point(t[0],t[1]))];CARS=[t for t in CARS if not no.contains(Point(t[0],t[1]))]
+POOL=[g for g in POOL if not g.intersects(no)];FOOT=[f for f in FOOT if not f.intersects(no2)]
+paths=paths.difference(river.buffer(6)).union(river.buffer(12).difference(river.buffer(8)).intersection(box(-660,560,420,1000)))
+LMP=LMP.union(fun)
+for t in np.arange(30,RIVL.length-120,13):
+    for s in(-1,1):
+        a=RIVL.interpolate(t);b=RIVL.interpolate(t+1);x,z=a.x-(b.y-a.y)*s*44,a.y+(b.x-a.x)*s*44;p=Point(x,z)
+        if main.contains(p) and river.distance(p)>13 and not rb.contains(p) and not fun.contains(p) and not unary_union(FOOT[-1:]).contains(p) and not rw.contains(p) and p.distance(Point(*mill))>20 and R.random()<.8: TREES.append((x+R.uniform(-2,2),z+R.uniform(-2,2),R.choice([0,3,0,1]),R.uniform(7,12),R.random()))
+SIGHT+=[dict(k='market',x=-60,z=915),dict(k='fair',x=60,z=962),dict(k='mill',x=mill[0],z=mill[1]),dict(k='pagoda',x=-250,z=740),dict(k='foot',x=160,z=855),dict(k='sub',x=640,z=1020),dict(k='wreck',x=2560,z=1880),dict(k='fountain',x=700,z=900),dict(k='fort',x=-3230,z=1420)]
+print('река готова',len(TREES),len(B),river.area,len(polys(land)))
