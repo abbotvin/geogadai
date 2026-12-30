@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Ватертаун: катера и порт</title>
-<meta name="claude:search" content="Реалистичная 3D-игра про катер от первого лица в порту города-острова Ватертаун: настоящие волны, небоскрёбы, каналы с таунхаусами, пять катеров, работа за деньги и магазин новых лодок. Игрок ведёт катер, выполняет заказы и гонки, копит и покупает следующий. Симулятор лодки, motorboat simulator, speedboat driving game.">
+<meta name="claude:search" content="Реалистичная 3D-игра про катер от первого лица в порту города-острова Ватертаун: настоящие волны, небоскрёбы, каналы с таунхаусами, шесть катеров, прокачка, трюки, карта, работа за деньги и магазин новых лодок. Игрок ведёт катер, выполняет заказы и гонки, копит и покупает следующий. Симулятор лодки, motorboat simulator, speedboat driving game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -40,6 +40,16 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--buoy);outline-o
 input[type=range]{width:100%;height:44px;accent-color:var(--buoy);touch-action:none}
 kbd{font:700 15px/1 inherit;border:1.5px solid #ffffff70;border-radius:3px;padding:2px 6px;margin-right:4px}
 #keys{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;margin:0}#keys dd{margin:0;color:var(--dim)}#keys dt{white-space:nowrap}
+.upg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:14px 0;border-top:1px solid #2b5660;align-items:center}.upg b{font-size:23px;font-weight:800;line-height:1.1}.upg i{display:flex;gap:4px}.upg u{width:20px;height:8px;border-radius:2px;background:#ffffff30}.upg u.on{background:var(--buoy)}.upg span{color:var(--dim);grid-column:1/-1}.upg em{font-style:normal;font-weight:700}.upg button{background:var(--sail);color:#06252b;font-weight:800;border-radius:4px;font-size:19px;min-width:104px}.upg button:disabled{background:#37535a;color:#9db4b5}
+/* chart */
+#map{position:fixed;inset:0;z-index:7;background:#1a5476}#mapc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#map .x{position:absolute;right:10px;top:10px;font-size:30px;width:52px;height:52px;background:#06252be6;border-radius:4px}#mapt{position:absolute;right:16px;bottom:10px;margin:0;pointer-events:none;text-shadow:0 1px 6px #000a}
+#mapl{position:absolute;left:max(14px,env(safe-area-inset-left));top:14px;width:min(330px,calc(100% - 90px));background:#06252bed;border-radius:4px;padding:4px 16px 8px;display:grid;max-height:calc(100% - 80px);overflow-y:auto;touch-action:pan-y}#mapl>b{font-size:22px;padding-top:10px;line-height:1.1}#mapl>span{color:var(--dim);padding:3px 0 0}#mapl .go{background:var(--buoy);color:#1b0600;font-weight:800;border-radius:4px;margin:10px 0 4px;font-size:20px}#mapl .lnk{padding:0;text-align:left;color:#ffb49d;font-weight:700}
+.mj{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 8px;text-align:left;padding:9px 0;border-top:1px solid #2b5660;align-items:center}.mj:first-child{border-top:0}.mj i{grid-row:1/3;font-style:normal;font-weight:800;background:#ffd23c;color:#1b0600;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}.mj b{font-size:20px;line-height:1.1}.mj em{font-style:normal;font-weight:800;color:#ffb49d;font-variant-numeric:tabular-nums}.mj span{color:var(--dim);grid-column:2/-1;line-height:1.2}.mj:hover b,.mj.on b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+@media(min-width:721px){body:not(.touch) #tip{max-width:calc(100vw - 460px)}}
+@media(min-width:721px) and (max-width:1180px){#task{left:39%!important;font-size:18px}}
+#mini{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:190px;pointer-events:auto!important;cursor:pointer}.touch #mini{bottom:auto;top:86px;width:112px;height:112px}
+#nit{width:110px;height:8px;border-radius:4px;background:#ffffff38;overflow:hidden;margin:7px 0 0 auto}#nit i{display:block;height:100%;background:#4fd0ff}.touch #nit{margin:7px auto 0}
+.act{position:absolute;right:calc(max(26px,env(safe-area-inset-right)) + 100px);bottom:max(26px,env(safe-area-inset-bottom));pointer-events:auto!important;touch-action:none;width:88px;height:88px;border-radius:50%;border:2px solid #ffffff90;background:#06252b8c;font-weight:800;font-size:18px;padding:0}#bNit{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 100px)}.act:active{background:var(--buoy)}
 /* at sea */
 #hud{text-shadow:0 1px 8px #000b,0 0 2px #0008;pointer-events:none}#hud>*{pointer-events:none}
 #pay{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top))}#gain{font-size:18px;color:#ffc3b0;height:24px;font-variant-numeric:tabular-nums}
@@ -54,26 +64,33 @@ kbd{font:700 15px/1 inherit;border:1.5px solid #ffffff70;border-radius:3px;paddi
 #whl{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:min(42vw,190px);aspect-ratio:1;border:9px solid #f4f7f3b0;border-radius:50%;pointer-events:auto!important;touch-action:none}#whl::before,#whl::after{content:"";position:absolute;background:#f4f7f3a0;left:50%;top:50%}#whl::before{width:8px;height:50%;transform:translateX(-50%)}#whl::after{width:100%;height:8px;transform:translate(-50%,-50%)}
 #nub{display:none;position:absolute;inset:27%;border-radius:50%;background:var(--buoy)}.walk #nub{display:block}.walk #whl{border-width:3px;background:#06252b55}.walk #whl::before,.walk #whl::after{display:none}
 #err{position:fixed;inset:auto 20px 20px;background:#7c1b07;padding:14px 18px;border-radius:4px;z-index:20}
-@media(max-width:720px){#boat{grid-template-columns:minmax(0,1fr)}#task{top:58px;max-width:88vw}#tool button{padding:0 8px;font-size:16px}#dock p.txt{display:none}#spec{gap:4px 18px}#spec b{font-size:22px}.nav .main{flex:1}}
-@media(max-height:460px){#dock h1{font-size:34px}#boat h2{font-size:28px}#spec{margin-top:4px}#dock p.txt{display:none}#boat{grid-template-columns:minmax(0,1fr) auto}#whl{width:132px}#lev{height:58vh}}
+@media(max-width:720px){#hud #tool{left:0;right:0;top:4px;justify-content:space-between;padding:0 6px}#pay{top:54px}.touch #mini{top:122px}#mapt{display:none}#boat{grid-template-columns:minmax(0,1fr)}#task{top:62px;left:auto;right:16px;transform:none;text-align:right;max-width:58vw}#tool button{padding:0 8px;font-size:16px}#dock p.txt{display:none}#spec{gap:4px 18px}#spec b{font-size:22px}.nav .main{flex:1}}
+@media(max-width:720px) and (orientation:portrait){#mapl{top:auto;bottom:40px;width:auto;right:14px;max-height:38%}.touch #tip{top:262px;bottom:auto}.nav{gap:6px}.nav .main{white-space:nowrap;padding:0 14px}#nextb,#prev{flex:none;width:46px}#bUp{padding:0 12px!important}.act{right:max(26px,env(safe-area-inset-right));bottom:calc(max(26px,env(safe-area-inset-bottom)) + 286px)}#bNit{right:calc(max(26px,env(safe-area-inset-right)) + 98px);bottom:calc(max(26px,env(safe-area-inset-bottom)) + 286px)}}
+@media(max-width:720px) and (orientation:landscape){#hud #tool{left:auto;right:12px;gap:0 12px}#task{top:46px}#bUp{font-size:17px!important;padding:0 12px!important}}
+@media(orientation:landscape){.touch #tip{max-width:44vw}}
+@media(max-height:640px){#up h3{margin-bottom:2px}#up #upn{margin:0 0 4px!important}.upg{padding:8px 0;gap:1px 14px}.upg b{font-size:20px}.upg button{min-height:38px;height:38px}}
+@media(max-height:460px){#task{top:56px}.touch #mini{width:96px;height:96px}.act{width:72px;height:72px}#bNit{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 82px)}#dock h1{font-size:34px}#boat h2{font-size:28px}#spec{margin-top:4px}#dock p.txt{display:none}#boat{grid-template-columns:minmax(0,1fr) auto}#whl{width:132px}#lev{height:58vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud" class="lay" hidden>
  <div id="pay"><div class="cash" id="cash">$0</div><div id="gain"></div></div>
  <div id="task" hidden><b id="tn"></b><span id="ti"></span></div>
- <div id="tool"><button id="bJob">Заказы</button><button id="bWalk">Встать</button><button id="bCam">Вид</button><button id="bDock">Марина</button><button id="bSet">Меню</button></div>
+ <div id="tool"><button id="bMap">Карта</button><button id="bJob">Заказы</button><button id="bWalk">Встать</button><button id="bCam">Вид</button><button id="bDock">Марина</button><button id="bSet">Меню</button></div>
  <div id="mark" hidden><i></i><span></span></div>
  <div id="say" style="opacity:0"></div><div id="tip"></div>
- <div id="spd"><b id="kn">0</b><small id="kmh"></small></div>
+ <div id="spd"><b id="kn">0</b><small id="kmh"></small><div id="nit" hidden><i></i></div></div>
+ <canvas id="mini" width="380" height="380"></canvas><button id="bJump" class="act" hidden>Прыжок</button><button id="bNit" class="act" hidden>Нитро</button>
  <div id="whl" hidden><i id="nub"></i></div><div id="lev" hidden><i></i></div>
 </div>
 <div id="dock" class="lay" hidden>
  <header><h1>Ватертаун</h1><div style="text-align:right"><div class="cash" id="cash2">$0</div><button id="bSet2" style="padding-right:0">Настройки</button></div></header>
  <div id="boat"><div><h2 id="bn"></h2><p id="bk"></p><p class="txt" id="bt"></p><div id="spec"></div><div id="dots"></div></div>
- <div class="nav"><button class="ar" id="prev" aria-label="Предыдущий катер">←</button><button class="ar" id="nextb" aria-label="Следующий катер">→</button><button class="main" id="go">На воду</button></div></div>
+ <div class="nav"><button class="ar" id="prev" aria-label="Предыдущий катер">←</button><button class="ar" id="nextb" aria-label="Следующий катер">→</button><button class="ar" id="bUp" style="width:auto;padding:0 18px;font-size:20px;font-weight:800">Прокачка</button><button class="main" id="go">На воду</button></div></div>
 </div>
 <div id="jobs" class="sheet" hidden><button class="x" data-x aria-label="Закрыть">×</button><h3>Заказы</h3><p style="margin:0 0 12px;color:var(--dim)">Просто кататься тоже выгодно: платят за каждый километр, быстрее значит больше.</p><div id="jl"></div></div>
+<div id="up" class="sheet" hidden><button class="x" data-x aria-label="Закрыть">×</button><h3>Прокачка</h3><p id="upn" style="margin:0 0 12px;color:var(--dim)"></p><div id="ul"></div></div>
+<div id="map" hidden><canvas id="mapc"></canvas><div id="mapl"></div><button class="x" data-x aria-label="Закрыть карту">×</button><p id="mapt">Нажмите на воду, чтобы поставить метку</p></div>
 <div id="set" class="sheet" hidden><button class="x" data-x aria-label="Закрыть">×</button><h3>Меню</h3>
  <h4>Море</h4><div class="seg" data-k="sea"></div><h4>Время</h4><div class="seg" data-k="tod"></div><h4>Небо</h4><div class="seg" data-k="sky"></div><h4>Графика</h4><div class="seg" data-k="q"></div>
  <h4><label for="vol">Громкость</label></h4><input type="range" id="vol" min="0" max="1" step=".05"><h4>Управление</h4><dl id="keys"></dl><button id="full" style="padding-left:0;font-weight:700;margin-top:10px">Во весь экран</button><p style="color:var(--dim);font-size:15px;margin:12px 0 0">Звук двигателей и модель A320: FlightGear (GPL v2). Море, ветер и чайки: OpenGameArt (CC0). Небо и фасады: AirRealistic. Город Ватертаун и катера вымышленные.</p></div>

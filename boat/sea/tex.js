@@ -26,15 +26,15 @@ vec4 cc(vec2 u,float h){float n=fb(u,vec2(5.));return vec4(vec3(.86+.1*n)*(.86+.
 float st(vec2 u){vec2 q=vec2(u.x+u.y,u.x-u.y)*5.,f=abs(fract(q)-.5);float a=0.;a=max(a,step(.452,f.x)*step(f.x,.474)*step(.38,fract(q.y*11.)));a=max(a,step(.452,f.y)*step(f.y,.474)*step(.38,fract(q.x*11.)));return a;}
 float hh(vec2 u){vec2 d=dm(u);float e=max(d.x,d.y);vec2 w=wo(u,96.);return (1.-pow(e,5.))*.82+.05*smoothstep(0.,.3,w.y-w.x)+.10*st(u);}
 vec4 cc(vec2 u,float h){vec2 d=dm(u);float n=fb(u,vec2(5.)),s=st(u);vec3 c=vec3(.86+.1*n)*mix(1.,.55,smoothstep(.93,1.,max(d.x,d.y)));return vec4(mix(c,vec3(1.),s*.6),mix(.48+.16*n,.8,s));}`},
-  gel: {m:1.4, k:.05, s:`float hh(vec2 u){return .5+.5*fb(u,vec2(60.));}
+  gel: {m:1.4, k:.07, s:`float hh(vec2 u){return .5+.32*fb(u,vec2(60.))+.5*fb(u,vec2(9.));}
 vec4 cc(vec2 u,float h){float n=fb(u,vec2(4.)),s=smoothstep(.60,.78,fb(u+.3,vec2(26.)));float sc=smoothstep(.985,1.,sin((u.x*.7+u.y+vn(u,vec2(9.))*.06)*620.))*smoothstep(.55,.7,fb(u,vec2(7.)));return vec4(vec3(.95+.05*n)*(1.-.05*s),.16+.16*n+.10*s+.12*sc);}`},
   skid: {m:.16, k:1.5, s:`float hh(vec2 u){vec2 q=u*16.;q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q)-.5;f=abs(f);float d=f.x+f.y*.9;return smoothstep(.46,.30,d)*.9+.06*fb(u,vec2(40.));}
 vec4 cc(vec2 u,float h){float n=fb(u,vec2(4.));return vec4(vec3(.93)*(1.-.22*(1.-h)*(.5+n)),.62-.12*h);}`},
   eva: {m:.5, k:1.2, s:`float ln(vec2 u){float x=fract(u.x*8.);return smoothstep(.0,.045,x)*smoothstep(1.,.955,x);}
 float hh(vec2 u){float t=ln(u);float br=vn(u,vec2(300.,40.));return mix(.1,.8+.2*br,t);}
 vec4 cc(vec2 u,float h){float t=ln(u),n=fb(u,vec2(5.)),b=vn(u,vec2(240.,30.));vec3 c=mix(vec3(.02),vec3(.20,.205,.21)*(.8+.35*b)*(.9+.2*n),t);return vec4(c,.88);}`},
-  rubber: {m:.35, k:.8, s:`float hh(vec2 u){vec2 q=u*60.;return .5+.25*(sin(q.x*6.2831853)*sin(q.y*6.2831853))+.2*fb(u,vec2(20.));}
-vec4 cc(vec2 u,float h){float n=fb(u,vec2(5.)),s=smoothstep(.55,.8,fb(u+.4,vec2(14.)));return vec4(vec3(.9+.1*n)*(1.-.1*s),.58+.2*n);}`},
+  rubber: {m:.9, k:.34, s:`float hh(vec2 u){vec2 q=u*150.;float wr=1.-abs(fb(u,vec2(5.,9.))*2.-1.);return .5+.035*(sin(q.x*6.2831853)*sin(q.y*6.2831853))+.12*fb(u,vec2(70.))+.55*pow(wr,5.)*smoothstep(.45,.75,fb(u+.7,vec2(3.)));}
+vec4 cc(vec2 u,float h){float n=fb(u,vec2(5.)),s=smoothstep(.55,.8,fb(u+.4,vec2(14.))),sc=smoothstep(.965,1.,sin((u.x*.35+u.y+vn(u,vec2(6.))*.12)*190.))*smoothstep(.56,.72,fb(u+.2,vec2(6.))),d=smoothstep(.45,.8,fb(u,vec2(3.,8.)));return vec4(vec3(.88+.14*n)*(1.-.12*s)*mix(vec3(1.),vec3(.90,.87,.80),d*.55)*(1.+.35*sc),.50+.24*n+.12*s-.08*sc);}`},
   steel: {m:.3, k:.12, s:`float hh(vec2 u){return fb(u,vec2(4.,220.));}
 vec4 cc(vec2 u,float h){float n=fb(u,vec2(6.,40.));return vec4(vec3(.93),.12+.16*n);}`},
   plast: {m:.22, k:.75, s:`float hh(vec2 u){vec2 w=wo(u,44.);return .4+.4*smoothstep(0.,.4,w.x)+.2*fb(u,vec2(30.));}

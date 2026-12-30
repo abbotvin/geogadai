@@ -51,7 +51,7 @@ export class Sea {
   step(dt) { this.t += dt; const r = this.r, N = this.N, n = Math.log2(N); this.k ^= 1; const k = this.k;
     CASC.forEach((c, i) => { this.us.tH.value = this.h0[i]; this.us.uL.value = c.L; this.us.uT.value = -this.t; let a = 0; this.pS.run(r, this.pp[0]);
       for (let v = 0; v < 2; v++) { this.uf.uV.value = v; for (let s = 1; s <= n; s++) { this.uf.uS.value = 1 << s; this.uf.t0.value = this.pp[a].textures[0]; this.uf.t1.value = this.pp[a].textures[1]; a ^= 1; this.pF.run(r, this.pp[a]); } }
-      const U = this.uo; U.t0.value = this.pp[a].textures[0]; U.t1.value = this.pp[a].textures[1]; U.tP.value = this.out[i][k ^ 1].textures[0]; U.uCh.value = this.ch * [1, .95, .8][i]; const B = this.o.foam; U.uFo.value.set(this.first > 0 ? -9 : [.42, .36, .2][i] + B, Math.exp(-dt * [.35, .6, 1.6][i]), dt * [.02, .05, .2][i], [2.2, 1.8, 1.4][i]); this.pO.run(r, this.out[i][k]); });
+      const U = this.uo; U.t0.value = this.pp[a].textures[0]; U.t1.value = this.pp[a].textures[1]; U.tP.value = this.out[i][k ^ 1].textures[0]; U.uCh.value = this.ch * [1, .95, .8][i]; const B = this.o.foam; U.uFo.value.set(this.first > 0 ? -9 : [.42, .36, .2][i] + B, Math.exp(-dt * [.35, .6, 1.6][i]), dt * [.02, .05, .2][i], [4.2, 4, 1.4][i]); this.pO.run(r, this.out[i][k]); });
     if (this.first > 0) this.first--; this.phys(); }
   tex(i, j) { return this.out[i][this.k].textures[j]; }
   // the long waves once more in numbers
