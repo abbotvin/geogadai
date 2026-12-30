@@ -1,3 +1,4 @@
+import { makePost } from './post.js';
 import * as THREE from '../lib/three.module.min.js';
 import { Footballer, KITS, SKINS, HAIR_COLORS, EYES, BOOTS, HAIRS, BEARDS, BANDS } from './player.js';
 import { Field, CAMS, POSITIONS, TRIES } from './field.js';
@@ -62,6 +63,7 @@ const teamName = t => t === 'red' ? 'красные' : 'синие';
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true, powerPreference: 'high-performance' });
 const coarse = matchMedia('(pointer:coarse)').matches; if (coarse) document.body.classList.add('touch');
 renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
+const post = makePost(renderer, coarse ? 1 : 2);
 const studio = new THREE.Scene(), eye = new THREE.PerspectiveCamera(26, 1, .1, 50);
 studio.add(new THREE.HemisphereLight('#e8eeff', '#38406a', .75));
 const key = new THREE.DirectionalLight('#fff4e6', 2.9); key.position.set(-2.2, 3.6, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 3, bottom: -2.4 }); key.shadow.bias = -.0005; key.shadow.normalBias = .008;
@@ -81,7 +83,9 @@ let last = 0, VW = 0, VH = 0, step = .016;
 let ratio = renderer.getPixelRatio(), avg = .016, count = 0;
 function adapt(raw) {
   if (raw > .25 || game.fixedQuality) return; avg += (raw - avg) * .04; if (++count < 100) return;
-  if (avg > .0205 && ratio > .75) { ratio = Math.max(.75, ratio * .82); renderer.setPixelRatio(ratio); count = 0; avg = .016; }
+  if (avg > .0205 && post.level > 1) { post.lower(); count = 0; avg = .016; }
+  else if (avg > .0205 && ratio <= .76 && post.level) { post.lower(); count = 0; avg = .016; }
+  else if (avg > .0205 && ratio > .75) { ratio = Math.max(.75, ratio * .82); renderer.setPixelRatio(ratio); count = 0; avg = .016; }
 }
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; step += (Math.min(.05, raw) - step) * (raw > .05 ? 1 : .35); const dt = step; // ровный шаг времени
@@ -89,7 +93,7 @@ function frame(now) {
   if (screen === 'match' && field) {
     if (!field.scene.environment) lightFromSky(renderer, field.scene, field.env);
     adapt(raw); field.camera.aspect = VW / VH; field.camera.updateProjectionMatrix(); field.update(dt); if (!field) return;
-    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.5; renderer.setViewport(0, 0, VW, VH); renderer.render(field.scene, field.camera);
+    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.5; renderer.setViewport(0, 0, VW, VH); post.render(field.scene, field.camera);
   } else if (screen === 'create' || screen === 'menu' || screen === 'cheer') {
     if (dirty) rebuild(); const r = $({ create: 'stageCreate', menu: 'stageMenu', cheer: 'stageCheer' }[screen]).getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
     hero.animate(dt, 0); hero.root.rotation.y = turn; hero.root.position.set(0, 0, 0); if (screen === 'cheer') { cheerT += dt; const q = applyCheer(hero, S.cheer, cheerT); hero.root.position.set(q.dx * .7, 0, q.dz * .5); hero.settle(dt, 17); } face += (faceTo - face) * Math.min(1, dt * 6); const h = hero.root.scale.x;
@@ -357,7 +361,7 @@ function play(team, mode, cup = null, o = {}) {
     cam: S.cam, onPause: setPause, onCam: c => { if (!field.drill) { S.cam = c; save(); } toast(`Камера: ${CAMS[c]}`); }, onSay: toast, onEvent, onBanner: (...a) => { $('toast').classList.remove('on'); banner(...a); }, onSelect: who, onEnd: finish,
     onWipe: () => { const w = $('wipe'); w.classList.remove('go2'); void w.offsetWidth; w.classList.add('go2'); },
     onStart: () => { $('intro').hidden = true; $('match').classList.remove('walk'); toast(o.train === 'pens' ? 'Прицелься и держи удар: чем дольше, тем сильнее' : o.train === 'shots' ? 'Прими пас и бей. Кнопку удара можно зажать заранее' : coarse ? 'Стик слева, кнопки справа. Удар держи дольше, чтобы бить сильнее' : 'Shift рывок, F пас или смена игрока, Пробел удар, Q подкат, V камера'); }, onFrame: hud,
-  }, { cup: cup ? mode : 'Свободный матч', decisive: !!cup && cup !== 'league', ...o, mood });
+  }, { cup: cup ? mode : 'Свободный матч', decisive: !!cup && cup !== 'league' && cup !== 'train', ...o, mood });
   document.activeElement?.blur();
 }
 // счёт и список голов на экране результата
@@ -461,4 +465,4 @@ if (cloud.status === 'wait') {
 }
 choose();
 show(!S.created ? 'create' : D.accounts.reduce((n, a) => n + done(a).length, 0) > 1 ? 'players' : 'menu'); requestAnimationFrame(frame);
-window.game = { get field() { return field; }, get state() { return S; }, get data() { return D; } };
+window.game = { get field() { return field; }, get state() { return S; }, get data() { return D; }, post };

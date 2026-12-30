@@ -1,7 +1,7 @@
 // Фактуры: газон, бетон, фасады — картинки из textures/; ткань, кожа, волосы и мяч считаются прямо на видеокарте.
 import * as THREE from '../lib/three.module.min.js';
 // общие настройки погоды: влажность поля и свет в окнах
-export const MOOD = { wet: { value: 0 }, night: { value: 0 } };
+export const MOOD = { wet: { value: 0 }, night: { value: 0 }, raw: { value: 1 } }; // raw — альфа неба: 0, когда кадр идёт через js/post.js
 const loader = new THREE.TextureLoader(), url = n => new URL(`../textures/${n}.jpg`, import.meta.url).href;
 export function tex(n, color = true) { const t = loader.load(url(n)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; }
 const NOISE = `float hs(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -74,7 +74,18 @@ export const paintMaterial = map => patch(new THREE.MeshStandardMaterial({ color
 // картинка ложится на грани по размеру предмета, без растягивания; size — метров на одну плитку
 export function boxMaterial(name, size, o = {}, roof = false) {
   const map = boxMaterial[name] ||= tex(name); return patch(new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .6, ...o }), 'vO=position;vN=normal;vS=modelMatrix[3].x*.37+modelMatrix[3].z*.11;', 'varying vec3 vO;varying vec3 vN;varying float vS;\n', { key: 'box' + name + size + roof, head: 'uniform sampler2D uG;uniform float uNight;\n',
-    color: `vec3 an=abs(vN);vec2 buv=an.y>.6?vO.xz:an.x>.6?vO.zy:vO.xy;vec3 bt=texture2D(uG,buv/${size.toFixed(2)}).rgb;${roof ? 'if(an.y>.6)bt=vec3(.3);' : ''}diffuseColor.rgb*=bt*1.45*${name === 'panel' ? '(.93+.1*ns(vec3(buv.x*1.4,buv.y*.1,5.)))' : '(.8+.26*ns(vec3(buv*.35,2.))+.1*ns(vec3(buv.x*2.2,buv.y*.12,5.)))'};float glass=smoothstep(.06,.0,bt.r-bt.b)*smoothstep(.45,.2,bt.r);`, rough: roof ? 'roughnessFactor=mix(roughnessFactor,.12,glass);' : '', glow: roof ? 'totalEmissiveRadiance+=uNight*glass*step(.52,hs(vec3(floor(buv*4.),floor(vN.x*3.+vN.z*7.)+fract(vS)*50.)))*vec3(1.,.72,.38)*.9;' : '' }, { uG: { value: map }, uNight: MOOD.night });
+    color: `vec3 an=abs(vN);vec2 buv=an.y>.6?vO.xz:an.x>.6?vO.zy:vO.xy;vec3 bt=texture2D(uG,buv/${size.toFixed(2)}).rgb;${roof ? 'if(an.y>.6)bt=vec3(.3);' : ''}diffuseColor.rgb*=bt*1.45*${name === 'panel' ? '(.93+.1*ns(vec3(buv.x*1.4,buv.y*.1,5.)))' : '(.8+.26*ns(vec3(buv*.35,2.))+.1*ns(vec3(buv.x*2.2,buv.y*.12,5.)))'};float glass=smoothstep(.06,.0,bt.r-bt.b)*smoothstep(.45,.2,bt.r);`, rough: roof ? 'roughnessFactor=mix(roughnessFactor,.12,glass);' : '', glow: roof ? 'vec2 wb=buv/3.,wc=floor(wb),wf=abs(fract(wb)-vec2(.5,.5));float wa=min(.25,max(fwidth(wb.x),fwidth(wb.y))*.6+.02),wid=hs(vec3(wc,floor(vN.x*3.+vN.z*7.+.5)+floor(vS*8.+.5))),win=smoothstep(.3+wa,.3-wa,wf.x)*smoothstep(.31+wa,.31-wa,wf.y)*step(an.y,.6);totalEmissiveRadiance+=uNight*win*smoothstep(.7,.72,wid)*mix(vec3(1.,.62,.28),vec3(.8,.86,1.),step(.94,wid))*(.25+.55*fract(wid*37.));' : '' }, { uG: { value: map }, uNight: MOOD.night });
+}
+// Ряды кресел: щели между сиденьями, выгоревший и свежий пластик; вдали рисунок сходит на ровный цвет
+export const seatMaterial = (color, k) => patch(new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(k), roughness: .5, envMapIntensity: .55 * k }), 'vO=position;', 'varying vec3 vO;\n', { key: 'seat', head: '',
+  color: 'float su=vO.x/.62,sf=smoothstep(.45,.08,fwidth(su)),sc=abs(fract(su)-.5),gap=smoothstep(.40,.46,sc);diffuseColor.rgb*=mix(1.,(.78+.4*hs(vec3(floor(su),floor(vO.z*9.),3.)))*(1.-.75*gap)*(1.-.35*smoothstep(.32,.1,sc)*smoothstep(.05,.2,vO.y)),sf)*mix(.86,1.,sf)*(.7+.3*smoothstep(-.2,.12,vO.y));' });
+// Крона дерева: сотни мазков листвы, снизу темнее, сверху освещённые
+export function treeMaterial() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); let r = 11; const R = () => (r = r * 16807 % 2147483647) / 2147483647;
+  g.strokeStyle = '#2b241c'; g.lineCap = 'round'; for (const [x, y, w] of [[128, 90, 9], [92, 120, 5], [165, 112, 5], [110, 70, 4], [150, 62, 4]]) { g.lineWidth = w; g.beginPath(); g.moveTo(128, 256); g.quadraticCurveTo(128, 185, x, y); g.stroke(); }
+  const puffs = Array.from({ length: 17 }, () => { const a = R() * 6.28, d = Math.sqrt(R()); return [128 + Math.cos(a) * d * 78, 98 + Math.sin(a) * d * 66, 24 + R() * 20]; }).sort((a, b) => b[1] - a[1]);
+  for (const [px, py, pr] of puffs) for (let i = 0; i < 230; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * pr, x = px + Math.cos(a) * d, y = py + Math.sin(a) * d * .82, k = Math.max(0, Math.min(1, .5 - (y - py) / pr * .42 - (y - 98) / 260)) * (.75 + R() * .5); g.fillStyle = `rgb(${28 + 88 * k | 0},${42 + 104 * k | 0},${20 + 36 * k | 0})`; g.beginPath(); g.ellipse(x, y, 1.4 + R() * 2.2, 1 + R() * 1.3, R() * 3.1, 0, 6.3); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return patch(new THREE.MeshStandardMaterial({ map: t, alphaTest: .42, side: THREE.DoubleSide, roughness: 1, envMapIntensity: .5 }), '', '', { key: 'tree', head: 'uniform float uNight;\n', color: 'diffuseColor.rgb*=1.-.72*uNight;', normal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' }, { uNight: MOOD.night });
 }
 // Отражённый свет неба: material.envMap для всей сцены
 export function lightFromSky(renderer, scene, env) { const p = new THREE.PMREMGenerator(renderer); scene.userData.env?.dispose(); const t = scene.userData.env = p.fromScene(env, .02, 1, 900); scene.environment = t.texture; p.dispose(); }
