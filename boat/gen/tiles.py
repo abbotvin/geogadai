@@ -15,6 +15,7 @@ drive=[]
 stree=shapely.STRtree([Point(t[0],t[1]) for t in TREES])
 LAY=[('city',city,(.150,.150,.151)),('port',port,(.118,.119,.122)),('park',parks,(.048,.07,.026)),('beach',beach,(.36,.305,.22)),('rock',rock,(.17,.155,.13)),
  ('walk',walk,(.225,.224,.222)),('plaza',plaza,(.205,.204,.203)),('paths',paths.union(pond.buffer(4)),(.26,.225,.17)),('pond',unary_union([pond]+POOL),(.012,.026,.048)),('pooledge',unary_union([p.buffer(1.1).difference(p) for p in POOL]),(.3,.29,.27)),('rw',rw,(.2,.2,.2)),('rs',rs,(.046,.048,.052)),('foot',foot,(.19,.185,.175))]
+LAY+=[('lm',LMP,(.23,.225,.215))]+AIRP
 for n,g,c in LAY: shapely.prepare(g)
 def draw(x0,z0,S,n):
     pad=16;m=S/n;X0=x0-pad*m;Z0=z0-pad*m;k=n+2*pad;bb=box(X0,Z0,X0+k*m,Z0+k*m);T=lambda r:np.round(((np.array(r)-[X0,Z0])/m-.5)*16).astype(np.int32)

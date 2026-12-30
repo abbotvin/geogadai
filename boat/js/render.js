@@ -8,7 +8,7 @@ import {by} from './mem.js';
 // height of the camera above the ground: right over the runway the near plane must not cut the surface open
 const G0=(g,c)=>{const h=g.height?c.y-g.height(c.x,c.z):99;return h>0?h:99;};
 export class Renderer {
-  constructor(canvas, opt) { this.opt=opt; const r=this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false,stencil:false}); r.setPixelRatio(1); r.autoClear=false; r.outputColorSpace=T.LinearSRGBColorSpace; r.toneMapping=T.NoToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap; r.info.autoReset=true;
+  constructor(canvas, opt) { this.opt=opt; const r=this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false,stencil:false}); r.setPixelRatio(1); r.autoClear=false; r.outputColorSpace=T.LinearSRGBColorSpace; r.toneMapping=T.NoToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=opt.lite?T.PCFShadowMap:T.PCFSoftShadowMap; r.info.autoReset=true;
     r.getContext().getExtension('EXT_color_buffer_float'); r.getContext().getExtension('OES_texture_float_linear');
     this.atmo=new Atmosphere(r); this.clouds=new Clouds(r,this.atmo); this.ground=new Ground(r,this.atmo,this.clouds,opt.base||''); this.plane=new Plane(r,this.atmo,this.clouds); this.ground.lite=this.plane.lite=!!opt.lite; this.ground.maxTex=opt.lite?by(22,17,13):56; r.shadowMap.autoUpdate=false;
     this.cam=new T.PerspectiveCamera(55,1,1,700000); this.camP=new T.PerspectiveCamera(55,1,.1,400); this.camW=new T.Vector3(); this.iv=new T.Matrix4();

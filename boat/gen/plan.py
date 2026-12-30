@@ -327,3 +327,44 @@ isw=lambda x,z:-2500<x<-700 and abs(z)<1300
 TREES=[(*W1(t[0],t[1]),*t[2:]) if isw(t[0],t[1]) else t for t in TREES];PALM=[(*W1(t[0],t[1]),t[2]) if isw(t[0],t[1]) else t for t in PALM];SHADE=[(*W1(t[0],t[1]),t[2]) if isw(t[0],t[1]) else t for t in SHADE]
 CARS=[(*W1(t[0],t[1]),t[2]-an(t[0])) if isw(t[0],t[1]) else t for t in CARS];PIER=[(*W1(t[0],t[1]),*t[2:4],an(t[0])) if isw(t[0],t[1]) else t for t in PIER];BOATS=[(*W1(t[0],t[1]),t[2]+math.degrees(an(t[0])),t[3]) if isw(t[0],t[1]) else t for t in BOATS]
 print('дома',len(B),'деревья',len(TREES),'пальмы',len(PALM),'машины',len(CARS),'лодки',len(BOATS),'контейнеры',len(YARD),'краски',len(PAL),'площадь км2',round(land.area/1e6,2))
+# --- the airport island north of the city, the bridge to it, sights
+BR=dict(x=1280,z0=-1085,z1=-2000,h=17)
+air=Polygon(chaikin([(700,-2555),(3330,-2555),(3400,-2500),(3400,-2060),(3300,-1985),(1050,-1960),(720,-2030),(640,-2200),(640,-2490)],2));islets['air']=air
+islets['statue']=Point(1250,1335).buffer(21);land=unary_union([land,air,islets['statue']])
+def line(p,w): return LineString(p).buffer(w/2,cap_style='flat',join_style='round')
+RWZ=-2440;R0,R1=830,3220
+AROAD=[((1280,-2000),(1280,-2042),(1300,-2050),(2560,-2050)),((2560,-2050),(2560,-2020),(1330,-2020),(1300,-2050))]
+APRON=unary_union([box(1240,-2285,2680,-2135),box(2720,-2285,3120,-2170)])
+AIRP=[('concrete',APRON,(.30,.295,.28)),('rwy',unary_union([box(R0-60,RWZ-30,R1+60,RWZ+30)]),(.13,.13,.132)),('taxi',unary_union([line([(850,-2320),(3190,-2320)],22)]+[line([(x,-2320),(x,RWZ)],22) for x in(860,1500,3180)]+[line([(x,-2320),(x+110,RWZ)],24) for x in(2050,2500)]+[line([(x,-2320),(x,-2280)],22) for x in(1400,1800,2200,2600,2900)]),(.155,.155,.157)),
+ ('aroad',unary_union([line(p,12) for p in AROAD]+[box(1380,-2036,2480,-2004)]),(.05,.052,.056))]
+mk=[box(R0+x,RWZ-22,R0+x+34,RWZ-22) for x in()]
+for e,s in((R0,1),(R1,-1)):
+    for k in range(-6,6): mk.append(box(*sorted((e+s*8,e+s*40)),0,0) if 0 else box(min(e+s*8,e+s*40),RWZ+k*3.6+.9,max(e+s*8,e+s*40),RWZ+k*3.6+2.7))
+    for t in(-1,1): mk.append(box(min(e+s*300,e+s*348),RWZ+t*10-3,max(e+s*300,e+s*348),RWZ+t*10+3))
+mk+=[box(x,RWZ-.5,x+30,RWZ+.5) for x in range(R0+70,R1-90,52)]+[box(R0,RWZ+t*22-.5,R1,RWZ+t*22+.5) for t in(-1,1)]
+mk+=[box(x,-2034+q*14,x+.18,-2029+q*14) for x in np.arange(1385,2478,2.7) for q in(0,1)]
+YL=[line([(850,-2320),(3190,-2320)],.5)]+[line([(x,-2320),(x,RWZ+22)],.5) for x in(860,1500,3180)]+[line([(x,-2320),(x+95,RWZ+22)],.5) for x in(2050,2500)]+[line([(1250,-2262),(2670,-2262)],.5)]
+GATE=[1330+k*92 for k in range(14)]
+YL+=[line([(x,-2262),(x,-2165)],.45) for x in GATE]
+AIRP+=[('marks',unary_union(mk),(.62,.62,.60)),('yl',unary_union(YL),(.55,.40,.04))]
+SIGHT=[dict(k='wheel',x=900,z=1101),dict(k='tv',x=30,z=-560),dict(k='stadium',x=52,z=690),dict(k='opera',x=1728,z=-952),dict(k='statue',x=1250,z=1335),dict(k='dome',x=215,z=-20),dict(k='church',x=205,z=560),dict(k='clock',x=1010,z=-1098),
+ dict(k='tower',x=1210,z=-2110),dict(k='terminal',x=1930,z=-2098),dict(k='hangar',x=2790,z=-2130),dict(k='hangar',x=2900,z=-2130),dict(k='hangar',x=3010,z=-2130),dict(k='arch',x=430,z=-1085)]
+RAD=dict(wheel=30,tv=34,stadium=112,opera=70,dome=40,church=34,clock=16,arch=14)
+KEEP=[(s['x'],s['z'],RAD[s['k']]) for s in SIGHT if s['k'] in RAD]+[(1280,-1095,26)]
+ok=lambda t:all((t[0]-x)**2+(t[1]-z)**2>r*r for x,z,r in KEEP)
+TREES=[t for t in TREES if ok(t)];PALM=[t for t in PALM if ok(t)];B=[b for b in B if ok(b['P'][0]) or b['P'][0][0]>440 and b['h']>12]
+for s in SIGHT:
+    if s['k'] in('stadium','tv','dome','church'): PLAZA.append(Point(s['x'],s['z']).buffer(RAD[s['k']]-3).intersection(main))
+LMP=unary_union([Point(s['x'],s['z']).buffer(RAD[s['k']]-3) for s in SIGHT if s['k'] in('stadium','tv','dome','church')])
+for x in np.arange(1385,2478,2.7):
+    for q in(0,1):
+        if R.random()<.62: CARS.append((float(x)+1.35,-2031.5+q*14,math.pi/2))
+for x in range(1320,2560,17): PALM.append((x,-2060,R.uniform(0,360)))
+for _ in range(340):
+    x,z=R.uniform(660,1230),R.uniform(-2230,-1980)
+    if air.buffer(-25).contains(Point(x,z)): TREES.append((x,z,R.choice([0,0,3,1]),R.uniform(5,10),R.random()))
+ROAD_L=[([(1280,-1040),(1280,-2042)],6,3),([(1280,-2042),(1300,-2050),(2560,-2050)],6,3)]
+print('аэропорт готов',len(TREES),len(B))
+for x in range(470,1490,19):
+    if ok((x,-1122)): PALM.append((x,-1122,R.uniform(0,360)))
+    if ok((x,-1064)): TREES.append((x+R.uniform(-3,3),-1066+R.uniform(-3,3),R.choice([0,0,1]),R.uniform(6,11),R.random()))

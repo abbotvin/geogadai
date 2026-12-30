@@ -9,7 +9,7 @@ export class View extends Renderer {
     r.shadowMap.needsUpdate = false; G.U.uPSon.value = 0;
     r.setClearColor(0, 0); r.setRenderTarget(this.A); r.clear(true, true, false); r.render(G.scene, c); if (this.extra) { r.setRenderTarget(this.A); r.render(this.extra(rel, c, s, dt), c); }
     if (this.clouds.uShO.value.z < 1) { this.clouds.camW = s.camW; this.clouds.shadow(); } else this.clouds.uShO.value.set(this.clouds.shPos.x - s.camW.x, this.clouds.shPos.z - s.camW.z, 52000, 0);
-    O.prep(s.camW, c); if (O.sky(s.snap)) { this.envN = (this.envN || 0) + 1; if (s.snap || this.envN < 4 || this.envN % 50 === 1) P.env?.(); } O.boat(rel, s.pq, c, 2 * Math.tan(c.fov * Math.PI / 360) / this.H); O.bm = s.showPlane === false ? null : P.b; O.draw(this.A, c); if (this.after) { r.setRenderTarget(this.A); r.render(this.after, c); }
+    O.prep(s.camW, c); if (O.sky(s.snap)) { this.envN = (this.envN || 0) + 1; if (s.snap || this.envN < 4 || this.envN % (this.opt.lite ? 500 : 140) === 1) P.env?.(); } O.boat(rel, s.pq, c, 2 * Math.tan(c.fov * Math.PI / 360) / this.H); O.bm = s.showPlane === false ? null : P.b; O.draw(this.A, c); if (this.after) { r.setRenderTarget(this.A); r.render(this.after, c); }
     this.clouds.slow = this.opt.lite ? 20 : 9; const cl = this.clouds.update(c, s.camW, this.A.depthTexture, c.near, c.far, this.iv);
     const U = this.cu; U.uClr.value = 1; U.tC.value = this.A.texture; U.tD.value = this.A.depthTexture; U.tCl.value = cl; U.tCD.value = this.clouds.cur.textures[1]; U.uNF.value.set(c.near, c.far); r.setRenderTarget(this.B); r.clear(true, true, false); this.pC.run(r, this.B);
     // boat in its own depth, the near water first
