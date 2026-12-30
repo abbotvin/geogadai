@@ -17,7 +17,7 @@ button{cursor:pointer;border:0;min-height:44px;touch-action:manipulation}
 [data-screen=load] #load,[data-screen=match] #match{display:block}
 #load{display:none;padding:35vh var(--px)}
 [data-screen=create] #create,[data-screen=menu] #menu,[data-screen=cheer] #cheer{display:grid}
-[data-screen=charts] #charts,[data-screen=players] #players,[data-screen=career] #career,[data-screen=bracket] #bracket,[data-screen=letters] #letters,[data-screen=free] #free{display:block}
+[data-screen=charts] #charts,[data-screen=players] #players,[data-screen=career] #career,[data-screen=bracket] #bracket,[data-screen=nation] #nation,[data-screen=dev] #dev,[data-screen=letters] #letters,[data-screen=free] #free{display:block}
 
 #create,#menu,#cheer{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);padding:var(--pt) var(--px) var(--pb);gap:24px}
 .stage{grid-column:2;grid-row:1;touch-action:none;cursor:grab;margin:calc(var(--pt)*-1) 0 calc(var(--pb)*-1)}
@@ -75,7 +75,7 @@ nav{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}nav 
 .sheet:before{content:"";position:fixed;inset:0 0 0 auto;width:26vw;background:linear-gradient(100deg,transparent 40%,var(--red) 40.4%);z-index:-1}
 .inner{max-width:900px;margin:auto;padding:var(--pt) var(--px) var(--pb);display:grid;gap:22px}
 .back{justify-self:start}
-.ranks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ranks{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}@media(max-width:760px){.ranks{grid-template-columns:1fr 1fr}.ranks .rank:last-child{grid-column:span 2}}
 .rank{background:var(--navy2);border-radius:6px;padding:20px}
 h2{font-size:26px;line-height:1.1;margin:0;font-weight:700}
 .big{color:var(--dim);font-size:18px;margin:4px 0 12px}.big b{font-size:92px;line-height:1;font-weight:900;color:#fff}
@@ -175,3 +175,11 @@ table{border-collapse:collapse;width:100%;margin-top:10px;font-size:15px}th,td{t
 .rounds{list-style:none;margin:0;padding:0;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:18px 32px}.rounds li{display:grid;gap:4px;align-content:start}.rounds .now h3{color:var(--red)}.rounds p{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:6px;margin:0;font-size:15px}.rounds p b{text-align:center;font-weight:800}.rounds p span:first-child{text-align:right}.rounds .my{font-weight:800}
 .tie span,.rounds span{hyphens:auto}
 @media(max-width:560px){.bracket{gap:10px}.bracket h3{font-size:12px}.tie li{padding:8px 6px;grid-template-columns:minmax(0,1fr) auto}.tie li i{display:none}.bracket>div:not(:last-child) .tie:after{width:10px}.bracket>div:nth-child(2) .tie:after,.bracket>div:last-child .tie:before{width:5px}.bracket>div:nth-child(2) .col:after{left:calc(100% + 5px)}}
+/* сборная и меню разработчика */
+.fnote{color:var(--dim);font-size:14px;line-height:1.35}.rank .fnote{margin-top:-15px}.nhead{display:flex;gap:18px;align-items:center}.nhead img{width:84px;aspect-ratio:3/2;object-fit:cover;border-radius:3px}
+.trains{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.trains .tile{color:#fff}.trains .tile b{font-size:34px}.trains .tile:hover{transform:none;filter:brightness(1.12)}
+#squad{list-style:none;margin:0;padding:0;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 28px}#squad li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 8px;border-bottom:1px solid #dfe5fa}#squad b{font-size:22px}#squad small{color:#4b567d;font-size:13px;text-align:right}#squad .my{background:var(--navy);color:#fff}#squad .my small{color:#c9d3f5}
+.devbox{background:var(--navy2);border-radius:6px;padding:20px;display:grid;gap:14px;justify-items:start}.devbox>*{max-width:100%}#devRanks{width:100%}.devgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px 20px;width:100%}.devgrid select,.devgrid input{width:100%;height:46px;border:0;border-radius:4px;background:#fff;color:var(--navy);padding:0 12px}#devMsg{font-weight:600;min-height:1.5em}
+#eFame{font-weight:600}
+/* низкие экраны: меню прокручивается, ничего не обрезается */
+#menu{overflow-y:auto;scrollbar-width:none}#menu .side{justify-content:safe center;min-height:auto}

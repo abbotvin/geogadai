@@ -295,7 +295,7 @@ export class Footballer {
   dispose() { this.root.removeFromParent(); for (const m of this.meshes) { m.geometry.dispose(); if (m.material !== bodyMat) { m.material.map.dispose(); m.material.dispose(); } } this.meshes[0].skeleton.dispose(); }
 }
 
-export function randomLook() {
-  const r = n => Math.floor(Math.random() * n), skin = r(6);
+export function randomLook(rnd = Math.random) {
+  const r = n => Math.floor(rnd() * n), skin = r(6);
   return { skin, hair: HAIRS[r(HAIRS.length)][0], hairColor: skin > 2 ? r(2) : r(6), band: r(9) ? 'none' : BANDS[1 + r(4)][0], sleeves: r(4) ? 'short' : 'long', gloves: r(7) ? 'no' : 'yes', socks: r(5) ? 'normal' : r(2) ? 'low' : 'high', beard: BEARDS[r(2) ? 0 : r(BEARDS.length)][0], eyes: skin > 2 ? 0 : r(5), boots: r(BOOTS.length), height: 172 + r(22), build: r(3) };
 }

@@ -13,13 +13,14 @@ function canvasTex(w, h, draw) {
 export function buildStadium(light = false) {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#cfdde8', 70, 330);
   // небо
-  const col = c => ({ value: new THREE.Color(c) }), U = { cH: col('#dde8f0'), cT: col('#94b8da'), cC: col('#fcfcfc'), cS: col('#fff0cc'), cl: { value: .5 }, st: { value: 0 } };
+  const col = c => ({ value: new THREE.Color(c) }), U = { cH: col('#dde8f0'), cT: col('#94b8da'), cC: col('#fcfcfc'), cS: col('#fff0cc'), cl: { value: .5 }, st: { value: 0 }, mn: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.ShaderMaterial({ uniforms: U,
     side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 p;uniform vec3 cH,cT,cC,cS;uniform float cl,st;float h(vec2 v){return fract(sin(dot(v,vec2(12.9,78.2)))*43758.5);}
+    fragmentShader: `varying vec3 p;uniform vec3 cH,cT,cC,cS;uniform float cl,st,mn;float h(vec2 v){return fract(sin(dot(v,vec2(12.9,78.2)))*43758.5);}
     float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
     void main(){vec3 d=normalize(p);float y=max(d.y,0.);vec3 c=mix(cH,cT,pow(y,.6));c+=st*step(.9975,h(floor(d.xy*220.)+floor(d.z*220.)))*step(.05,y)*.6;
     vec2 q=d.xz/(y+.12)*1.6;float k=n(q)*.5+n(q*2.1)*.27+n(q*4.3)*.15+n(q*9.)*.08;c=mix(c,cC*(.82+.3*k),smoothstep(1.02-cl,1.3-cl,k)*smoothstep(.02,.2,y)*.88);
+    if(mn>0.){float q=dot(d,normalize(vec3(.86,.40,-.32)));c+=mn*(vec3(.95,.95,.88)*smoothstep(.99955,.9997,q)*(.75+.25*n(d.yz*90.))+vec3(.10,.12,.18)*pow(max(q,0.),260.));}
     c+=cS*pow(max(dot(d,normalize(vec3(-.5,.62,.45))),0.),300.);gl_FragColor=vec4(c,1.);}`,
   })); scene.add(sky); const env = new THREE.Scene(), low = new THREE.Mesh(new THREE.CircleGeometry(590, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4c5a38' })), ground = low.material; low.position.y = -2; env.add(sky.clone(), low);
   const hemi = new THREE.HemisphereLight('#e6eefa', '#6b7a58', 1.05), lamps = []; scene.add(hemi);
@@ -94,7 +95,7 @@ export function buildStadium(light = false) {
   const time = { value: 0 }, sway = m => { m.onBeforeCompile = s => { s.uniforms.uT = time; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.23)))*43758.5);transformed.x+=sin(uT*(.5+ph*.5)+ph*6.28)*.025*position.y;'); }; return m; };
   const merge = list => { const P = [], N = []; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g; };
   const part = (g, x, y, z, rx = 0, rz = 0) => g.rotateX(rx).rotateZ(rz).translate(x, y, z), box = (a, b, c) => new THREE.BoxGeometry(a, b, c), n = seats.length;
-  const inst = g => { const m = new THREE.InstancedMesh(g, sway(new THREE.MeshLambertMaterial()), n); scene.add(m); return m; };
+  const crowd = [], inst = g => { const m = new THREE.InstancedMesh(g, sway(new THREE.MeshLambertMaterial()), n); scene.add(m); crowd.push(m); return m; };
   const body = inst(merge([part(new THREE.CylinderGeometry(.19, .15, .5, 7), 0, .45, 0), part(new THREE.SphereGeometry(.185, 7, 3, 0, 6.3, 0, 1.57).scale(1, .4, .8), 0, .7, 0), part(box(.085, .36, .09), -.225, .5, .05, -.5, -.12), part(box(.085, .36, .09), .225, .5, .05, -.5, .12)]));
   const head = inst(merge([part(new THREE.SphereGeometry(.105, 7, 6).scale(.9, 1.15, 1), 0, .92, .01), part(box(.07, .07, .16), -.2, .32, .22), part(box(.07, .07, .16), .2, .32, .22)])), hair = inst(part(new THREE.SphereGeometry(.115, 7, 4, 0, 6.3, 0, 1.7).scale(.92, 1.15, 1), 0, .935, -.015)), legs = inst(merge([part(box(.13, .13, .42), -.09, .2, .18), part(box(.13, .13, .42), .09, .2, .18), part(box(.11, .3, .12), -.09, .02, .36), part(box(.11, .3, .12), .09, .02, .36)]));
   const C = a => a.map(c => new THREE.Color(c)), cols = C(['#a8404a', '#a8404a', '#3f5590', '#3f5590', '#d3d6da', '#c3c8cf', '#2c3654', '#7c8593', '#8d8172', '#5d6b62']), sk = C(['#e0bfa4', '#cda07c', '#9c6d49', '#64442f']), hr = C(['#2a211c', '#3d2e24', '#6b4f37', '#17151a', '#9c8a74']), lg = C(['#2f3850', '#3b3f49', '#54595f', '#242838']), M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), O = new THREE.Vector3(), pick = a => a[Math.random() * a.length | 0];
@@ -125,15 +126,16 @@ export function buildStadium(light = false) {
     evening: { h: [.93, .66, .44], t: [.24, .33, .56], c: [.98, .72, .56], s: [1, .6, .3], cl: .56, st: 0, sun: ['#ffbe7d', 3.1], hemi: ['#d9d3e6', '#6b6a50', .85], fog: ['#dcb798', 80, 400], lamp: 3, halo: .35, wet: 0, night: .55, low: '#4a4a30' },
     rain: { h: [.60, .65, .69], t: [.40, .45, .51], c: [.62, .66, .70], s: [0, 0, 0], cl: .78, st: 0, sun: ['#e8eef6', 1], hemi: ['#dbe4ee', '#5f6d55', 1.95], fog: ['#a9b3bb', 45, 250], lamp: 4, halo: .5, wet: 1, night: .35, low: '#3c4a30' },
     night: { h: [.055, .075, .14], t: [.008, .013, .04], c: [.07, .085, .13], s: [0, 0, 0], cl: .42, st: 1, sun: ['#eef4ff', 3.4], hemi: ['#b9c9ee', '#46543c', .62], fog: ['#131b33', 80, 420], lamp: 7, halo: 1, wet: 0, night: 1, low: '#27331f' },
+    late: { h: [.016, .024, .055], t: [.002, .004, .013], c: [.02, .026, .045], s: [0, 0, 0], cl: .3, st: 1.8, mn: 1, sun: ['#e6efff', 2.7], hemi: ['#8fa6dc', '#26301f', .22], fog: ['#04070f', 42, 215], lamp: 9, halo: 1.25, wet: 0, night: .7, low: '#141b12' },
   };
   let mood = 'day';
   const setMood = n => {
-    if (n === mood || !SKY[n]) return; mood = n; const m = SKY[n]; U.cH.value.setRGB(...m.h); U.cT.value.setRGB(...m.t); U.cC.value.setRGB(...m.c); U.cS.value.setRGB(...m.s); U.cl.value = m.cl; U.st.value = m.st;
+    if (n === mood || !SKY[n]) return; mood = n; const m = SKY[n]; U.cH.value.setRGB(...m.h); U.cT.value.setRGB(...m.t); U.cC.value.setRGB(...m.c); U.cS.value.setRGB(...m.s); U.cl.value = m.cl; U.st.value = m.st; U.mn.value = m.mn || 0;
     sun.color.set(m.sun[0]); sun.intensity = m.sun[1]; hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2]; scene.fog.color.set(m.fog[0]); scene.fog.near = m.fog[1]; scene.fog.far = m.fog[2];
     lamps.forEach(l => l.emissiveIntensity = m.lamp); halo.opacity = m.halo; MOOD.wet.value = m.wet; MOOD.night.value = m.night; ground.color.set(m.low); rain.visible = m.wet > 0; scene.environment = null; // отражения неба пересчитаются перед следующим кадром
   };
   U.cH.value.setRGB(...SKY.day.h); U.cT.value.setRGB(...SKY.day.t); U.cC.value.setRGB(...SKY.day.c); U.cS.value.setRGB(...SKY.day.s);
-  return { scene, sun, time, setCup, setMood, env, blades };
+  return { scene, sun, time, setCup, setMood, setCrowd: v => crowd.forEach(m => m.visible = v), env, blades };
 }
 
 // Туннель, из которого выходят команды

@@ -21,8 +21,10 @@ export function setVoice(k) { who = VOICES[k] ? k : 'duo'; if (ctx) loadVoice(wh
 export const has = (id, v = main()) => !!AT[v][id];
 function ambience() { if (bed) return; bed = gain(0, stands); bed2 = gain(0, stands); buzz = gain(0, stands); loop('bed', 1, .5, bed); loop('bed', .91, 12, bed2); loop('buzz', 1, .5, buzz); mix(); }
 // громкость слоёв: гул всегда, второй слой только в важных матчах, рёв растёт вместе с опасностью
-function mix(k = .6) { if (!bed) return; const p = playing ? 1 : 0; to(bed.gain, p * (.1 + .42 * imp), k); to(bed2.gain, p * Math.max(0, imp - .3) * .65, k); to(buzz.gain, p * heat * (.1 + .42 * imp), k); }
-export function start(importance = .3) {
+function mix(k = .6) { if (!bed) return; const p = playing && !empty ? 1 : 0; to(bed.gain, p * (.1 + .42 * imp), k); to(bed2.gain, p * Math.max(0, imp - .3) * .65, k); to(buzz.gain, p * heat * (.1 + .42 * imp), k); }
+let empty = false; // тренировка: трибуны пустые
+export function start(importance = .3, quiet = false) {
+  empty = quiet;
   try {
     if (!ctx) { ctx = new AudioContext(); const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.connect(ctx.destination); master = gain(1, c); stands = gain(vol.stands, master); speech = gain(vol.voice, master); }
     ctx.resume(); imp = base = importance; heat = 0; playing = true; chantUntil = 0; nextChant = ctx.currentTime + 5 - 3 * imp; load(); loadVoice(who); mix();
@@ -40,7 +42,7 @@ function shot(n, v, { rate = 1, pan = 0, at = 0 } = {}) {
 }
 // каждый кадр: опасность 0…1; здесь же трибуны сами заводят кричалки
 export function update(danger, dt, boost = 0) { // boost — концовка или равный счёт
-  if (!ctx || !playing) return; imp = Math.min(1, base + boost); heat += (danger - heat) * Math.min(1, dt * (danger > heat ? 2.2 : .7)); if ((update.t = (update.t || 0) + dt) > .15) { update.t = 0; mix(.25); }
+  if (!ctx || !playing || empty) return; imp = Math.min(1, base + boost); heat += (danger - heat) * Math.min(1, dt * (danger > heat ? 2.2 : .7)); if ((update.t = (update.t || 0) + dt) > .15) { update.t = 0; mix(.25); }
   const t = ctx.currentTime; if (t < nextChant || heat > .75) return; chant();
 }
 export function chant(v = 1) {
