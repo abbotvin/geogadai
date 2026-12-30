@@ -1,6 +1,6 @@
 // Walking about the boat: a height picture of everything on deck, taken from above, tells where a foot can stand.
 import * as T from '../three.module.min.js';
-const S = .04, RAD = .16, STEP = .3, CLIMB = .88, UP = 1.66, DROP = 1.25, FY = {rib:.26, bow:.30, maho:.24, cc:.56, carb:.30, trick:.20};
+const S = .04, RAD = .16, STEP = .3, CLIMB = .88, UP = 1.66, DROP = 1.25, FY = {rib:.26, bow:.30, maho:.24, cc:.56, carb:.30, ultra:.30, trick:.20};
 export class Deck { constructor(r) { this.r = r; this.c = new Map(); this.on = false; this.x = this.y = this.z = this.vx = this.vz = this.bob = this.ph = 0; this.amp = 0; }
   // heights in the frame of the boat, a sample every four centimetres; what hangs over the head does not count
   map(b) { let m = this.c.get(b); if (m) return m; const {L, B, eye} = b.S, w = Math.ceil((B + .8) / S), h = Math.ceil((L + 1.6) / S), x0 = -w * S / 2, z0 = -h * S / 2, top = eye[1] + (L > 10 ? .15 : .35), r = this.r, root = b.root, par = root.parent, sc = new T.Scene(), p = root.position.clone(), q = root.quaternion.clone();
