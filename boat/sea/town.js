@@ -6,6 +6,8 @@ import {img, noiseTex, numbers} from '../js/ground.js';
 import {Cars} from '../js/cars.js';
 import {Roads} from '../js/roads.js';
 import * as T from '../three.module.min.js';
+import {by} from '../js/mem.js';
+import {NET} from '../js/net.js';
 import {sights, movers, bridgeY} from './sights.js';
 const SL = -1.3, WHITE = [238, 240, 240], mix = (a, b, t) => a + (b - a) * t;
 const TW = {3:[6, 7.6], 20:[6, 7.2], 4:[6, 7.2], 6:[6, 7], 19:[7.2, 6], 21:[8, 6.4], 5:[6.4, 6.8], 11:[4, 4]};
@@ -56,8 +58,8 @@ function hero(b, x, z, k) { const lv = (n, H, f, c, L, y0 = 13) => { let P = f(0
   let y = 13, s = 48; for (const [h, f] of [[90, 1], [160, .8], [214, .62], [250, .44], [268, .26]]) { b.prism(rect(x, z, s * f, s * f), y, rect(x, z, s * f, s * f), h, [206, 192, 168], 4, [168, 164, 156]); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.box(x + u * s * f / 2, z + v * s * f / 2, 1, 0, 2.6, 2.6, y, h - y + 4, [214, 204, 184], 14); y = h; } b.prism(rect(x, z, 9, 9), 268, rect(x, z, .6, .6), 322, [96, 120, 112], 14); return 322; }
 
 export class Town extends City {
-  async load(city, prog) { this.city = city; this.hb = 1; this.winter = false; this.U.uSnow.value = 0; const B = this.base; let n = 0; const step = k => prog((n += k)), J = this.J = await json(B + 'd/wtn.json'), tl = await json(B + 'd/wtnt.json');
-    const [far, sm, sea] = await Promise.all([img(B + 'm/wtn_far.webp', 0), img(B + 'm/wtn_sm.webp', 0), img(B + 'm/wtn_sea.webp', 0), this.facades(B, this.lite ? 384 : 512, 30)]); this.far = this.up1(far); this.sm = this.up1(sm); this.seaImg = sea; const t = this.sea = new T.Texture(sea); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; step(.7); this.tD = noiseTex(); this.ei = [0, 0];
+  async load(city, prog) { this.city = city; this.hb = 1; this.winter = false; this.U.uSnow.value = 0; const B = this.base; this.facS = this.lite; NET.got = 0; NET.all = [2718110, 5465044][this.lite ? 0 : 1]; let n = 0; const step = k => prog((n += k)), J = this.J = await json(B + 'd/wtn.json'), tl = await json(B + 'd/wtnt.json');
+    const [far, sm, sea] = await Promise.all([img(B + 'm/wtn_far.webp', 0), img(B + (this.lite ? 'm/wtn_ss.webp' : 'm/wtn_sm.webp'), 0), img(B + 'm/wtn_sea.webp', 0), this.facades(B, this.lite ? by(256, 192, 128) : 512, 30)]); this.far = this.up1(far); this.sm = this.up1(sm); this.seaImg = sea; const t = this.sea = new T.Texture(sea); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; step(.7); this.tD = noiseTex(); this.ei = [0, 0];
     Object.assign(J, {hx:4096, hz:4096, ch:512, np:0, pq:[], idx:[], qs:[], cn:J.c.length, tn:J.t.length}); this.raw = []; this.got = 1; this.lb = null; this.hg = null; this.land = new Set(J.land); this.have = new Set(tl.q.map(k => 'wtn:' + k)); this.fx = {s:[], d:[], t:new Set(), c:new Set()}; this.yard = new Map(); const E = new Uint8Array(0);
     const two = (L, i, k) => { const m = L.length, o = new Uint8Array(m * 2); L.forEach((q, j) => { const v = Math.min(65535, Math.max(0, Math.round(q[i] * k))); o[j] = v; o[j + m] = v >> 8; }); return o; };
     this.tb = {x:two(J.t, 0, 64), z:two(J.t, 1, 64), r:Uint8Array.from(J.t, q => q[2] << 6 | q[4]), h:Uint8Array.from(J.t, q => Math.min(255, q[3] * 8))};

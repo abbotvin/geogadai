@@ -20,6 +20,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--buoy);outline-o
 #load{flex-direction:column;justify-content:flex-end;background:linear-gradient(#0d4650,#06252b 60%,#031418);z-index:9;transition:opacity .9s}
 #load h1,#dock h1{margin:0;font-weight:800;font-size:clamp(52px,11vw,128px);line-height:.86;letter-spacing:-.02em}
 #load p{margin:14px 0 18px;color:var(--dim);max-width:40ch}
+#lh{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}#lh button{background:var(--buoy);color:#fff;font-weight:700;border-radius:4px}
 #bar{height:6px;background:#0f3b43;border-radius:3px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--buoy);transition:width .3s}
 /* marina */
 #dock{flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,#03141855,#0000 30%,#0000 52%,#031418d9)}
@@ -94,7 +95,8 @@ kbd{font:700 15px/1 inherit;border:1.5px solid #ffffff70;border-radius:3px;paddi
 <div id="set" class="sheet" hidden><button class="x" data-x aria-label="Закрыть">×</button><h3>Меню</h3>
  <h4>Море</h4><div class="seg" data-k="sea"></div><h4>Время</h4><div class="seg" data-k="tod"></div><h4>Небо</h4><div class="seg" data-k="sky"></div><h4>Графика</h4><div class="seg" data-k="q"></div>
  <h4><label for="vol">Громкость</label></h4><input type="range" id="vol" min="0" max="1" step=".05"><h4>Управление</h4><dl id="keys"></dl><button id="full" style="padding-left:0;font-weight:700;margin-top:10px">Во весь экран</button><p style="color:var(--dim);font-size:15px;margin:12px 0 0">Звук двигателей и модель A320: FlightGear (GPL v2). Море, ветер и чайки: OpenGameArt (CC0). Небо и фасады: AirRealistic. Город Ватертаун и катера вымышленные.</p></div>
-<div id="load" class="lay"><h1>Ватертаун</h1><p id="lt">Загружаю Ватертаун…</p><div id="bar"><i></i></div></div>
+<div id="load" class="lay"><h1>Ватертаун</h1><p id="lt">Загружаю Ватертаун…</p><div id="bar"><i></i></div><div id="lh" hidden></div></div>
 <div id="err" hidden></div>
+<script>addEventListener('error',function(e){if(window.ready)return;var b=document.getElementById('err');if(!b.hidden)return;b.hidden=false;b.textContent='Не загрузилась часть игры'+(e.message?': '+e.message:'')+'. Закройте игру и откройте снова.'},true)</script>
 <script type="module" src="./sea/game.js"></script>
 </body></html>
