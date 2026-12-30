@@ -22,23 +22,24 @@ export class Commentator {
   constructor(show) { this.show = show; this.mode = 'voice'; this.big = false; this.reset(); this.bag = {}; }
   reset() { this.until = 0; this.prio = -1; this.queue = this.reply = null; this.last = {}; }
   // фразы одного типа идут вперемешку и не повторяются, пока не прозвучат все
-  pick(type) { let b = this.bag[type]; if (!b?.length) { b = PHRASES[type].map((_, i) => i).sort(() => Math.random() - .5); if (b.length > 1 && b.at(-1) === this.bag[type + '!']) b.reverse(); this.bag[type] = b; } return this.bag[type + '!'] = b.pop(); }
+  pick(type, mood) { const bad = { day: /вечер/i, rain: /Погода отличная|отличном состоянии/ }[mood]; for (let n = 0; ; n++) { const i = this.next(type); if (n > 5 || !bad?.test(PHRASES[type][i])) return i; } } // комментатор не хвалит погоду в дождь
+  next(type) { let b = this.bag[type]; if (!b?.length) { b = PHRASES[type].map((_, i) => i).sort(() => Math.random() - .5); if (b.length > 1 && b.at(-1) === this.bag[type + '!']) b.reverse(); this.bag[type] = b; } return this.bag[type + '!'] = b.pop(); }
   say(type, d = {}) {
     type = ALIAS[type] || type; if (type === 'walk' && this.big) type = 'walkbig'; if (type === 'goal' && d.hero) type = 'heroGoal'; const r = RULES[type]; if (this.mode === 'off' || !r) return;
     const now = performance.now() / 1000, [pr, chance = 1, rest = 0] = r, gap = pr >= 3 ? 0 : pr === 2 ? 2 : 5; if (now < (this.last[type] ?? -99) + rest) return;
     if (now < this.until) { if (pr < 3) return; if (pr <= this.prio) { this.queue = [type, d, now]; return; } } // важное перебивает, равное ждёт очереди
     else if (now < this.until + gap) return;
-    if (Math.random() > chance) return; const i = this.pick(type), ids = [type + i], pre = [], sc = SCORED.has(type) && 's' + d.s?.replace(':', '_');
+    if (Math.random() > chance) return; const i = this.pick(type, d.mood), ids = [type + i], pre = [], sc = SCORED.has(type) && 's' + d.s?.replace(':', '_');
     let text = PHRASES[type][i]; const from = d.land && type === 'heroGoal' && Math.random() < .45 ? 'g_' : d.land && type === 'hero' && d.first ? 'c_' : '';
     if (from && sound.has(from + d.land)) { const t = LANDS[d.land]; ids.unshift(from + d.land); pre.push(from === 'g_' ? `Гол! Забивает представитель ${t}!` : `В игре представитель ${t}.`); if (from === 'c_') { ids.length = 1; text = ''; } }
     else if ((GOALS.has(type) || type === 'heroGoal') && Math.random() < .65) { const c = Math.random() * CRY.length | 0; if (sound.has('cry' + c)) { ids.unshift('cry' + c); pre.push(CRY[c]); d = { ...d, num: 0 }; } } // протяжный крик вместо номера
     text = [...pre, text].filter(Boolean).join(' ');
     if (GOALS.has(type) && d.num) ids.push('n' + d.num); if (sc && sound.has(sc)) ids.push(sc); // гол: кто забил и какой счёт
     const note = [NAMED.has(type) && d.p, SCORED.has(type) && d.s].filter(Boolean).join(', '); this.last[type] = now; this.prio = pr; this.queue = null; this.text = text; this.show(text, note);
-    const len = this.mode === 'voice' ? sound.speak(ids) : 0; this.until = now + (len || 1 + text.length * .05); const r2 = REPLY[type]; this.reply = r2 && sound.duo() && Math.random() < r2[1] ? { type: r2[0], at: this.until + .15 } : null;
+    const len = this.mode === 'voice' ? sound.speak(ids) : 0; this.until = now + (len || 1 + text.length * .05); const r2 = REPLY[type]; this.reply = r2 && sound.duo() && Math.random() < r2[1] ? { type: r2[0], mood: d.mood, at: this.until + .15 } : null;
   }
   // второй комментатор отвечает, как только первый договорил; новое событие отменяет ответ
-  answer(now) { const t = this.reply.type; this.reply = null; const i = this.pick(t), text = PHRASES[t][i]; this.show(text, 'Второй комментатор'); this.prio = 0; const len = this.mode === 'voice' ? sound.speak([t + i], 'expert') : 0; this.until = now + (len || 1 + text.length * .05); }
+  answer(now) { const { type: t, mood } = this.reply; this.reply = null; const i = this.pick(t, mood), text = PHRASES[t][i]; this.show(text, 'Второй комментатор'); this.prio = 0; const len = this.mode === 'voice' ? sound.speak([t + i], 'expert') : 0; this.until = now + (len || 1 + text.length * .05); }
   tick() { const now = performance.now() / 1000; if (now < this.until) return; if (this.reply && !this.queue) { if (now >= this.reply.at) this.answer(now); return; } if (this.queue) { const [t, d, at] = this.queue; this.queue = null; if (now - at < 5) return this.say(t, d); } if (now > this.until + .9) this.show(''); }
   hush() { sound.hush(); this.reset(); this.show(''); }
 }

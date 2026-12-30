@@ -2,7 +2,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { Footballer, KITS, SKINS, HAIR_COLORS, EYES, BOOTS, HAIRS, BEARDS, BANDS } from './player.js';
 import { Field, CAMS, POSITIONS } from './field.js';
 import { COUNTRIES, land, clubName, leagueName } from './countries.js';
-import { invite, newSeason, rival, table, place, result, later, TEAMS, ROUNDS } from './club.js';
+import { TEAMS, ROUNDS, invite, newSeason, pairs, rival, table, place, result, later, bracket, mine, stage, champion, finishOf } from './club.js';
 import * as input from './input.js';
 import * as sound from './sound.js';
 import * as cloud from './cloud.js';
@@ -71,7 +71,7 @@ function rebuild() { dirty = false; hero?.dispose(); hero = new Footballer(S.loo
 let screen = 'load', ask = '';
 function show(name) {
   screen = document.body.dataset.screen = name; input.setActive(name === 'match'); faceTo = 0;
-  if (name === 'create') drawPane(); if (name === 'menu') drawMenu(); if (name === 'cheer') { turn = .25; drawCheers(); } if (name === 'career') drawCareer(); if (name === 'letters') drawLetter(); ask = ''; if (name === 'players') drawPlayers(); if (name === 'charts') { drawCharts(); $('charts').scrollTop = 0; }
+  if (name === 'create') drawPane(); if (name === 'menu') drawMenu(); if (name === 'cheer') { turn = .25; drawCheers(); } if (name === 'career') drawCareer(); if (name === 'letters') drawLetter(); if (name === 'bracket') { drawBracket(); $('bracket').scrollTop = 0; } ask = ''; if (name === 'players') drawPlayers(); if (name === 'charts') { drawCharts(); $('charts').scrollTop = 0; }
 }
 
 let last = 0, VW = 0, VH = 0, step = .016;
@@ -194,12 +194,32 @@ function drawMenu() {
   acc = D.accounts.find(a => a.players.includes(S)); $('mName').textContent = full(S); $('mCountry').textContent = `${country(S.country)}, номер ${S.number}. ${C()?.in ? cName(C().i) : acc.name}`; $('mFlag').src = `flags/${S.country}.svg`;
   const m = pendingMail()[0]; $('tCheer').textContent = cheerName(S.cheer); $('tCareer').textContent = `Ранг ${S.rank} из 10, рейтинг ${S.ovr}`; $('tLetters').textContent = m ? `${m.rec.read ? 'Ждёт ответа' : 'Новое письмо'}: ${m.name}` : 'Новых писем нет'; $('badge').hidden = !m; $('badge').textContent = unread(); drawDate();
 }
+const END = { 'чемпион': 'мы чемпионы', 'финал': 'мы дошли до финала', 'полуфинал': 'мы дошли до полуфинала', 'четвертьфинал': 'мы дошли до четвертьфинала' };
+const nextIs = l => l.po ? `${stage(l)}: ` : `Тур ${l.round + 1} из ${ROUNDS}: `;
+function leagueState() {
+  const c = C(), l = L(), champ = champion(l);
+  if (l.done) return `Сезон ${l.season} окончен. ${champ === c.i ? `Чемпион — ${cName(c.i)}, это твоя победа!` : `${champ !== undefined ? `Чемпион — ${cName(champ)}. ` : ''}${l.po ? `Твой клуб${END[finishOf(l, c.i)].slice(2).replace('дошли', 'дошёл')}.` : `Место твоего клуба: ${place(l, c.i)}.`}`} Новый сезон начнётся через ${timer(l.at)}.`;
+  return `${nextIs(l)}${cName(c.i)} — ${cName(rival(l))}. ${here(l) ? 'Клуб ждёт тебя на поле.' : `Срочное письмо от клуба придёт через ${timer(l.at)}.`}`;
+}
+const leagueTable = l => `<table><thead><tr><th>Клуб</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>О</th></tr></thead><tbody>${table(l).map((r, n) => `<tr class="${r.i === C().i ? 'my' : ''}"><td>${n + 1}. ${cName(r.i)}</td><td>${r.q[0] + r.q[1] + r.q[2]}</td><td>${r.q[0]}</td><td>${r.q[1]}</td><td>${r.q[2]}</td><td>${r.q[3]}:${r.q[4]}</td><td><b>${r.p}</b></td></tr>`).join('')}</tbody></table>`;
+// Турнирная сетка. Пока идут туры, места в ней показаны по текущей таблице
+function bracketView(l) {
+  if (l.done && !l.po) return '<p class="meta">Этот сезон прошёл без плей-офф. Сетка появится в новом сезоне.</p>'; // сохранение из прошлой версии
+  const c = C(), live = !!l.po, po = l.po || bracket(table(l).map(r => r.i)), nm = i => land(c.c).clubs[i], now = mine(l);
+  const row = (m, k, from) => { const i = m[k], v = m[k === 'a' ? 'x' : 'y'], o = m[k === 'a' ? 'y' : 'x'], seed = po.seeds.indexOf(i) + 1; return `<li class="${i === c.i ? 'my' : ''}${v > o ? ' won' : ''}${i === undefined ? ' tba' : ''}"><i>${i === undefined ? '' : seed}</i><span>${i === undefined ? from : nm(i)}</span><b>${v ?? ''}</b></li>`; };
+  const box = (n, a, b) => { const m = po.m[n]; return `<div class="tie${m === now ? ' now' : ''}"><ul>${row(m, 'a', a)}${row(m, 'b', b)}</ul>${m.og ? '<small>доп. время</small>' : ''}</div>`; }, ch = champion(l);
+  return `<div class="bracket${live ? '' : ' plan'}" role="group" aria-label="Турнирная сетка"><div><h3>Четвертьфиналы</h3><div class="col">${box(0)}${box(1)}</div></div><div><h3>Полуфиналы</h3><div class="col">${box(2, '', 'Победитель пары')}${box(3, '', 'Победитель пары')}</div></div><div><h3>Финал</h3><div class="col">${box(4, 'Финалист', 'Финалист')}<p class="champ${ch === c.i ? ' my' : ''}">${ch === undefined ? 'Чемпион ещё не известен' : `Чемпион: <b>${nm(ch)}</b>`}</p></div></div></div>${live ? '' : `<p class="meta">Плей-офф начнётся после ${ROUNDS} туров. Пока места в сетке показаны по сегодняшней таблице.</p>`}`;
+}
+function drawBracket() {
+  const l = L(), c = C(); if (!l) return show('career'); $('bTitle').textContent = leagueName(c.c); const nm = i => land(c.c).clubs[i];
+  const rounds = Array.from({ length: ROUNDS }, (_, r) => { const res = l.res?.[r], old = l.log[r], list = res || pairs(l, r).map((p, i) => i || !old || r >= l.round ? p : [...p, old[1], old[2]]);
+    return `<li class="${r === l.round && !l.po ? 'now' : ''}"><h3>Тур ${r + 1}</h3>${list.map(([a, b, x, y]) => `<p class="${a === c.i || b === c.i ? 'my' : ''}"><span>${nm(a)}</span><b>${x === undefined ? '–' : `${x}:${y}`}</b><span>${nm(b)}</span></p>`).join('')}</li>`; }).join('');
+  $('bracketBody').innerHTML = `<div class="stagecard"><h2>Сезон ${l.season}</h2><p>${leagueState()}</p>${l.titles ? `<p>Титулов чемпиона: <b>${l.titles}</b></p>` : ''}${bracketView(l)}${here(l) && !l.done ? '<button class="go" data-go="letters">Открыть письмо</button>' : ''}</div><div class="stagecard"><h2>Таблица</h2><p>Первые два места сразу выходят в полуфинал.</p>${leagueTable(l)}</div><div class="stagecard"><h2>Матчи туров</h2><ol class="rounds">${rounds}</ol></div>`;
+}
 function leagueCard() {
-  const c = C(), l = L(), last = l.log.at(-1), rows = table(l), go = here(l);
-  const what = l.done ? `Сезон ${l.season} окончен, ${cName(c.i)}: место ${place(l, c.i)} из ${TEAMS}. Новый сезон начнётся через ${timer(l.at)}.`
-    : `Тур ${l.round + 1} из ${ROUNDS}: ${cName(c.i)} — ${cName(rival(l))}. ${go ? 'Клуб ждёт тебя на поле.' : `Срочное письмо от клуба придёт через ${timer(l.at)}.`}`;
-  return `<div class="stagecard"><h2>${leagueName(c.c)}</h2><p>${what}</p>${last ? `<p>Прошлый матч: ${cName(c.i)} ${last[1]}:${last[2]} ${cName(last[0])}.</p>` : ''}${go && !l.done ? '<button class="go" data-go="letters">Открыть письмо</button>' : ''}
-    <table><thead><tr><th>Клуб</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>О</th></tr></thead><tbody>${rows.map((r, n) => `<tr class="${r.i === c.i ? 'my' : ''}"><td>${n + 1}. ${cName(r.i)}</td><td>${r.q[0] + r.q[1] + r.q[2]}</td><td>${r.q[0]}</td><td>${r.q[1]}</td><td>${r.q[2]}</td><td>${r.q[3]}:${r.q[4]}</td><td><b>${r.p}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const c = C(), l = L(), last = l.log.at(-1), go = here(l);
+  return `<div class="stagecard"><h2>${leagueName(c.c)}</h2><p>${leagueState()}</p>${last ? `<p>Прошлый матч: ${cName(c.i)} ${last[1]}:${last[2]} ${cName(last[0])}.</p>` : ''}${go && !l.done ? '<button class="go" data-go="letters">Открыть письмо</button>' : ''}<button class="link" data-go="bracket">Турнирная сетка и расписание</button>
+    ${leagueTable(l)}</div>`;
 }
 function drawCareer() {
   $('cRank').textContent = S.rank; $('cOvr').textContent = S.ovr; $('ovrBar').style.width = Math.max(2, (S.ovr - 78) / 45 * 100) + '%'; $('pips').innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < S.rank ? 'on' : ''}"></i>`).join('');
@@ -217,8 +237,10 @@ function clubLetter() {
     (c.in ? `<div class="answer">Ты игрок клуба <strong>${n}</strong>. Срочные письма о матчах будут приходить сюда.</div>` : '<button class="go" data-club="yes">Вступить в клуб</button><button class="link" data-club="no">Отказаться</button>') + '</article>';
 }
 function leagueLetter() {
-  const c = C(), l = L(), n = cName(c.i), op = cName(rival(l)), lg = leagueName(c.c);
-  return `<article class="letter urgent"><p class="tagline">Срочно</p><h2>${l.round ? `Тур ${l.round + 1}: нужна твоя помощь` : `${lg} начинается`}</h2><p class="meta">От: ${n}</p><p>${esc(S.first || S.name)}, ${l.round ? `впереди матч тура ${l.round + 1} из ${ROUNDS}` : `${l.prev ? `прошлый сезон мы закончили, место ${l.prev}. Впереди сезон ${l.season}` : `просим тебя стать участником Лиги ${land(c.c).of}`}. Первый матч уже сейчас`}: <strong>${n} — ${op}</strong>. Выходи на поле!</p><button class="go" data-league="play">Играть матч</button><button class="link" data-league="later">Не сейчас</button></article>`;
+  const c = C(), l = L(), n = cName(c.i), op = cName(rival(l)), lg = leagueName(c.c), st = stage(l), prev = END[l.prevEnd] || (l.prev ? `место ${l.prev}` : '');
+  const text = l.po ? `мы вышли в плей-офф, впереди ${st.toLowerCase()}. ${st === 'Финал' ? 'Победитель станет чемпионом' : 'Проигравший выбывает'}, ничьей не будет`
+    : l.round ? `впереди матч тура ${l.round + 1} из ${ROUNDS}` : `${prev ? `прошлый сезон закончен: ${prev}. Впереди сезон ${l.season}` : `просим тебя стать участником чемпионата ${land(c.c).of}`}. Сначала ${ROUNDS} туров, потом плей-офф по сетке`;
+  return `<article class="letter urgent"><p class="tagline">Срочно</p><h2>${l.po ? `${st}!` : l.round ? `Тур ${l.round + 1}: нужна твоя помощь` : `${lg} начинается`}</h2><p class="meta">От: ${n}</p><p>${esc(S.first || S.name)}, ${text}. Матч уже сейчас: <strong>${n} — ${op}</strong>. Выходи на поле!</p><button class="go" data-league="play">Играть матч</button><button class="link" data-league="later">Не сейчас</button><h3>Турнирная сетка</h3>${bracketView(l)}<button class="link" data-go="bracket">Таблица и расписание</button></article>`;
 }
 function goldLetter() {
   const g = S.gold.log.at(-1), [w] = g.top, p = TOP[w[0]], old = S.gold.log.slice(0, -1).reverse();
@@ -241,12 +263,12 @@ function tick() {
   const l = L(); if (l && l.done && here(l)) { S.league = newSeason(C(), l); save(); redraw = true; }
   const fresh = [[S.cups.bp, 'Новое письмо', 'Турнир Best Playler. Открыть'], [C(), 'Новое письмо', C() && `${cName(C().i)}. Открыть`], [L(), 'Срочное письмо', C() && `${cName(C().i)}: матч лиги. Открыть`], [S.gold, '«Золотой мяч»', 'Названы лучшие игроки года. Открыть']].find(([x]) => x && here(x) && !x.told && !x.done);
   if (fresh) { fresh[0].told = true; save(); redraw = true; const m = $('mail'); m.firstElementChild.textContent = fresh[1]; m.lastElementChild.textContent = fresh[2]; m.hidden = false; clearTimeout(tick.t); tick.t = setTimeout(() => m.hidden = true, 9000); }
-  if (!redraw) return; if (screen === 'menu') drawMenu(); if (screen === 'career') drawCareer(); if (screen === 'letters') { drawLetter(); $('mail').hidden = true; }
+  if (!redraw) return; if (screen === 'menu') drawMenu(); if (screen === 'career') drawCareer(); if (screen === 'bracket') drawBracket(); if (screen === 'letters') { drawLetter(); $('mail').hidden = true; }
 }
 tick.s = 0; setInterval(tick, 1000);
 function playLeague() {
   const c = C(), op = rival(L()), sh = i => land(c.c).clubs[i], n = { [c.side]: sh(c.i), [c.side === 'red' ? 'blue' : 'red']: sh(op) };
-  play(c.side, leagueName(c.c), 'league', { names: n, land: c.c });
+  const st = stage(L()); play(c.side, st ? `${leagueName(c.c)}, ${st.toLowerCase()}` : leagueName(c.c), 'league', { names: n, land: c.c, decisive: !!st, cup: leagueName(c.c), mood: st === 'Финал' ? 'night' : undefined });
 }
 document.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
@@ -277,7 +299,7 @@ const voice = new Commentator((t, note) => { const e = $('comm'); if (t) { e.fir
 const CROWD = { goal: 'goal', goalfar: 'goal', goalpen: 'goal', equal: 'goal', double: 'goal', hat: 'goal', own: 'goal', save: 'save', post: 'near', bar: 'near', miss: 'near', foul: 'foul', card: 'foul', pen: 'foul', tackle: 'good', half: 'good', kickoff: 'start', win: 'win', loss: 'loss', draw: 'good' };
 const onEvent = (t, d) => { voice.say(t, d); if (CROWD[t]) sound.react(CROWD[t], t === 'own' ? !d.ours : d.ours); };
 // важность матча 0…1: от неё зависят громкость и число кричалок
-const weight = id => id === 'league' ? (L().round >= ROUNDS - 1 ? 1 : .55 + L().round * .09) : id === 'bp' ? .7 : id === 'sd' ? .55 : .25;
+const weight = id => id === 'league' ? (L().po ? { 'Четвертьфинал': .8, 'Полуфинал': .9 }[stage(L())] || 1 : .5 + L().round * .06) : id === 'bp' ? .7 : id === 'sd' ? .55 : .25;
 const COMM = Object.keys(MODES);
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3200); };
 const setPause = v => { if (!field || field.phase === 'over') return; field.paused = v; $('pause').hidden = !v; camLabel(); sound.hold(v); if (v) { voice.hush(); document.exitPointerLock?.(); $('resume').focus(); } else document.activeElement?.blur(); };
@@ -288,20 +310,23 @@ let cupId = null, again, names;
 function play(team, mode, cup = null, o = {}) {
   field?.dispose(); cupId = cup; again = [team, mode, cup]; const nm = names = o.names || { blue: 'Синие', red: 'Красные' }; $('nB').textContent = nm.blue; $('nR').textContent = nm.red; sound.start(weight(cup)); setVol(); voice.hush(); voice.mode = S.comm; voice.big = weight(cup) >= .8; $('replay').hidden = true;
   $('mode').textContent = mode; who({ name: full(S), number: S.number }); $('intro').hidden = false; $('pause').hidden = $('end').hidden = $('banner').hidden = true; $('toast').classList.remove('on'); $('match').classList.add('walk'); show('match');
+  const mood = o.mood || ['day', 'day', 'evening', 'rain', 'night'][Math.random() * 5 | 0], sky = { evening: 'закат', rain: 'дождь', night: 'вечер' }[mood]; if (sky) $('mode').textContent = `${mode}, ${sky}`; sound.weather(mood === 'rain');
   field = new Field(S, team, {
     cam: S.cam, onPause: setPause, onCam: c => { S.cam = c; save(); toast(`Камера: ${CAMS[c]}`); }, onSay: toast, onEvent, onBanner: (...a) => { $('toast').classList.remove('on'); banner(...a); }, onSelect: who, onEnd: finish,
     onWipe: () => { const w = $('wipe'); w.classList.remove('go2'); void w.offsetWidth; w.classList.add('go2'); },
     onStart: () => { $('intro').hidden = true; $('match').classList.remove('walk'); toast(coarse ? 'Стик слева, кнопки справа. Удар держи дольше, чтобы бить сильнее' : 'Shift рывок, F пас или смена игрока, Пробел удар, Q подкат, V камера'); }, onFrame: hud,
-  }, { cup: cup ? mode : 'Свободный матч', decisive: !!cup && cup !== 'league', ...o });
+  }, { cup: cup ? mode : 'Свободный матч', decisive: !!cup && cup !== 'league', ...o, mood });
   document.activeElement?.blur();
 }
 function finish(f) {
   const us = f.score[f.team], them = f.score[f.team === 'red' ? 'blue' : 'red'], win = us > them, score = `${us}:${them}`; document.exitPointerLock?.();
   let up = false; // первая победа в карьере поднимает игровой ранг до 2
   advance(S, MATCH_DAYS); if (!cupId) save();
-  if (cupId === 'league') { result(L(), us, them); save(); } else if (cupId) { const c = S.cups[cupId]; c.res = win ? 'win' : 'loss'; c.score = score; if (win && S.rank < 2) { S.rank = 2; up = true; } if (!win && cupId === 'sd') S.cups.bp = { at: Date.now() + WAIT }; if (!S.club) S.club = invite(S.country, win ? WAIT : WAIT * 2); save(); }
+  let news = ''; if (cupId === 'league') { news = result(L(), us, them); save(); } else if (cupId) { const c = S.cups[cupId]; c.res = win ? 'win' : 'loss'; c.score = score; if (win && S.rank < 2) { S.rank = 2; up = true; } if (!win && cupId === 'sd') S.cups.bp = { at: Date.now() + WAIT }; if (!S.club) S.club = invite(S.country, win ? WAIT : WAIT * 2); save(); }
   $('eT').textContent = win ? 'Поздравляем!' : us === them ? 'Ничья' : 'Поражение';
-  $('eS').textContent = win ? `${full(S)}, твоя команда победила${cupId === 'league' ? `! Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : cupId ? ` на турнире ${CUPS[cupId].name}!` : '!'}` : us === them ? `Команды сыграли вничью.${cupId === 'league' ? ` Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : ''}` : cupId === 'sd' ? 'Не расстраивайся. Загляни в письма через минуту.' : `В следующий раз получится.${cupId === 'league' ? ` Теперь вы на ${place(L(), C().i)}-м месте в лиге.` : ''}`;
+  const l = L(), at = () => `Теперь вы на ${place(l, C().i)}-м месте в лиге.`, lg = { round: at, playoff: () => `${at()} Туры закончены, начинается плей-офф${stage(l) ? `: ваш следующий матч — ${stage(l).toLowerCase()}` : ''}.`, next: () => `Вы прошли дальше: впереди ${stage(l).toLowerCase()}!`, out: () => `Вы выбыли из плей-офф. Чемпион — ${cName(champion(l))}.`, champion: () => 'Вы чемпионы страны!' }[news]?.() || '';
+  $('eS').textContent = win ? `${full(S)}, твоя команда победила${lg ? `! ${lg}` : cupId ? ` на турнире ${CUPS[cupId].name}!` : '!'}` : us === them ? `Команды сыграли вничью. ${lg}` : cupId === 'sd' ? 'Не расстраивайся. Загляни в письма через минуту.' : lg || 'В следующий раз получится.';
+  if (news === 'champion') $('eT').textContent = 'Чемпионы!'; $('eGrid').hidden = !news;
   $('eRank').hidden = !up; $('eScore').innerHTML = `<span class="b">${names.blue}</span><b>${f.score.blue}:${f.score.red}</b><span class="r">${names.red}</span>`;
   $('eGoals').innerHTML = f.goals.map((g, i) => `<li class="${g.side}"><span>${g.min}′ ${esc(g.name)}</span>${g.rec ? `<button data-goal="${i}" aria-label="Смотреть гол: ${esc(g.name)}">Смотреть гол</button>` : ''}</li>`).join(''); $('eAgain').hidden = !!cupId && (win || cupId === 'sd' || cupId === 'league');
   $('confetti').innerHTML = win ? Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#dc152c', '#fff', '#2c4fc4'][i % 3]};animation-delay:${-Math.random() * 4}s;animation-duration:${3 + Math.random() * 2}s"></i>`).join('') : '';
@@ -353,7 +378,7 @@ function point(f) {
   arrow('arBall', on && b.owner !== m, b.x, b.y + .25, b.z, far(b), 'Мяч'); arrow('arHero', on && h !== m, h.x, 2.05 * h.model.root.scale.x, h.z, far(h), S.name);
 }
 const leave = () => { sound.hold(false); voice.hush(); sound.stop(); $('replay').hidden = true; $('match').classList.remove('replaying'); document.exitPointerLock?.(); field.dispose(); field = null; $('pause').hidden = $('end').hidden = true; show('menu'); tick(); };
-$('quit').onclick = $('eMenu').onclick = leave; $('eAgain').onclick = () => play(...again); $('sndBtn').onclick = () => { sound.toggle(); camLabel(); };
+$('quit').onclick = $('eMenu').onclick = leave; $('eGrid').onclick = () => { leave(); show('bracket'); }; $('eAgain').onclick = () => play(...again); $('sndBtn').onclick = () => { sound.toggle(); camLabel(); };
 $('tPass').onpointerdown = () => input.press('KeyF'); $('tSlide').onpointerdown = () => input.press('KeyQ');
 const sh = $('tShoot'); sh.onpointerdown = e => { sh.setPointerCapture(e.pointerId); input.press('Enter'); input.touch.shoot = true; }; sh.onpointerup = sh.onpointercancel = () => input.touch.shoot = false;
 // осмотр: мышь (щелчок по полю захватывает курсор) или палец по свободному месту экрана

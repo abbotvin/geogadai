@@ -1,6 +1,6 @@
 // Поле 105×68 м и городской стадион вокруг него. Длина — ось X, ширина — ось Z.
 import * as THREE from '../lib/three.module.min.js';
-import { grassBlades, grassMaterial, paintMaterial, boxMaterial } from './materials.js';
+import { MOOD, grassBlades, grassMaterial, paintMaterial, boxMaterial } from './materials.js';
 
 export const L = 105, W = 68;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -13,15 +13,17 @@ function canvasTex(w, h, draw) {
 export function buildStadium(light = false) {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#cfdde8', 70, 330);
   // небо
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.ShaderMaterial({
+  const col = c => ({ value: new THREE.Color(c) }), U = { cH: col('#dde8f0'), cT: col('#94b8da'), cC: col('#fcfcfc'), cS: col('#fff0cc'), cl: { value: .5 }, st: { value: 0 } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.ShaderMaterial({ uniforms: U,
     side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 p;float h(vec2 v){return fract(sin(dot(v,vec2(12.9,78.2)))*43758.5);}
+    fragmentShader: `varying vec3 p;uniform vec3 cH,cT,cC,cS;uniform float cl,st;float h(vec2 v){return fract(sin(dot(v,vec2(12.9,78.2)))*43758.5);}
     float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-    void main(){vec3 d=normalize(p);float y=max(d.y,0.);vec3 c=mix(vec3(.74,.82,.88),vec3(.30,.48,.70),pow(y,.6));
-    vec2 q=d.xz/(y+.12)*1.6;float k=n(q)*.5+n(q*2.1)*.27+n(q*4.3)*.15+n(q*9.)*.08;c=mix(c,vec3(.97),smoothstep(.52,.8,k)*smoothstep(.02,.2,y)*.85);
-    c+=vec3(1.,.85,.6)*pow(max(dot(d,normalize(vec3(-.5,.62,.45))),0.),300.);gl_FragColor=vec4(c,1.);}`,
-  })); scene.add(sky); const env = new THREE.Scene(), low = new THREE.Mesh(new THREE.CircleGeometry(590, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4c5a38' })); low.position.y = -2; env.add(sky.clone(), low);
-  scene.add(new THREE.HemisphereLight('#e6eefa', '#6b7a58', 1.05));
+    void main(){vec3 d=normalize(p);float y=max(d.y,0.);vec3 c=mix(cH,cT,pow(y,.6));c+=st*step(.9975,h(floor(d.xy*220.)+floor(d.z*220.)))*step(.05,y)*.6;
+    vec2 q=d.xz/(y+.12)*1.6;float k=n(q)*.5+n(q*2.1)*.27+n(q*4.3)*.15+n(q*9.)*.08;c=mix(c,cC*(.82+.3*k),smoothstep(1.02-cl,1.3-cl,k)*smoothstep(.02,.2,y)*.88);
+    c+=cS*pow(max(dot(d,normalize(vec3(-.5,.62,.45))),0.),300.);gl_FragColor=vec4(c,1.);}`,
+  })); scene.add(sky); const env = new THREE.Scene(), low = new THREE.Mesh(new THREE.CircleGeometry(590, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4c5a38' })), ground = low.material; low.position.y = -2; env.add(sky.clone(), low);
+  const hemi = new THREE.HemisphereLight('#e6eefa', '#6b7a58', 1.05), lamps = []; scene.add(hemi);
+  const halo = new THREE.SpriteMaterial({ map: canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.18, 'rgba(225,235,255,.5)'); r.addColorStop(1, 'rgba(200,220,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 });
   const sun = new THREE.DirectionalLight('#ffeccf', 3.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 10, far: 180 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 3;
   scene.add(sun, sun.target);
@@ -101,7 +103,7 @@ export function buildStadium(light = false) {
   // мачты освещения, скамейки, городские дома
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(.25, .5, 32, 8), steel); p.position.set(sx * (X + 14), 16, sz * (Z + 20)); scene.add(p);
-    const l = new THREE.Mesh(new THREE.BoxGeometry(6, 3.4, .5), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: .5 })); l.position.set(sx * (X + 14), 33, sz * (Z + 20)); l.lookAt(0, 0, 0); scene.add(l);
+    const l = new THREE.Mesh(new THREE.BoxGeometry(6, 3.4, .5), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: .5 })); l.position.set(sx * (X + 14), 33, sz * (Z + 20)); l.lookAt(0, 0, 0); scene.add(l); lamps.push(l.material); const h = new THREE.Sprite(halo); h.position.copy(l.position).multiplyScalar(.985); h.scale.setScalar(26); scene.add(h);
   }
   for (const s of [-1, 1]) {
     const d = new THREE.Mesh(new THREE.BoxGeometry(8, 2, 1.4), new THREE.MeshStandardMaterial({ color: s < 0 ? '#17338f' : '#cf1226' })); d.position.set(s * 13, 1, -Z - 6.6); d.castShadow = true; scene.add(d);
@@ -111,7 +113,27 @@ export function buildStadium(light = false) {
   for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, r = 150 + Math.random() * 90, h = 18 + Math.random() * 40, b = new THREE.Mesh(new THREE.BoxGeometry(16 + Math.random() * 16, h, 16 + Math.random() * 12), pick(walls)); b.position.set(Math.cos(a) * r * 1.15, h / 2, Math.sin(a) * r); b.rotation.y = -a; scene.add(b); }
 
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
-  const blades = light ? null : grassBlades(); if (blades) scene.add(blades); return { scene, sun, time, setCup, env, blades };
+  const blades = light ? null : grassBlades(); if (blades) scene.add(blades); 
+  // дождь: капли падают вокруг камеры, где бы она ни стояла
+  const RN = light ? 1200 : 3200, rp = new Float32Array(RN * 6), re = new Float32Array(RN * 2); for (let i = 0; i < RN; i++) { const q = [Math.random() * 26, Math.random() * 16, Math.random() * 26]; rp.set([...q, ...q], i * 6); re[i * 2 + 1] = 1; }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('e', new THREE.BufferAttribute(re, 1));
+  const rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: time }, vertexShader: 'attribute float e;uniform float uT;varying float v;void main(){vec3 S=vec3(26.,16.,26.),q=mod(position+vec3(uT*1.4,-uT*12.,0.)-cameraPosition,S)-S*.5+cameraPosition;q+=e*vec3(-.05,.42,0.);v=e;gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}', fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(.82,.88,.95,.34*(1.-v));}' }));
+  rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  // Погода и время суток: цвета неба, солнце или прожекторы, дымка, влажность травы, свет в окнах
+  const SKY = {
+    day: { h: [.74, .82, .88], t: [.30, .48, .70], c: [.97, .97, .97], s: [1, .85, .6], cl: .5, st: 0, sun: ['#ffeccf', 3.3], hemi: ['#e6eefa', '#6b7a58', 1.05], fog: ['#cfdde8', 70, 330], lamp: .5, halo: 0, wet: 0, night: 0, low: '#4c5a38' },
+    evening: { h: [.93, .66, .44], t: [.24, .33, .56], c: [.98, .72, .56], s: [1, .6, .3], cl: .56, st: 0, sun: ['#ffbe7d', 3.1], hemi: ['#d9d3e6', '#6b6a50', .85], fog: ['#dcb798', 80, 400], lamp: 3, halo: .35, wet: 0, night: .55, low: '#4a4a30' },
+    rain: { h: [.60, .65, .69], t: [.40, .45, .51], c: [.62, .66, .70], s: [0, 0, 0], cl: .78, st: 0, sun: ['#e8eef6', 1], hemi: ['#dbe4ee', '#5f6d55', 1.95], fog: ['#a9b3bb', 45, 250], lamp: 4, halo: .5, wet: 1, night: .35, low: '#3c4a30' },
+    night: { h: [.055, .075, .14], t: [.008, .013, .04], c: [.07, .085, .13], s: [0, 0, 0], cl: .42, st: 1, sun: ['#eef4ff', 3.4], hemi: ['#b9c9ee', '#46543c', .62], fog: ['#131b33', 80, 420], lamp: 7, halo: 1, wet: 0, night: 1, low: '#27331f' },
+  };
+  let mood = 'day';
+  const setMood = n => {
+    if (n === mood || !SKY[n]) return; mood = n; const m = SKY[n]; U.cH.value.setRGB(...m.h); U.cT.value.setRGB(...m.t); U.cC.value.setRGB(...m.c); U.cS.value.setRGB(...m.s); U.cl.value = m.cl; U.st.value = m.st;
+    sun.color.set(m.sun[0]); sun.intensity = m.sun[1]; hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2]; scene.fog.color.set(m.fog[0]); scene.fog.near = m.fog[1]; scene.fog.far = m.fog[2];
+    lamps.forEach(l => l.emissiveIntensity = m.lamp); halo.opacity = m.halo; MOOD.wet.value = m.wet; MOOD.night.value = m.night; ground.color.set(m.low); rain.visible = m.wet > 0; scene.environment = null; // отражения неба пересчитаются перед следующим кадром
+  };
+  U.cH.value.setRGB(...SKY.day.h); U.cT.value.setRGB(...SKY.day.t); U.cC.value.setRGB(...SKY.day.c); U.cS.value.setRGB(...SKY.day.s);
+  return { scene, sun, time, setCup, setMood, env, blades };
 }
 
 // Туннель, из которого выходят команды

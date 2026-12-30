@@ -1,5 +1,7 @@
 // Фактуры: газон, бетон, фасады — картинки из textures/; ткань, кожа, волосы и мяч считаются прямо на видеокарте.
 import * as THREE from '../lib/three.module.min.js';
+// общие настройки погоды: влажность поля и свет в окнах
+export const MOOD = { wet: { value: 0 }, night: { value: 0 } };
 const loader = new THREE.TextureLoader(), url = n => new URL(`../textures/${n}.jpg`, import.meta.url).href;
 export function tex(n, color = true) { const t = loader.load(url(n)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; }
 const NOISE = `float hs(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -7,7 +9,7 @@ float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
 vec3 bump(vec3 N,vec3 P,float h,float face){vec3 a=dFdx(P),b=dFdy(P),r=cross(b,N),q=cross(N,a);float d=dot(a,r)*face;vec3 g=sign(d)*(dFdx(h)*r+dFdy(h)*q);return normalize(abs(d)*N-g);}
 `;
 const patch = (m, vert, vdecl, frag, uniforms = {}) => { m.onBeforeCompile = s => {
-  Object.assign(s.uniforms, uniforms); s.vertexShader = vdecl + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vert); s.fragmentShader = vdecl.replace(/attribute [^;]+;/g, '') + NOISE + frag.head + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (frag.color || '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (frag.rough || '')).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (frag.normal || ''));
+  Object.assign(s.uniforms, uniforms); s.vertexShader = vdecl + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vert); s.fragmentShader = vdecl.replace(/attribute [^;]+;/g, '') + NOISE + frag.head + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (frag.color || '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (frag.rough || '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (frag.glow || '')).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (frag.normal || ''));
 }; m.customProgramCacheKey = () => frag.key; return m; };
 
 // ---------- футболист: класс вершины aM — 0 кожа, 1 ткань, 2 волосы, 3 остальное ----------
@@ -41,23 +43,23 @@ export function ballMaterial(R) {
 const WORLD = ['vW=(modelMatrix*vec4(transformed,1.)).xyz;', 'varying vec3 vW;\n'];
 const WEAR = 'float wear(vec2 p){float a=length((abs(p)-vec2(50.,0.))*vec2(.3,.22)),b=length((abs(p)-vec2(41.5,0.))*vec2(.9,.9)),c=length(p*vec2(.35,.35));return clamp(smoothstep(1.,.2,a)*.75+smoothstep(1.,.1,b)*.5+smoothstep(1.,.1,c)*.35,0.,1.);}\n';
 export function grassMaterial() {
-  const map = tex('grass'); return patch(new THREE.MeshStandardMaterial({ map, normalMap: tex('grass_n', false), normalScale: new THREE.Vector2(.9, .9), roughness: .93, envMapIntensity: .45 }), ...WORLD, { key: 'grass', head: 'uniform sampler2D uG;\n' + WEAR,
+  const map = tex('grass'); return patch(new THREE.MeshStandardMaterial({ map, normalMap: tex('grass_n', false), normalScale: new THREE.Vector2(.9, .9), roughness: .93, envMapIntensity: .45 }), ...WORLD, { key: 'grass', head: 'uniform sampler2D uG;uniform float uWet;\n' + WEAR, rough: 'roughnessFactor=mix(roughnessFactor,.5+.3*big,uWet);',
     color: `float gd=length(vViewPosition),far=smoothstep(14.,60.,gd);vec2 gp=vW.xz;vec3 g2=texture2D(uG,mat2(.8,-.6,.6,.8)*gp/7.3).rgb;vec3 mean=vec3(.118,.162,.055);
     diffuseColor.rgb=mix(diffuseColor.rgb,mean*1.02,far*.62);diffuseColor.rgb*=mix(vec3(1.),g2/mean,.42*(1.-far*.6));
     float big=ns(vec3(gp*.09,1.))*.6+ns(vec3(gp*.35,4.))*.4,inp=step(abs(gp.x),52.5)*step(abs(gp.y),34.);float sw=sin(gp.x*3.14159/5.25),stripe=smoothstep(-.12,.12,sw+(ns(vec3(gp*3.,2.))-.5)*.16);
     // полосы видны оттого, что трава наклонена в разные стороны: с другого конца поля светлые и тёмные меняются местами
     vec3 vd=normalize(cameraPosition-vW);stripe=mix(.5,stripe,clamp(vd.z*2.2,-1.,1.));diffuseColor.rgb*=1.+.22*pow(1.-abs(vd.y),4.);
     diffuseColor.rgb*=mix(.92,mix(.82,1.18,stripe),inp)*(.82+.36*big)*vec3(.8,.86,.84);diffuseColor.rgb*=mix(vec3(1.),vec3(1.09,1.,.86),smoothstep(.45,.75,big)*.7);
-    float wr=wear(gp)*smoothstep(.3,.72,ns(vec3(gp*1.6,7.))*.6+ns(vec3(gp*6.,9.))*.4)*inp;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.145,.075)*(.7+.6*ns(vec3(gp*22.,3.))),wr*.62);`, normal: '' }, { uG: { value: map } });
+    float wr=wear(gp)*smoothstep(.3,.72,ns(vec3(gp*1.6,7.))*.6+ns(vec3(gp*6.,9.))*.4)*inp;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.145,.075)*(.7+.6*ns(vec3(gp*22.,3.))),wr*.62);diffuseColor.rgb*=1.-.22*uWet;`, normal: '' }, { uG: { value: map }, uWet: MOOD.wet });
 }
 // Живая трава у ног в ближних камерах: травинки вокруг точки съёмки, одна сетка, качаются от ветра
 export function grassBlades() {
   const N = 52000, S = 13, a = new Float32Array(N * 9), q = new Float32Array(N * 9); let r = 7; const R = () => (r = r * 16807 % 2147483647) / 2147483647;
   for (let i = 0; i < N; i++) { const x = R() * S, z = R() * S, t = R() * 6.28, h = .014 + R() * .017, w = .0032 + R() * .002, lx = (R() - .5) * .022, lz = (R() - .5) * .022; for (let k = 0; k < 3; k++) { const j = i * 9 + k * 3, e = k === 2 ? 0 : k ? 1 : -1; a[j] = Math.cos(t) * w * e + (k === 2 ? lx : 0); a[j + 1] = k === 2 ? h : 0; a[j + 2] = Math.sin(t) * w * e + (k === 2 ? lz : 0); q[j] = x; q[j + 1] = z; q[j + 2] = R() ; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('aP', new THREE.BufferAttribute(q, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 9).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-  const u = { uO: { value: new THREE.Vector2() }, uT: { value: 0 } }, m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .45, side: THREE.DoubleSide }),
+  const u = { uWet: MOOD.wet, uO: { value: new THREE.Vector2() }, uT: { value: 0 } }, m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .45, side: THREE.DoubleSide }),
     `vec2 gc=mod(aP.xy-uO+${S / 2}.,${S}.)-${S / 2}.;float gk=smoothstep(${S / 2}.,${S / 2 - 3}.,length(gc));vH=position.y/.03;vR=aP.z;gc+=uO;transformed*=vec3(1.,gk,1.);transformed.x+=vH*.004*sin(uT*2.1+gc.x*1.7+gc.y);transformed.xz+=gc;transformed.y-=(1.-gk)*.03;vW=transformed;`.replace(/(\d\.\d)\./g, '$1'),
-    'attribute vec3 aP;uniform vec2 uO;uniform float uT;varying vec3 vW;varying float vH;varying float vR;\n', { key: 'blades', head: '', color: `vec3 bv=normalize(cameraPosition-vW);float bs=mix(.5,smoothstep(-.12,.12,sin(vW.x*3.14159/5.25)),clamp(bv.z*2.2,-1.,1.));
+    'attribute vec3 aP;uniform vec2 uO;uniform float uT;varying vec3 vW;varying float vH;varying float vR;\n', { key: 'blades', head: 'uniform float uWet;\n', rough: 'roughnessFactor=mix(roughnessFactor,.4,uWet);', color: `vec3 bv=normalize(cameraPosition-vW);float bs=mix(.5,smoothstep(-.12,.12,sin(vW.x*3.14159/5.25)),clamp(bv.z*2.2,-1.,1.));
     diffuseColor.rgb=vec3(.1,.15,.045)*mix(.7,1.5,clamp(vH,0.,1.))*(.7+.6*fract(vR*7.))*mix(.82,1.18,bs)*mix(vec3(1.),vec3(1.35,1.1,.8),step(.93,vR));`, normal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' }, u));
   m.frustumCulled = false; m.receiveShadow = true; m.visible = false; return Object.assign(m, { at(x, z, t) { u.uO.value.set(x, z); u.uT.value = t; } });
 }
@@ -71,11 +73,11 @@ export const paintMaterial = map => patch(new THREE.MeshStandardMaterial({ color
   color: 'float pl=dot(texture2D(uG,vW.xz/1.6).rgb,vec3(.33,.5,.17))/.13;float pf=smoothstep(12.,45.,length(vViewPosition));diffuseColor.rgb*=mix(clamp(.5+.42*pl,.35,1.12),.9,pf)*(.9+.14*ns(vec3(vW.xz*2.,1.)));' }, { uG: { value: map } });
 // картинка ложится на грани по размеру предмета, без растягивания; size — метров на одну плитку
 export function boxMaterial(name, size, o = {}, roof = false) {
-  const map = boxMaterial[name] ||= tex(name); return patch(new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .6, ...o }), 'vO=position;vN=normal;', 'varying vec3 vO;varying vec3 vN;\n', { key: 'box' + name + size + roof, head: 'uniform sampler2D uG;\n',
-    color: `vec3 an=abs(vN);vec2 buv=an.y>.6?vO.xz:an.x>.6?vO.zy:vO.xy;vec3 bt=texture2D(uG,buv/${size.toFixed(2)}).rgb;${roof ? 'if(an.y>.6)bt=vec3(.3);' : ''}diffuseColor.rgb*=bt*1.45*${name === 'panel' ? '(.93+.1*ns(vec3(buv.x*1.4,buv.y*.1,5.)))' : '(.8+.26*ns(vec3(buv*.35,2.))+.1*ns(vec3(buv.x*2.2,buv.y*.12,5.)))'};float glass=smoothstep(.06,.0,bt.r-bt.b)*smoothstep(.45,.2,bt.r);`, rough: roof ? 'roughnessFactor=mix(roughnessFactor,.12,glass);' : '' }, { uG: { value: map } });
+  const map = boxMaterial[name] ||= tex(name); return patch(new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .6, ...o }), 'vO=position;vN=normal;vS=modelMatrix[3].x*.37+modelMatrix[3].z*.11;', 'varying vec3 vO;varying vec3 vN;varying float vS;\n', { key: 'box' + name + size + roof, head: 'uniform sampler2D uG;uniform float uNight;\n',
+    color: `vec3 an=abs(vN);vec2 buv=an.y>.6?vO.xz:an.x>.6?vO.zy:vO.xy;vec3 bt=texture2D(uG,buv/${size.toFixed(2)}).rgb;${roof ? 'if(an.y>.6)bt=vec3(.3);' : ''}diffuseColor.rgb*=bt*1.45*${name === 'panel' ? '(.93+.1*ns(vec3(buv.x*1.4,buv.y*.1,5.)))' : '(.8+.26*ns(vec3(buv*.35,2.))+.1*ns(vec3(buv.x*2.2,buv.y*.12,5.)))'};float glass=smoothstep(.06,.0,bt.r-bt.b)*smoothstep(.45,.2,bt.r);`, rough: roof ? 'roughnessFactor=mix(roughnessFactor,.12,glass);' : '', glow: roof ? 'totalEmissiveRadiance+=uNight*glass*step(.52,hs(vec3(floor(buv*4.),floor(vN.x*3.+vN.z*7.)+fract(vS)*50.)))*vec3(1.,.72,.38)*.9;' : '' }, { uG: { value: map }, uNight: MOOD.night });
 }
 // Отражённый свет неба: material.envMap для всей сцены
-export function lightFromSky(renderer, scene, env) { const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(env, .02, 1, 900).texture; p.dispose(); }
+export function lightFromSky(renderer, scene, env) { const p = new THREE.PMREMGenerator(renderer); scene.userData.env?.dispose(); const t = scene.userData.env = p.fromScene(env, .02, 1, 900); scene.environment = t.texture; p.dispose(); }
 export function studioLight() { // студия меню: тёмная комната с тремя световыми панелями
   const s = new THREE.Scene(), add = (c, k, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 16, 12), new THREE.MeshBasicMaterial({ color: '#2b3352', side: THREE.BackSide }))); add('#fff3e2', 9, 5, 7, -7, 5, 7); add('#dfe8ff', 4, 4, 8, 9, 3, 3); add('#ff8b98', 4, 3, 8, 6, 3, -9); add('#8a8fa6', 1, 18, 18, 0, -8, 0); return s;

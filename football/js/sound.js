@@ -28,7 +28,7 @@ export function start(importance = .3) {
     ctx.resume(); imp = base = importance; heat = 0; playing = true; chantUntil = 0; nextChant = ctx.currentTime + 5 - 3 * imp; load(); loadVoice(who); mix();
   } catch { ctx = null; }
 }
-export const stop = () => { playing = false; heat = 0; if (ctx) { mix(.3); hush(); shots.forEach(s => { try { s.g.gain.setTargetAtTime(0, ctx.currentTime, .2); s.s.stop(ctx.currentTime + 1); } catch { /* уже закончился */ } }); shots.clear(); } };
+export const stop = () => { playing = false; heat = 0; if (ctx) { weather(false); mix(.3); hush(); shots.forEach(s => { try { s.g.gain.setTargetAtTime(0, ctx.currentTime, .2); s.s.stop(ctx.currentTime + 1); } catch { /* уже закончился */ } }); shots.clear(); } };
 export const hold = v => { held = v; if (!ctx) return; if (v) ctx.suspend(); else { try { now?.stop(); } catch { /* уже закончил */ } stands.gain.cancelScheduledValues(0); stands.gain.value = vol.stands; ctx.resume(); } }; // пауза матча
 export const toggle = () => { on = !on; if (ctx) to(master.gain, on ? 1 : 0, .05); return on; };
 export const isOn = () => on;
@@ -56,6 +56,9 @@ export function react(type, ours = true) {
   if (type === 'foul') shot('boo', v * (ours ? .35 : .7)); if (type === 'good') shot('clap', v * .35); if (type === 'win') { shot('roar', v * 1.1); shot('clap', v * .6, { at: 1.5 }); nextChant = ctx ? ctx.currentTime + 4 : 0; } if (type === 'loss') shot('clap', v * .4);
   if (type === 'start') { shot('roar', v * .5); shot('clap', v * .4); }
 }
+// шум дождя: отфильтрованный шум, громкость слегка гуляет
+let rainG = null, wet = false;
+export function weather(rain) { wet = rain; if (!ctx) return; if (wet && !rainG) { const n = ctx.sampleRate * 5, b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let q = 0; for (let i = 0; i < n; i++) { q = q * .82 + (Math.random() * 2 - 1) * .18; d[i] = q * (.9 + .1 * Math.sin(i / n * Math.PI * 4)) + (Math.random() < .0009 ? (Math.random() - .5) * .5 : 0); } } const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); s.buffer = b; s.loop = true; f.type = 'highpass'; f.frequency.value = 500; rainG = gain(0, master); s.connect(f).connect(rainG); s.start(); } if (rainG) to(rainG.gain, wet && playing ? .16 : 0, .6); }
 // ---------- голос ----------
 export const hush = () => { try { now?.stop(); } catch { /* уже закончил */ } now = null; voiceUntil = 0; };
 // Проигрывает записи подряд; возвращает общую длину в секундах, 0 — если голос не загружен

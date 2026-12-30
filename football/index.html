@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Путь к 123</title>
-<meta name="claude:search" content="Футбольная 3D-игра в стиле FIFA и EA FC на русском языке. Можно завести несколько аккаунтов и футболистов: имя, внешность, страна. Дальше меню с карьерой, письмами и свободным матчем, приглашения на турниры Socker Dream и Best Playler, матчи 11 на 11 с пасами, ударами, подкатами и видом от первого лица, два комментатора, шумные трибуны с кричалками, чарт десяти лучших вымышленных футболистов с фото, календарь карьеры и ежегодный «Золотой мяч», фирменные празднования и повторы голов. Маленький клуб зовёт к себе и присылает срочные письма о матчах лиги страны. Красный, белый и тёмно-синий.">
+<meta name="claude:search" content="Футбольная 3D-игра в стиле FIFA и EA FC на русском языке. Можно завести несколько аккаунтов и футболистов: имя, внешность, страна. Дальше меню с карьерой, письмами и свободным матчем, приглашения на турниры Socker Dream и Best Playler, матчи 11 на 11 с пасами, ударами, подкатами, два комментатора, шумные трибуны с кричалками, чарт десяти лучших вымышленных футболистов с фото, календарь карьеры и ежегодный «Золотой мяч», фирменные празднования и повторы голов. Клуб зовёт в чемпионат страны с таблицей и турнирной сеткой. Погода и ночные матчи. Красный, белый и тёмно-синий.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:ital,wght@0,700;0,900;1,900&family=Sofia+Sans:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -71,6 +71,11 @@
   <div id="stagecards"></div>
 </div></section>
 
+<section id="bracket" class="screen sheet"><div class="inner">
+  <button class="back" data-go="career">Карьера</button><h1 id="bTitle"></h1>
+  <div id="bracketBody"></div>
+</div></section>
+
 <section id="letters" class="screen sheet"><div class="inner">
   <button class="back" data-go="menu">Меню</button><h1>Письма</h1>
   <div id="letterList"></div>
@@ -104,7 +109,7 @@
     <p class="rtop"><b>Повтор</b> <span id="rTitle"></span></p>
     <div class="rbar"><input id="rSeek" type="range" min="0" step="0.01" aria-label="Перемотка"><div><button id="rPlay"></button><button id="rSlow" aria-pressed="false">Медленно</button><button id="rAngle"></button><button id="rNext">Следующий гол</button><button id="rClose">Закрыть</button></div></div>
   </div>
-  <div id="end" hidden><div id="confetti" aria-hidden="true"></div><div class="res"><h1 id="eT"></h1><p id="eS"></p><p id="eRank" hidden>Новый игровой ранг: 2 из 10</p><div class="plate" id="eScore"></div><ul id="eGoals"></ul><button class="go" id="eMenu">В меню</button><button class="alt" id="eAgain">Сыграть ещё раз</button></div></div>
+  <div id="end" hidden><div id="confetti" aria-hidden="true"></div><div class="res"><h1 id="eT"></h1><p id="eS"></p><p id="eRank" hidden>Новый игровой ранг: 2 из 10</p><div class="plate" id="eScore"></div><ul id="eGoals"></ul><button class="go" id="eMenu">В меню</button><button class="alt" id="eGrid" hidden>Турнирная сетка</button><button class="alt" id="eAgain">Сыграть ещё раз</button></div></div>
 </section>
 <button id="mail" data-go="letters" hidden><b>Новое письмо</b><span>Турнир Best Playler. Открыть</span></button>
 <script type="module" src="js/main.js"></script>
