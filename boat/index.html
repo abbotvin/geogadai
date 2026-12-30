@@ -32,6 +32,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--buoy);outline-o
 #spec{display:flex;gap:6px 26px;flex-wrap:wrap;margin:12px 0 0;padding:0}#spec b{display:block;font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}#spec span{color:var(--dim);font-size:15px}
 .nav{display:flex;gap:8px;align-items:center}.nav button.ar{width:56px;height:56px;border:2px solid #ffffff66;border-radius:4px;font-size:26px;line-height:1;padding:0}.nav button.ar:hover{border-color:#fff}
 #dots{display:flex;gap:6px;margin-top:14px}#dots i{width:26px;height:4px;background:#ffffff40;border-radius:2px}#dots i.own{background:#ffffffb0}#dots i.on{background:var(--buoy)}
+#bSet2{display:none;border:2px solid #ffffff80;border-radius:4px;padding:0 16px;margin-top:6px;font-weight:800;background:#06252b8c}
+#quick{align-self:flex-end;width:min(390px,46vw);margin:auto 0;background:#06252bc9;border-radius:8px;padding:4px 14px 8px}#quick h4{margin:8px 0 4px;font-size:15px;font-weight:500;color:var(--dim)}#quick .seg button{min-height:40px;font-size:16px}#bSet3{font-weight:800;padding:0;margin-top:4px}
+@media(max-width:760px),(max-height:660px){#quick{display:none}#bSet2{display:inline-block}}
 /* sheets */
 .sheet{position:fixed;right:0;top:0;bottom:0;width:min(420px,100%);background:#06252bf0;padding:max(20px,env(safe-area-inset-top)) 22px 22px;overflow-y:auto;touch-action:pan-y;z-index:6}
 .sheet h3{margin:0 0 6px;font-size:34px;font-weight:800;line-height:1}.sheet h4{margin:18px 0 6px;font-size:16px;font-weight:500;color:var(--dim)}
@@ -87,7 +90,8 @@ kbd{font:700 15px/1 inherit;border:1.5px solid #ffffff70;border-radius:3px;paddi
  <div id="stz" hidden></div><div id="whl" hidden><i id="nub"></i></div><button id="bL" class="arr" aria-label="Влево" hidden>◀&#xfe0e;</button><button id="bR" class="arr" aria-label="Вправо" hidden>▶&#xfe0e;</button><div id="lev" hidden><i></i></div>
 </div>
 <div id="dock" class="lay" hidden>
- <header><h1>Ватертаун</h1><div style="text-align:right"><div class="cash" id="cash2">$0</div><button id="bSet2" style="padding-right:0">Настройки</button></div></header>
+ <header><h1>Ватертаун</h1><div style="text-align:right"><div class="cash" id="cash2">$0</div><button id="bSet2">Настройки</button></div></header>
+ <div id="quick"><h4>Море</h4><div class="seg" data-k="sea"></div><h4>Время</h4><div class="seg" data-k="tod"></div><h4>Небо</h4><div class="seg" data-k="sky"></div><h4>Графика</h4><div class="seg" data-k="q"></div><h4>Руль на экране</h4><div class="seg" data-k="str"></div><button id="bSet3">Все настройки</button></div>
  <div id="boat"><div><h2 id="bn"></h2><p id="bk"></p><p class="txt" id="bt"></p><div id="spec"></div><div id="dots"></div></div>
  <div class="nav"><button class="ar" id="prev" aria-label="Предыдущий катер">←</button><button class="ar" id="nextb" aria-label="Следующий катер">→</button><button class="ar" id="bUp" style="width:auto;padding:0 18px;font-size:20px;font-weight:800">Прокачка</button><button class="main" id="go">На воду</button></div></div>
 </div>
