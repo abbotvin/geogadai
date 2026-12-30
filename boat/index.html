@@ -97,6 +97,6 @@ kbd{font:700 15px/1 inherit;border:1.5px solid #ffffff70;border-radius:3px;paddi
  <h4><label for="vol">Громкость</label></h4><input type="range" id="vol" min="0" max="1" step=".05"><h4>Управление</h4><dl id="keys"></dl><button id="full" style="padding-left:0;font-weight:700;margin-top:10px">Во весь экран</button><p style="color:var(--dim);font-size:15px;margin:12px 0 0">Звук двигателей и модель A320: FlightGear (GPL v2). Море, ветер и чайки: OpenGameArt (CC0). Небо и фасады: AirRealistic. Город Ватертаун и катера вымышленные.</p></div>
 <div id="load" class="lay"><h1>Ватертаун</h1><p id="lt">Загружаю Ватертаун…</p><div id="bar"><i></i></div><div id="lh" hidden></div></div>
 <div id="err" hidden></div>
-<script>addEventListener('error',function(e){if(window.ready)return;var b=document.getElementById('err');if(!b.hidden)return;b.hidden=false;b.textContent='Не загрузилась часть игры'+(e.message?': '+e.message:'')+'. Закройте игру и откройте снова.'},true)</script>
+<script>addEventListener('error',function(e){if(window.ready||!e.message&&!(e.target&&e.target.tagName==='SCRIPT')||e.message&&!/SyntaxError|import|module/i.test(e.message))return;var b=document.getElementById('err');if(!b.hidden)return;b.hidden=false;b.textContent='Не загрузилась часть игры'+(e.message?': '+e.message:'')+'. Закройте игру и откройте снова.'},true)</script>
 <script type="module" src="./sea/game.js"></script>
 </body></html>
