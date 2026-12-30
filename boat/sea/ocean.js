@@ -4,12 +4,13 @@ import {ATMO, Pass, rt} from '../js/atmo.js';
 import {CLOUD} from '../js/clouds.js';
 import {LIT} from '../js/ground.js';
 import {CASC, Sea} from './fft.js';
+export const SW = 12288; // side of the shore map in metres
 export const SL = -1.3, EDGE = 9.; // sea level under the ground plate; the plate ends where the shore map says EDGE metres
 const ENVU = /* glsl */`vec2 envUV(vec3 d){return vec2(atan(d.z,d.x)*.15915494,sqrt(clamp(asin(clamp(d.y,0.,1.))*.63661977,0.,1.))*(127./128.)+.5/128.);}\n`;
 export const ENV = ENVU + `uniform sampler2D tEnv;vec3 envL(vec3 d,float s){return textureLod(tEnv,envUV(d),max(0.,log2(s*110.+.6))).rgb;}\n`;
 const VTX = /* glsl */`
 uniform vec4 uG;uniform vec2 uCM[3];uniform vec3 uLs;uniform float uSL,uTN;uniform sampler2D tD0,tD1,tD2,tWk,tSea;uniform vec4 uWk;uniform vec2 uCam;uniform float uAm;
-float shore(vec2 w){vec2 u=w/40960.+.5;if(any(lessThan(u,vec2(.001)))||any(greaterThan(u,vec2(.999))))return 1600.;float s=texture(tSea,u).r;return s*s*1600.;}
+float shore(vec2 w){vec2 u=w/${SW}.+.5;if(any(lessThan(u,vec2(.001)))||any(greaterThan(u,vec2(.999))))return 1600.;vec2 q=texture(tSea,u).rg;float s=(q.x*256.+q.y)/257.;return s*s*1600.;}
 float calm(float sd){return mix(.16,1.,smoothstep(0.,420.,sd))*uAm;}
 `;
 export class Ocean {
@@ -78,7 +79,7 @@ void main(){vec2 w=uCam+vR;float dist=length(vP);vec3 V=-vP/dist;float sd=shore(
   vec2 k=(vR-uWk.xy)/uWk.z+.5;if(k.x>.0&&k.y>.0&&k.x<1.&&k.y<1.){vec4 c=texture(tWk,k);float e=1./float(textureSize(tWk,0).x);vec2 g=vec2(texture(tWk,k+vec2(e,0.)).r-texture(tWk,k-vec2(e,0.)).r,texture(tWk,k+vec2(0.,e)).r-texture(tWk,k-vec2(0.,e)).r)/(2.*e*uWk.z);float ed=smoothstep(0.,.05,min(min(k.x,1.-k.x),min(k.y,1.-k.y)));g=clamp(g*ed,-1.2,1.2);s+=g;wkh=c.r*ed;fm=max(fm,c.b*ed*1.25+smoothstep(.35,.8,length(g))*.35);bub=c.a*ed;va+=c.b*.012;s*=1.-.35*bub;}
   if(uRn>0.){for(int i=0;i<2;i++){vec2 q=w*(i==0?5.:8.3),c=floor(q),f=fract(q)-.5;float h=h1(c+float(i)*7.),t=fract(uTm*1.9+h);vec2 d=f-(vec2(h1(c+3.1),h1(c+5.7))-.5)*.4;float l=length(d);s+=d/(l+.02)*sin((l-t*.5)*38.)*smoothstep(.09,.0,abs(l-t*.42))*(1.-t)*.5*uRn*exp(-dist/22.);}va+=.004*uRn;}
   // breakers of the shore
-  float br=0.;{float q=sd-${EDGE.toFixed(1)},nz=texture(tFo,w/210.).b,ph=q/19.+uTm*.11+nz*2.2,cr=fract(ph);br=smoothstep(.72,.97,cr)*smoothstep(1.,.98,cr)*smoothstep(46.,14.,q)*smoothstep(.35,.62,texture(tFo,w/96.+floor(ph)*.31).b);fm=max(fm,br*.9*uAm+smoothstep(4.5,.5,q+nz*2.)*.7);}
+  float br=0.;{float q=sd-${EDGE.toFixed(1)},nz=texture(tFo,w/210.).b,ph=q/19.+uTm*.11+nz*2.2,cr=fract(ph);br=smoothstep(.72,.97,cr)*smoothstep(1.,.98,cr)*smoothstep(46.,14.,q)*smoothstep(.35,.62,texture(tFo,w/96.+floor(ph)*.31).b);{float bz=smoothstep(.35,.65,texture(tSea,w/${SW}.+.5).b);br*=bz;q+=(1.-bz)*3.6;}fm=max(fm,br*.9*uAm+smoothstep(4.5,.5,q+nz*2.)*.7);}
   vec2 vh=V.xz/max(length(V.xz),1e-4);float sg=sqrt(dot(va,vh*vh)+1e-6),sv=max(length(V.xz),.02);
   // mean slope of the facets that can be seen from here
   float cz=V.y-dot(s,-V.xz)*-1.*-1.;cz=V.y+dot(-s,V.xz);float mu=clamp(cz/(sg*sv),-3.,9.),P=Ph(mu),pa=max(mu*P+ph(mu),1e-3);vec2 sm=s-vh*sg*min(P/pa,3.5);
@@ -108,8 +109,9 @@ void main(){vec2 w=uCam+vR;float dist=length(vP);vec3 V=-vP/dist;float sd=shore(
     const N = this.N, mk = hole => { const p = [], ix = [], n = N / 2, g = new T.BufferGeometry(); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) p.push(i, 0, j); const q = n / 2 - 2; for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) { if (hole && i >= -q && i < q && j >= -q && j < q) continue; const a = (j + n) * (N + 1) + i + n; if (i + j & 1) ix.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); else ix.push(a, a + N + 1, a + N + 2, a, a + N + 2, a + 1); } g.setAttribute('position', new T.Int16BufferAttribute(p, 3)); g.setIndex(ix); return g; };
     const g0 = mk(false), g1 = mk(true); this.lv = []; const n = lite ? 12 : 11; for (let l = 0; l < n; l++) for (const [sc, mt] of [[this.scene, this.mat], [this.dscene, this.dm]]) { if (sc === this.dscene && l > 4) continue; const m = new T.Mesh(l ? g1 : g0, mt), c = (lite ? .28 : .22) * 2 ** l; m.frustumCulled = false; m.c = c; m.renderOrder = sc === this.dscene ? -50 + l : l; const of = sc === this.dscene ? this.off1 : this.off0; m.onBeforeRender = () => { const s = c * 2, W = this.W; U.uG.value.set(c, Math.round(W.x / s) * s - W.x, Math.round(W.z / s) * s - W.z, l); U.uOff.value = of; mt.uniformsNeedUpdate = true; }; sc.add(m); }
     // shore map in numbers for the physics
-    const c = document.createElement('canvas'); c.width = c.height = 2048; const gx = c.getContext('2d', {willReadFrequently:true}); gx.drawImage(o.city.sea.image, 0, 0); const d = gx.getImageData(0, 0, 2048, 2048).data; this.sm = new Uint8Array(2048 * 2048); for (let i = 0; i < this.sm.length; i++) this.sm[i] = d[i * 4]; c.width = 0; }
-  shore(x, z) { const u = (x / 40960 + .5) * 2048 - .5, v = (z / 40960 + .5) * 2048 - .5, i = Math.floor(u), j = Math.floor(v); if (i < 1 || j < 1 || i > 2045 || j > 2045) return 1600; const f = u - i, g = v - j, k = j * 2048 + i, m = this.sm, s = ((m[k] * (1 - f) + m[k + 1] * f) * (1 - g) + (m[k + 2048] * (1 - f) + m[k + 2049] * f) * g) / 255; return s * s * 1600; }
+    const c = document.createElement('canvas'); c.width = c.height = 2048; const gx = c.getContext('2d', {willReadFrequently:true}); gx.drawImage(o.city.sea.image, 0, 0); const d = gx.getImageData(0, 0, 2048, 2048).data; this.sm = new Uint16Array(2048 * 2048); for (let i = 0; i < this.sm.length; i++) this.sm[i] = d[i * 4] << 8 | d[i * 4 + 1]; this.town = o.city; c.width = 0; }
+  shore(x, z) { const u = (x / SW + .5) * 2048 - .5, v = (z / SW + .5) * 2048 - .5, i = Math.floor(u), j = Math.floor(v); if (i < 1 || j < 1 || i > 2045 || j > 2045) return 1600; const f = u - i, g = v - j, k = j * 2048 + i, m = this.sm, s = ((m[k] * (1 - f) + m[k + 1] * f) * (1 - g) + (m[k + 2048] * (1 - f) + m[k + 2049] * f) * g) / 65535; return s * s * 1600; }
+  bank(x, z) { return Math.min(this.shore(x, z), 9 + this.town.berth(x, z)); }
   calm(sd) { const t = Math.min(1, Math.max(0, sd / 420)); return (.16 + .84 * t * t * (3 - 2 * t)) * this.u.uAm.value; }
   height(x, z) { return SL + this.sea.height(x, z) * this.calm(this.shore(x, z)); }
   // b: {x,z,cx,cz (heading), L,W half sizes, press, plane, foam, turn, v}

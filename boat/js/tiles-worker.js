@@ -1,6 +1,6 @@
 // Satellite tiles travel in packs (map/<level><group>.webp: images one after another, then a json index [tile, offset, length] and its size). Unpacking and decoding happen here, off the main thread.
 import {get} from './net.js';
-const PACK={e:6,p:1000,h:8,a:6,b:6,c:1000,lp:1000,lh:4,la:4,lb:3,lm:7,lc:1000,np:1000,nh:1000,na:2,nb:1000,nm:6,nc:1000,nw:1000}, packs=new Map(), WHOLE=new Set(['tll','hfa','dxb','bcn','dub','cph','oxf','vie','lis']); // cities in one pack
+const PACK={e:6,p:1000,h:8,a:6,b:6,c:1000,lp:1000,lh:4,la:4,lb:3,lm:7,lc:1000,np:1000,nh:1000,na:2,nb:1000,nm:6,nc:1000,nw:1000}, packs=new Map(), WHOLE=new Set(['wtn','tll','hfa','dxb','bcn','dub','cph','oxf','vie','lis']); // cities in one pack
 function pack(n) { let p=packs.get(n); if (p) packs.delete(n);
   else p=get(new URL('../map/'+n+'.webp',import.meta.url)).then(b=>{ const m=new Map(), e=b.byteLength-4, l=new DataView(b).getUint32(e,true); for (const [t,o,k] of JSON.parse(new TextDecoder().decode(new Uint8Array(b,e-l,l)))) {const v=new Uint8Array(b,o,k);m.set(t,new Blob([v],{type:v[4]===102&&v[5]===116?'image/avif':'image/webp'}));}; return m; }).catch(e=>{ packs.delete(n); throw e; });
   p.catch(()=>packs.delete(n)); packs.set(n,p); if (packs.size>8) packs.delete(packs.keys().next().value); return p; }
