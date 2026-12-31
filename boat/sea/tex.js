@@ -41,6 +41,15 @@ vec4 cc(vec2 u,float h){float n=fb(u,vec2(6.,40.));return vec4(vec3(.93),.12+.16
 vec4 cc(vec2 u,float h){float n=fb(u,vec2(5.));return vec4(vec3(.85+.2*n),.55+.2*n);}`},
   rope: {m:.05, k:3., s:`float hh(vec2 u){float a=fract(u.x*2.+u.y*3.);return sin(a*3.14159)*.85+.15*sin(fract(u.x*2.*7.-u.y*9.)*3.14159);}
 vec4 cc(vec2 u,float h){float a=floor(mod(u.x*2.+u.y*3.,3.));return vec4(mix(vec3(.75,.73,.68),vec3(.05,.09,.25),step(1.5,a))*(.35+.75*h),.85);}`},
+  // painted steel plates: weld seams, dents between the frames, rust weeping from the edges
+  hullp: {m:3.2, k:.5, s:`float sm(vec2 u){vec2 q=u*vec2(2.,4.);q.x+=.5*mod(floor(q.y),2.);vec2 f=abs(fract(q)-.5)*vec2(1.6,.8);return max(smoothstep(.012,.004,.8-f.x),smoothstep(.012,.004,.4-f.y));}
+float hh(vec2 u){vec2 q=u*vec2(2.,4.);q.x+=.5*mod(floor(q.y),2.);vec2 f=abs(fract(q*vec2(4.,1.))-.5);return .5+.25*sm(u)*(.8+.4*vn(u,vec2(220.)))-.10*(1.-pow(max(f.x,f.y)*2.,4.))+.05*fb(u,vec2(90.));}
+vec4 cc(vec2 u,float h){float n=fb(u,vec2(6.)),s=sm(u);float r1=0.;for(int i=0;i<3;i++){float d=float(i)*.022;r1=max(r1,sm(u+vec2(0.,d))*(1.-float(i)*.3));}float st=smoothstep(.56,.80,fb(vec2(u.x*1.,u.y*.12),vec2(46.,8.)))*smoothstep(.42,.70,fb(u+.31,vec2(5.)));float ch=smoothstep(.70,.76,fb(u+.7,vec2(17.)))*smoothstep(.46,.62,n);float ru=clamp(st*.62+ch*.9+r1*.45*smoothstep(.45,.7,fb(u,vec2(9.))),0.,1.);vec3 c=vec3(.84+.18*n);c=mix(c,vec3(.36,.135,.045)*(.7+.7*fb(u,vec2(60.))),ru*.85);return vec4(c,mix(.42+.18*n,.95,ru));}`},
+  net: {m:.5, k:2.4, s:`float hh(vec2 u){vec2 q=vec2(u.x+u.y,u.x-u.y)*14.;vec2 f=abs(fract(q+.06*vec2(vn(u,vec2(20.)),vn(u+.5,vec2(20.))))-.5);float a=1.-smoothstep(.0,.16,.5-max(f.x,f.y));vec2 q2=vec2(u.x-u.y,u.x+u.y)*11.+.37;vec2 g=abs(fract(q2)-.5);return max(a,.6*(1.-smoothstep(0.,.14,.5-max(g.x,g.y))));}
+vec4 cc(vec2 u,float h){return vec4(vec3(.25+.9*h)*(.8+.4*fb(u,vec2(8.))),.9);}`},
+  // sail cloth: panels sewn together, thread, creases
+  cloth: {m:2.4, k:.35, s:`float hh(vec2 u){float y=fract(u.y*2.+u.x*.0),s=smoothstep(.010,.004,abs(y-.02))+smoothstep(.010,.004,abs(y-.05));return .5+.3*s+.12*fb(u,vec2(5.,14.))+.03*sin(u.x*1900.)*sin(u.y*1900.);}
+vec4 cc(vec2 u,float h){float y=fract(u.y*2.),k=smoothstep(.0,.01,y)*smoothstep(.07,.06,y),n=fb(u,vec2(4.,9.));return vec4(vec3(.93+.07*n)*(1.-.10*k)*(1.-.18*smoothstep(.012,.0,abs(y-.035))),.78);}`},
   drop: {m:.42, k:1.6, s:`float hh(vec2 u){float h=0.;for(int i=0;i<3;i++){float n=i==0?16.:i==1?34.:70.;vec2 q=u*n,c=floor(q),f=fract(q)-.5;vec2 r=h2(mod(c+float(i)*13.,n));float s=(.10+.30*r.x*r.x);vec2 d=f-(h2(mod(c+5.+float(i)*13.,n))-.5)*(1.-2.*s);d.y*=.86;float l=length(d)/s;if(r.y>.42&&l<1.)h=max(h,sqrt(1.-l*l)*s*(i==0?1.8:i==1?1.:.55));}return h;}
 vec4 cc(vec2 u,float h){return vec4(vec3(smoothstep(.0,.05,h)),h);}`}
 };
