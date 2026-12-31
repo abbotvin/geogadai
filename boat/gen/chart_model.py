@@ -44,8 +44,8 @@ for z in(-1420,-1660):
             for t in(-1,1): main+=[9,2,q(.35),c565((236,238,240)),q(B['x']+e),q(z),q(102-s*3),q(B['x']+e*.9),q(z+t*s*19),q(18)]
 print(N,len(main));parts=[(0,0,0,None,main)]
 G['FLAT']='x'
-for n in range(11):
-    d=G['one'](n);HW=d['HW'];M=49;s=np.linspace(-HW,HW,M);xx,zz=np.meshgrid(s,s);h=np.maximum(d['H'](xx,zz),0);h[np.hypot(xx,zz)>HW*.97]=0
+for n in range(15):
+    d=G['one'](n);HW=d['HW'];M=49;s=np.linspace(-HW,HW,M);xx,zz=np.meshgrid(s,s);o_=np.linspace(-.5,.5,7)*(s[1]-s[0]) if n==12 else [0];h=np.mean([np.maximum(d['H'](xx+u,zz+v),0) for u in o_ for v in o_],axis=0);h[np.hypot(xx,zz)>HW*.97]=0
     a,N=dump(d['IT'],d['X'],d['Z'],G['GY']);print(n,N,round(float(h.max())),len(a));parts.append((d['X'],d['Z'],HW,np.round(h/U).astype(np.int16),a))
 o=[len(parts)]
 for X,Z,HW,h,a in parts:

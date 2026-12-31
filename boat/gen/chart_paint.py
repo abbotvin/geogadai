@@ -209,29 +209,42 @@ if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='cut':
 
 def one(n):
     global DF,GY,RELIEF,FD,land,LAY,IT,X0,Z0,WX,WZ,beach,inner,TC
-    name,X,Z,R,kind,col=[('v',-3200,11200,640,'volcano',(148,142,112)),('c',11600,3400,380,'casino',(160,200,126)),('a',9300,-8200,460,'atoll',(168,208,132)),('r',-400,-11200,300,'rocks',(170,176,150)),('l',-11300,-4300,260,'light',(164,200,128)),('f',-9800,6600,420,'village',(160,196,124)),('h',5600,11900,600,'hill',(138,186,108)),('s',13400,-2600,520,'space',(176,190,150)),('q',11200,9400,430,'farm',(150,198,112)),('o',-8800,11400,420,'old',(158,180,118)),('i',3600,-13400,470,'ice',(240,247,252))][n]
+    name,X,Z,R,kind,col=[('v',-3200,11200,640,'volcano',(148,142,112)),('c',11600,3400,380,'casino',(160,200,126)),('a',9300,-8200,460,'atoll',(168,208,132)),('r',-400,-11200,300,'rocks',(170,176,150)),('l',-11300,-4300,260,'light',(164,200,128)),('f',-9800,6600,420,'village',(160,196,124)),('h',5600,11900,600,'hill',(138,186,108)),('s',13400,-2600,520,'space',(176,190,150)),('q',11200,9400,430,'farm',(150,198,112)),('o',-8800,11400,420,'old',(158,180,118)),('i',3600,-13400,470,'ice',(240,247,252)),('p',1930,-3150,1180,'strip',(168,204,130)),('d',1200,8300,1500,'dunes',(240,212,152)),('t',-8600,-10400,540,'taiga',(104,146,96)),('u',-27000,-9500,380,'dark',(112,122,108))][n];LONG=kind in('strip','dunes')
     RA=lambda a:R*(1+.13*np.sin(2*a+n*1.7)+.07*np.sin(3*a+n*2.9));ss=lambda a,b,x:(lambda v:v*v*(3-2*v))(np.clip((x-a)/(b-a),0,1));SL=-1.3
+    MID=lambda x:70*np.sin(x*.0021+.6);WID=lambda x:(150+26*np.sin(x*.0057+1)+14*np.sin(x*.013))*(1-.55*(x/1500)**4)
+    def inn_(x,z):
+        if kind=='strip': u=np.abs(x)-1090;v=np.abs(z)-60;return 90-np.hypot(np.maximum(u,0),np.maximum(v,0))-np.minimum(np.maximum(u,v),0)
+        if kind=='dunes': u=np.clip(x,-1500,1500);return WID(u)-np.hypot(x-u,z-MID(u))
+        return RA(np.arctan2(z,x))-np.hypot(x,z)
+    def dune(x,z):
+        p=(x*.94+z*.34)/104+.16*np.sin(z*.023+x*.005)+.1*np.sin(z*.051+1.3+x*.011);k=np.floor(p);t=p-k;q=t/.75;h=np.sin(k*127.1+3.7)*43758.5453;h=h-np.floor(h);return np.where(t<.75,.55*q*q*(3-2*q)+.45*q,((1-np.minimum(t,1))/.25)**1.12)*(.52+.48*h)*(.72+.28*np.sin(z*.031+k*2.1))
     def H(x,z):
-        l=np.hypot(x,z);e=RA(np.arctan2(z,x))-l;pen=kind in('farm','old');c_=np.maximum(np.where((z>0)|(kind=='farm'),25-np.abs(x),-99),60-l) if pen else 0;e=np.minimum(e,(12-c_)*np.where(c_<12,1.7,1)) if pen else e;nn=np.sin(x*.021+n)*np.cos(z*.026-n)*.6+np.sin(x*.053+z*.041)*.4;y=np.where(e<0,-3,SL+2.1*ss(0,26,e));u=np.clip(e/R,0,1)
+        l=np.hypot(x,z);e=inn_(x,z);pen=kind in('farm','old');c_=np.maximum(np.where((z>0)|(kind=='farm'),25-np.abs(x),-99),60-l) if pen else 0;e=np.minimum(e,(12-c_)*np.where(c_<12,1.7,1)) if pen else e;nn=np.sin(x*.021+n)*np.cos(z*.026-n)*.6+np.sin(x*.053+z*.041)*.4;y=np.where(e<0,-3,SL+2.1*ss(0,26,e));u=np.clip(e/R,0,1)
         if kind=='volcano': c=1-np.clip(l/(R*.92),0,1);y=y+250*c**1.9*(1+.12*nn)+3*ss(20,80,e);y=np.where(l<70,np.minimum(y,172+l*.55),y)
         elif kind=='hill': y=y+(130*ss(.05,.95,u)**1.3*(1+.25*nn)+3)*ss(15,60,e)
         elif kind=='rocks': y=y+3*ss(10,60,e)*(1+nn)
         elif kind=='atoll': y=np.where(l<R*.6,-3,y+1.2*ss(10,60,e))
         elif kind=='ice': y=y+(46*ss(.3,.95,u)*(1+.35*nn)+.9)*ss(8,40,e)
         elif kind=='light': y=y+26*ss(.1,.9,u)*(1+.2*nn)
+        elif kind=='strip': y=y+1.2*ss(4,22,e)
+        elif kind=='dunes': y=y+.9*ss(6,40,e)+(24*dune(x,z)+3.4*ss(40,130,e)+.5*nn)*ss(14,62,e)
+        elif kind=='taiga': y=y+(38*ss(.12,.95,u)*(1+.3*nn)*(1-.55*np.exp(-((x-60)**2+(z-330)**2)/14000))+1.6)*ss(6,46,e)
+        elif kind=='dark': y=y+(6*ss(.05,.4,u)*(1+.3*nn)+84*np.exp(-((x+30)**2+(z+130)**2)/11000)*(1+.2*nn)+14*np.exp(-((x+150)**2+(z-40)**2)/7000)+9*np.exp(-((x-60)**2+(z-205)**2)/1500))*ss(6,50,e)
         else: y=y+(16*ss(.3,1,u)*(1+.2*nn) if kind=='village' else 1.5*ss(20,60,e))
         return y
     E=lambda y:np.maximum(y,0)*(.62 if kind in('volcano','hill') else 1)
     A=np.linspace(0,TAU,120,endpoint=False);P=lambda q:Polygon([(X+math.cos(a)*(RA(a)-q),Z+math.sin(a)*(RA(a)-q)) for a in A])
+    if kind=='strip': P=lambda q:box(X-1090,Z-60,X+1090,Z+60).buffer(90-q)
+    if kind=='dunes': P=lambda q:Polygon([(X+u,Z+MID(u)-max(4,WID(u)-q)) for u in np.arange(-1500,1501,20.)]+[(X+u,Z+MID(u)+max(4,WID(u)-q)) for u in np.arange(1500,-1501,-20.)]).union(UU([Point(X+u,Z+MID(u)).buffer(max(4,WID(u)-q),32) for u in(-1500.,1500.)]))
     land=P(0);green=P(30)
     if kind=='atoll': g_=Point(X,Z).buffer(R*.6,64);land=land.difference(g_);green=green.difference(g_.buffer(20));inner=g_
     elif kind in('farm','old'): g_=Point(X,Z).buffer(51,64).union(box(X-16,Z-(900 if kind=='farm' else 0),X+16,Z+900));land=land.difference(g_);green=green.difference(g_.buffer(17));inner=g_.intersection(P(-4))
     else: inner=Point(X+9e4,Z).buffer(1)
-    beach=land;rn=random.Random(77+n);HW=R*1.55+80;X0,Z0,WX,WZ=X-HW,Z-HW,2*HW,2*HW;FD=R*.36+40;LAY=[(land,(234,228,214)),(green,col)]+[(land,(0,0,0))]*0;IT=[];J['ln']=[]
-    LAY=[(land,(214,234,244) if kind=='ice' else (240,224,178)),(green,col)]
+    beach=land;rn=random.Random(77+n);HW={'strip':1290,'dunes':1700}.get(kind,R*1.55+80);X0,Z0,WX,WZ=X-HW,Z-HW,2*HW,2*HW;FD=R*.36+40;LAY=[(land,(234,228,214)),(green,col)]+[(land,(0,0,0))]*0;IT=[];J['ln']=[]
+    LAY=[(land,(214,234,244) if kind=='ice' else (120,118,120) if kind=='dark' else (206,198,178) if kind=='taiga' else (240,224,178)),(green,col)]
     GY=lambda x,z:float((np.maximum(H(np.float64(x-X),np.float64(z-Z)),0) if FLAT else E(H(np.float64(x-X),np.float64(z-Z)))))
     def rel(im,w,h,ox,oz):
-        if kind not in('volcano','hill','light','village','ice'): return im
+        if kind not in('volcano','hill','light','village','ice','dunes','taiga','dark'): return im
         xx,zz=np.meshgrid(np.arange(w)/K+ox-X,np.arange(h)/K+oz-Z);y=H(xx,zz);v=E(y);gx,gz=np.gradient(v,1/K,axis=1),np.gradient(v,1/K,axis=0);s=np.clip(1+(-.55*-gx*-1+0)*1.0,0,2);s=np.clip(1.0+.62*gx*1+(-.50 if FLAT else .50)*gz,.45,1.35)
         # light from the north west: slopes that fall to the south east are dark
         c=im.astype(np.float32)
@@ -248,6 +261,42 @@ def one(n):
         if GY(x,z)>1 or kind in('casino','rocks','atoll','space'): s=9+rn.random()*8;add(z,'tree',x-90,x+14,z-90,z+14,x,z,s,rn.randrange(4))
     pm=lambda x,z:add(z,'palm',x-10,x+10,z-12,z+10,x,z,rn.random()*6)
     if kind=='volcano': some(620,.5,.86,tr);some(90,.8,.96,pm)
+    fl_=lambda x0,x1,z0,z1,c:add(-4e5,'flat',X+x0,X+x1,Z+z0,Z+z1,[(X+x0,Z+z0),(X+x1,Z+z0),(X+x1,Z+z1),(X+x0,Z+z1)],c)
+    if kind=='strip':
+        fl_(-1110,1110,-92,-32,(196,192,182));fl_(-1050,1050,-85,-39,(112,116,122));fl_(-1008,1008,10,26,(150,152,156));fl_(-300,330,26,86,(206,204,198));fl_(-420,700,100,109,(140,142,146))
+        for c in(-1000,-420,420,1000): fl_(c-8,c+8,-39,10,(150,152,156))
+        for x in range(-840,841,56): fl_(x-16,x+16,-63.5,-60.5,(255,255,250))
+        for s in(-1,1): [fl_(s*1024-17,s*1024+17,-62-20.6+k*5.5,-62-18+k*5.5,(255,255,250)) for k in range(8)]
+        ext(rect(X+16,Z+93,116,21),9,(150,190,206),W,fl=2);ext(rect(X+16,Z+93,60,15),16,(232,98,44),(236,120,70),y0=9,key=Z+94)
+        cyl(X-110,Z+97,4,26,W,W);cyl(X-110,Z+97,6.6,34,(90,130,150),W,y0=26,key=Z+98)
+        for x,c in((410,(70,120,160)),(466,(186,74,52)),(522,(92,132,96))): ext(rect(X+x,Z+66,48,40),11,(214,218,220),c,ridge=[(X+x,Z+46),(X+x,Z+86)],rh=6)
+        for x in(600,616,632): cyl(X+x,Z+78,6.4,8,W,(224,226,228))
+        for x in(-196,-142,224): add(Z+52,'plane',X+x-40,X+x+40,Z+10,Z+90,X+x,Z+52,1,34)
+        for k in range(5): add(Z+46,'plane',X+36+k*18-10,X+36+k*18+10,Z+36,Z+56,X+36+k*18,Z+46,.26,9)
+        for k in range(40):
+            x=-440+k*29+rn.random()*9;abs(x-16)>60 and pm(X+x,Z+118)
+    if kind=='dunes':
+        z=float(MID(90.))+98
+        for k in range(26): a=k*2.4;l=9+24*rn.random();pm(X+90+math.cos(a)*l*1.6,Z+z+math.sin(a)*l*.8)
+        for u,v,q,c in((-34,-4,7,W),(34,4,6,(206,70,50)),(52,-8,5,(60,120,160))): cone(X+90+u,Z+z+v,q*1.3,0,q*1.3,c,8)
+        for k in range(6): x=640+k*4.4;ln([(X+x,Z+float(MID(640.))+80,.2),(X+x,Z+float(MID(640.))+80,3.4)],(110,88,66),1.2,Z+400)
+    if kind in('taiga','dark'):
+        def fir(x,z):
+            g=GY(x,z);u,v=x-X,z-Z
+            if g<1 or (math.hypot(u-60,v-330)<62 if kind=='taiga' else math.hypot(u-60,v-205)<26 or math.hypot(u+150,v-40)<34): return
+            s=(14+rn.random()*11)*(1 if kind=='taiga' else .9);c=((44,104,66),(36,92,60),(58,118,70),(48,98,58))[rn.randrange(4)] if kind=='taiga' else ((44,62,54),(54,66,58),(60,58,56))[rn.randrange(3)];cone(x,z,s*.21,1,s,c,7)
+        some(1050 if kind=='taiga' else 190,0,.94,fir)
+    if kind=='taiga':
+        for x,z,w_,d_,h_,rh in((54,314,13,9.5,4,4),(86,324,7,6,3,2.6)): ext(rect(X+x,Z+z,w_,d_),h_,(178,126,78),(112,92,74),ridge=[(X+x-w_/2,Z+z),(X+x+w_/2,Z+z)],rh=rh)
+        ext(rect(X+60,Z+float(RA(1.44))+2,4,40),1.6,(150,120,88),(196,164,124),fl=0)
+    if kind=='dark':
+        ext(rect(X+60,Z+205,10,8.6),12,(74,64,58),(46,42,42),ridge=[(X+55,Z+205),(X+65,Z+205)],rh=6,fl=0)
+        for k in range(11): a=k/11*TAU;ext(rect(X-150+math.cos(a)*24,Z+40+math.sin(a)*24,3,1.8,a+1.57),8,(96,98,98),(120,122,122),fl=0)
+        ext(rect(X-150,Z+40,2.6,.8),9.4,(16,18,20),(16,18,20),y0=1.6,fl=0);ln([(X-30,Z-130,0),(X-28,Z-130,52)],(150,84,70),1.8,Z-129);ext(rect(X-34,Z-14,11,14),4.4,(128,128,122),(110,118,102),fl=0);ext(rect(X+20,Z+float(RA(1.52))+4,3.4,40),1.6,(92,84,76),(116,106,94),fl=0)
+        for k in range(70):
+            a=rn.random()*TAU
+            if abs(math.cos(a)*300-20)<24 and math.sin(a)>0: continue
+            m=float(RA(a))-4-22*rn.random();q_=2+rn.random()*(9 if math.sin(a)<-.25 else 3);ext(rect(X+math.cos(a)*m,Z+math.sin(a)*m,q_*1.6,q_*1.3,a),q_,(66,66,70),(88,88,92),fl=0)
     if kind=='hill': some(1900,0,.88,tr);some(110,.82,.96,pm)
     if kind=='atoll':
         some(420,.68,.94,pm)
@@ -311,6 +360,9 @@ def one(n):
         for k in range(50): q=1.45+(rn.random()-.5)*1.5;m=float(RA(q))-5-36*rn.random();ext(rect(X+math.cos(q)*m,Z+math.sin(q)*m,2.6,1,rn.random()*6),1,(118,124,132),(132,138,146),fl=0)
     DF=None
     if FLAT=='x': return dict(X=X,Z=Z,HW=HW,H=H,IT=IT)
-    f=S+f'cg/i{n}{int(bool(FLAT))}.png';tile((X0,Z0,X0+WX,Z0+WZ,f));from PIL import Image;b=Image.open(f).convert('RGB');q=min(720,round(2*HW*.5));b.resize((q,q),Image.LANCZOS).save(S+f'g/c/{"j" if FLAT else "i"}{n}.webp','WEBP',quality=80,method=5);return n,q,round(HW,1)
+    f=S+f'cg/i{n}{int(bool(FLAT))}.png';tile((X0,Z0,X0+WX,Z0+WZ,f));from PIL import Image;b=Image.open(f).convert('RGB');q=1100 if LONG else min(720,round(2*HW*.5));b=b.resize((q,q),Image.LANCZOS)
+    if kind=='strip':
+        t=(np.arange(q)+.5)/q*2*HW-HW;xx,zz=np.meshgrid(t,t);A_=(ss(-95,-20,inn_(xx,zz))*255).astype(np.uint8);b.putalpha(Image.fromarray(A_))
+    b.save(S+f'g/c/{"j" if FLAT else "i"}{n}.webp','WEBP',quality=80,method=5);return n,q,round(HW,1)
 if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='isl':
-    with Pool(4) as p: print(p.map(one,[int(v) for v in sys.argv[2:]] or range(11),chunksize=1))
+    with Pool(1 if len(sys.argv)==3 else 3) as p: print(p.map(one,[int(v) for v in sys.argv[2:]] or range(15),chunksize=1))
