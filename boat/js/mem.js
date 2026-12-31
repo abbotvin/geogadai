@@ -5,5 +5,5 @@ export {by};
 // Satellite tiles come and go all the time. Their textures are not thrown away but filled again: tablets free video memory late, and a stream of new textures piles up.
 const FREE=new Map();
 export function reuse(im) { const t=im.data&&FREE.get(im.width+'x'+im.height)?.pop();if(!t)return null;t.image={data:im.data,width:im.width,height:im.height};t.needsUpdate=true;return t; }
-export function giveBack(t) { const i=t?.image;if(!t)return;if(t.isDataTexture&&i?.width>=512){const k=i.width+'x'+i.height,L=FREE.get(k)||[];if(L.length<4){L.push(t);FREE.set(k,L);return;}}t.dispose(); }
+export function giveBack(t) { const i=t?.image;if(!t)return;if(t.isDataTexture&&i?.width>=512){const k=i.width+'x'+i.height,L=FREE.get(k)||[];if(L.length<(MEM.lite?1:4)){L.push(t);FREE.set(k,L);return;}}t.dispose(); }
 export function dropFree() { for(const L of FREE.values())for(const t of L)t.dispose();FREE.clear(); }

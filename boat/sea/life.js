@@ -2,6 +2,7 @@
 import * as T from '../three.module.min.js';
 import {LIT} from '../js/ground.js';
 import {PALMS, grow, tend} from './green.js';
+import {glow} from './more.js';
 const SL = -1.3, W = [238, 240, 240], TAU = Math.PI * 2, F = '"Sofia Sans Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif', GOLD = [255, 176, 24], GM = [250, 176, 70], CREAM = [236, 224, 200], cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { v = cl((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const ring = (x, z, r, n, a = 0) => Array.from({length:n}, (_, i) => [x + r * Math.cos(a + i * TAU / n), z + r * Math.sin(a + i * TAU / n)]), rect = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
 const rnd = s => { let k = s; return () => { k = Math.imul(k ^ k >>> 15, 1 | k); k = k + Math.imul(k ^ k >>> 7, 61 | k) ^ k; return ((k ^ k >>> 14) >>> 0) / 4294967296; }; };
@@ -54,6 +55,7 @@ function hotel(b, x, z, w, d, h, S, X, Z, name, dir, c = W, col = '#ffd25a') { c
 
 export function life(town, at, solid, board) { for (const [x, z, a, k] of town.J.pl) if (k === 3) PALMS.push([x, 0, z, 7 + Math.abs((x + z * 7) * 37 % 50) / 10, a / 57.3]); const J = town.J, S = new Signs(), LP = town.lampP, P = [], D = [], r = rnd(7771), lite = town.lite;
   // the row of shops on the embankment opposite the marina, and a few by the north quay
+  { const m = town.mouth, d = town.mdir; if (m) S.add('КАТЕРА ДО 7 МЕТРОВ', m[0] + d[0] * 1.75, 3.1, m[1] + d[1] * 1.75, d[0], d[1], 7.5, '#143a5c', '#fff', 1); }
   let i = 0; for (let x = 516; x < 1450; x += 19.5) { if (Math.abs(x - 1100) < 17) continue; const w = 15 + (i * 7 % 3) * 1.1, k = i++; at(x, 585, 'l', (b, u, v) => shop(b, u, v, w, k, S, x - u, 585 - v, 1)); LP.push([x, 3.2, 595]); }
   for (const x of [470, 492, 514, 672, 694, 716, 738, 905, 927, 949, 1060, 1082]) { const k = i++; at(x, -1088, 'l', (b, u, v) => shop(b, u, v, 17, k, S, x - u, -1088 - v, -1)); LP.push([x, 3.2, -1099]); }
   at(467, 695, 'L', (b, u, v) => casino(b, u, v, 40, 88, S, 467 - u, 695 - v, 'КАЗИНО ЗОЛОТОЙ ТУЗ', [1, 0])); at(1175, -1092, 'L', (b, u, v) => casino(b, u, v, 70, 30, S, 1175 - u, -1092 - v, 'КАЗИНО ФОРТУНА', [0, -1]));
@@ -74,7 +76,7 @@ export function life(town, at, solid, board) { for (const [x, z, a, k] of town.J
   const G = []; for (const [x, z, R, n, h] of [[900, 640, 70, 12, 14], [1120, 740, 45, 9, 11], [640, 860, 80, 10, 16], [1340, 1060, 60, 9, 18], [-60, 1130, 90, 10, 13], [860, -1170, 90, 10, 15], [-1100, 1000, 120, 8, 16], [1250, 1340, 50, 8, 30]]) for (let k = 0; k < n; k++) G.push({a:[x + (r() - .5) * R, h + r() * 14, z + (r() - .5) * R * .7, 14 + r() * R * .6], b:[r() * 6.28, (r() < .5 ? -1 : 1) * (7 + r() * 4), 1 + r() * .4, .6 + r() * .5], c:[.42, .46, .50], d:[0, 0, 0, 1]});
   // birds that fly the other way round would fly tail first, so all go one way
   for (const g of G) g.b[1] = Math.abs(g.b[1]);
-  const U = {...town.U}, L = [S.mesh(U), crowd(U, man(), P.map((p, i) => pack(p, i))), crowd(U, dog(), D.map((p, i) => pack(p, i, 1))), crowd(U, gull(), G, 1)]; town.lf = L; town.lfN = [S.n.size, S.q.length, P.length, D.length, G.length]; for (const m of L) { m.matrixAutoUpdate = false; m.updateMatrixWorld = () => {}; town.scene.add(m); } grow(town); }
+  const U = {...town.U}, L = [S.mesh(U), crowd(U, man(), P.map((p, i) => pack(p, i))), crowd(U, dog(), D.map((p, i) => pack(p, i, 1))), crowd(U, gull(), G, 1), glow(town)]; town.lf = L; town.lfN = [S.n.size, S.q.length, P.length, D.length, G.length]; for (const m of L) { m.matrixAutoUpdate = false; m.updateMatrixWorld = () => {}; town.scene.add(m); } grow(town); }
 export function lifeStep(town, W) { const L = town.lf; if (!L) return; tend(town, W, town.gale || 0); for (const m of L) { const e = m.matrixWorld.elements; e[12] = -W.x; e[13] = -W.y; e[14] = -W.z; } const d = Math.hypot(W.x - 700, W.z); L[1].visible = L[2].visible = d < 2600; L[3].visible = d < 3600; L[0].visible = d < 9000 || true; if (town.lfF) town.lfF.visible = !!town.far; if (town.lfF) { const e = town.lfF.matrixWorld.elements; e[12] = -W.x; e[13] = -W.y; e[14] = -W.z; } }
 
 // ---------------------------------------------------------------- the far islands

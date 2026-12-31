@@ -90,7 +90,7 @@ const VERY=/* glsl */`int L=vM.x,K=vM.y;vec3 n=normalize(vN+vec3(0.,1e-5,0.)),V=
   if(K==6)c+=vec3(.55,.012,.01)*(.35+uNight*2.2);if(K==3){float id=floor(hh(vec2(floor(uTime/7.+vR*9.),vR*91.))*16.);c=textureLod(tAd,(vec2(mod(id,4.),floor(id/4.))+.02+.96*vec2(fract(vU.x),1.-fract(vU.y)))/4.,2.).rgb*(1.1+max(uSun.y,0.)*1.7);}
   o=vec4(c.r+c.g+c.b<4e3&&c.r+c.g+c.b>=0.?c:vec3(.04,.05,.06),1.);}`;
 export class City extends Ground {
-  constructor(r, atmo, clouds, base, lite) { super(r, atmo, clouds, base); this.lite=lite; this.isCity=true; this.rw=[]; this.maxTex=lite?by(12,10,8):44; this.solid=null; this.dep=[]; this.chunks=new Map(); this.job=[];this.H=null;this.U.uHon={value:0};{const t=this.hT0=new T.DataTexture(new Float32Array(1),1,1,T.RedFormat,T.FloatType);t.needsUpdate=true;this.U.tH={value:t};this.U.tHG={value:t};}this.U.uWW={value:new T.Vector2()};
+  constructor(r, atmo, clouds, base, lite) { super(r, atmo, clouds, base); this.lite=lite; this.isCity=true; this.rw=[]; this.maxTex=lite?by(9,8,7):44; this.solid=null; this.dep=[]; this.chunks=new Map(); this.job=[];this.H=null;this.U.uHon={value:0};{const t=this.hT0=new T.DataTexture(new Float32Array(1),1,1,T.RedFormat,T.FloatType);t.needsUpdate=true;this.U.tH={value:t};this.U.tHG={value:t};}this.U.uWW={value:new T.Vector2()};
     const none=new T.DepthTexture(1,1,T.UnsignedIntType); none.compareFunction=T.LessEqualCompare; const v=()=>new T.Vector3(), m=()=>new T.Matrix4();
     Object.assign(this.U,{tS0:{value:none},tS1:{value:none},uS0:{value:m()},uS1:{value:m()},uSC0:{value:v()},uSC1:{value:v()},uSOn:{value:0}}); }
   // the aerodrome of this city: runways, wide picture on the way to it, houses, terminals, trees, parked aeroplanes

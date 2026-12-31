@@ -121,7 +121,7 @@ void main(){vec2 w=uCam+vR;float dist=length(vP);vec3 V=-vP/dist;float sd=shore(
     // shore map in numbers for the physics
     const c = document.createElement('canvas'); c.width = c.height = 2048; const gx = c.getContext('2d', {willReadFrequently:true}); gx.drawImage(o.city.sea.image, 0, 0); const d = gx.getImageData(0, 0, 2048, 2048).data; this.sm = new Uint16Array(2048 * 2048); for (let i = 0; i < this.sm.length; i++) this.sm[i] = d[i * 4] << 8 | d[i * 4 + 1]; this.town = o.city; c.width = 0; }
   shore(x, z) { const u = (x / SW + .5) * 2048 - .5, v = (z / SW + .5) * 2048 - .5, i = Math.floor(u), j = Math.floor(v); if (i < 1 || j < 1 || i > 2045 || j > 2045) return this.u.uFar.value ? isl(x, z) : 1600; const f = u - i, g = v - j, k = j * 2048 + i, m = this.sm, s = ((m[k] * (1 - f) + m[k + 1] * f) * (1 - g) + (m[k + 2048] * (1 - f) + m[k + 2049] * f) * g) / 65535; return s * s * 1600; }
-  bank(x, z) { return Math.min(this.shore(x, z), 9 + this.town.berth(x, z)); }
+  bank(x, z) { let b = Math.min(this.shore(x, z), 9 + this.town.berth(x, z)); const g = this.big && this.town.mouth; if (g) { const u = x - g[0], v = z - g[1], p = Math.abs(u * g[4] + v * g[5]) - g[2], q = Math.abs(v * g[4] - u * g[5]) - g[3]; b = Math.min(b, 9 + (Math.max(p, q) < 0 ? Math.max(p, q) : Math.hypot(Math.max(0, p), Math.max(0, q)))); } return b; }
   calm(sd) { const t = Math.min(1, Math.max(0, sd / 420)); const f = this.u.uFl.value; return (f + (1 - f) * t * t * (3 - 2 * t)) * this.u.uAm.value; }
   height(x, z) { return SL + this.sea.height(x, z) * this.calm(this.shore(x, z)); }
   // b: {x,z,cx,cz (heading), L,W half sizes, press, plane, foam, turn, v}
