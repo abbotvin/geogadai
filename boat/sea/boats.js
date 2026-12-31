@@ -25,6 +25,8 @@ export class Boats { constructor(R, M) { this.R = R; this.M = M; this.c = {}; co
     const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return t; }; this.tG = cv(1024, 512); this.tM = cv(1024, 640);
     const sc = (n, t, k) => { m[n] = M.get(null, {color:col(.008, .008, .009), emissiveMap:t, emissive:col(1, 1, 1), emissiveIntensity:k, roughness:.10}, .05); }; sc('gauge', this.tG, 1.5); sc('mfd', this.tM, 2.4); }
   get(id) { return this.c[id] || (this.c[id] = this.make(FLEET.find(b => b.id === id))); }
+  // only the boats used last stay in memory, a tablet has no room for the whole marina
+  keep(id, n) { const L = this.used = [id, ...(this.used || []).filter(x => x !== id)], out = []; while (L.length > n) { const b = this.c[L.pop()]; if (!b) continue; delete this.c[b.S.id]; b.root.parent?.remove(b.root); b.root.traverse(o => o.geometry?.dispose()); out.push(b); } return out; }
   make(S) { const b = {S, root:new T.Group(), wheels:[], engines:[], levers:[]}, k = new Kit(), add = (kit, x = 0, y = 0, z = 0, rx = 0, ry = 0) => { const g = kit.build(this.m); g.position.set(x, y, z); g.rotation.set(rx, ry, 0, 'YXZ'); b.root.add(g); return g; }; this[S.id](k, S, b, add); const h = k.build(this.m); b.root.add(h); b.verts = bakeAO(this.R.r, b.root); b.root.position.y = -(S.sink || 0); return b; }
   // ---------------------------------------------------------------- shared parts
   // hull from a handful of numbers; returns functions the deck is fitted to

@@ -6,7 +6,7 @@ export const BOOT = {lv:0, ready:false, lost:false};
 const read = () => Math.min(3, Math.max(+LS('wt_gl') || 0, +(/wtgl(\d)/.exec(window.name || '')?.[1] || 0))), write = n => { LS('wt_gl', n); try { window.name = 'wtgl' + n; } catch (e) {} };
 export function start(lite) { BOOT.lv = read(); BOOT.lite = lite;
   // a page that ended without saying goodbye was killed for its memory: next time lighter
-  if (lite) { const t = +LS('wt_ld') || 0; if (t && Date.now() - t < 9e5 && BOOT.lv < 3) write(++BOOT.lv); const on = () => LS('wt_ld', Date.now()), off = () => LS('wt_ld', null); on(); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => document.hidden ? off() : on()); setInterval(() => { if (!document.hidden && !BOOT.lost) on(); }, 60000); }
+  if (lite) { const t = +LS('wt_ld') || 0; if (t && Date.now() - t < 9e5 && BOOT.lv < 3) { write(++BOOT.lv); BOOT.killed = true; } const on = () => LS('wt_ld', Date.now()), off = () => LS('wt_ld', null); on(); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => document.hidden ? off() : on()); setInterval(() => { if (!document.hidden && !BOOT.lost) on(); }, 60000); }
   MEM.lv = Math.min(2, BOOT.lv); MEM.lite = lite; NET.on = () => { moved = performance.now(); if (NET.all && !BOOT.ready) line(); }; watch(); return BOOT.lv; }
 let shown = 0, moved = performance.now(), text = '';
 const mb = n => (n / 1048576).toFixed(1).replace('.', ',');
