@@ -9,7 +9,7 @@ S='/tmp/claude-0/s/474825245842/scratchpad/';J=json.load(open(S+'g/d/wtn.json'))
 wk=lambda v:shapely.from_wkb(v) if isinstance(v,bytes) else {a:shapely.from_wkb(b) for a,b in v.items()} if isinstance(v,dict) else [(a,shapely.from_wkb(b)) for a,b in v]
 g={k:wk(v) for k,v in gp.items()}
 X0,Z0,WX,WZ=-4800,-3500,9700,6800;D=.8;Q=2;K=D*Q;TS=900
-KX,KZ=-.20,-.62;SX,SZ=.62,.36
+KX,KZ=-.20,-.62;FLAT=bool(os.environ.get('FLAT'));SX,SZ=(.58,-.38) if FLAT else (.62,.36)
 F=lambda h:h*1.12 if h<45 else 50.4+(h-45)*.46
 def smooth(P,n=3):
     for _ in range(n):
@@ -46,6 +46,14 @@ LV=J['liv']
 for i,(x,z,w,d,*_) in enumerate(LV['mall']): ext(rect(x,z,w,d),15,(232,230,236),(200,186,214));add(z+d,'dome',x-60,x+60,z-60,z+40,x,z+d*.1,15,15,(150,205,228))
 for x,z,w,d,nm,nx,nz,h in LV['hotel']: ext(rect(x,z,w,d),h,(240,232,216),(120,170,200))
 for i,(x,z,w,d,*_) in enumerate(LV['shop']): ext(rect(x,z,w,d),6,(244,238,226),[(226,112,84),(66,150,170),(236,176,70)][i%3])
+for x_,z_,w_,d_,h_ in((466,905,30,92,61),(594,-1090,84,24,52),(822,-1090,90,24,74)): ext(rect(x_,z_,w_+6,d_+6),6,(206,200,188),(226,220,206));ext(rect(x_,z_,w_,d_),h_,(244,236,220),(176,182,190),y0=6);ext(rect(x_,z_,w_*.5,d_*.5),h_+8,(120,160,200),(226,186,90),y0=h_,key=z_+30,fl=0)
+SC=[(236,228,212),(218,194,164),(210,218,220),(230,210,180),(200,124,96)];AW=[(214,70,60),(40,120,160),(236,176,60),(70,140,90),(200,90,150),(60,70,90)]
+SH=[];x_=516.0
+while x_<1450:
+    if abs(x_-1100)>=17: SH.append((x_,585.0,15+(len(SH)*7%3)*1.1))
+    x_+=19.5
+SH+=[(x_,-1088.0,17) for x_ in(470,492,514,672,694,716,738,905,927,949,1060,1082)]
+for i,(x_,z_,w_) in enumerate(SH): ext(rect(x_,z_,w_,13),9 if i%5==2 else 5.4,SC[i%5],(196,192,184),fl=0);e=8.2 if z_>0 else -8.2;ext(rect(x_,z_+e,w_-1,3.4),3.3,AW[i%6],AW[i%6],y0=2.9,fl=0,key=z_+9)
 ext(rect(467,695,40,88),34,(150,60,70),(226,186,90));ext(rect(1175,-1092,70,30),26,(150,60,70),(226,186,90))
 for x,z,k in J['hero']:
     if k=='sail':

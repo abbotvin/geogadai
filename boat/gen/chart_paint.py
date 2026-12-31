@@ -61,14 +61,14 @@ def tile(a):
     for z,f,b,a_ in it:
         if f=='plank': P=a_[0];pl([(p[0]+1.5,p[1]+3.4) for p in P],(96,112,116) );pl([(p[0],p[1]+1.2) for p in P],(150,118,84));pl(P,(226,198,156))
         elif f=='flat': pl(a_[0],a_[1])
-        elif f=='car': x,z_,r,c=a_;co,si=math.cos(r),-math.sin(r);R_=lambda l,q:[(x+u*co-v*si,z_+u*si+v*co) for u,v in((-l,-q),(l,-q),(l,q),(-l,q))];pl([(p[0]+.6,p[1]+.8) for p in R_(2.6,1.2)],(150,146,138));pl(R_(2.5,1.1),c)
+        elif f=='car' and not FLAT: x,z_,r,c=a_;co,si=math.cos(r),-math.sin(r);R_=lambda l,q:[(x+u*co-v*si,z_+u*si+v*co) for u,v in((-l,-q),(l,-q),(l,q),(-l,q))];pl([(p[0]+.6,p[1]+.8) for p in R_(2.6,1.2)],(150,146,138));pl(R_(2.5,1.1),c)
     # bridges
     sm=np.zeros((h,w),np.uint8)
     def shq(P,h0,h1):
         a0,a1=min(h0,140)*.95,min(h1,140)*.95;A=[(p[0]+SX*a0,p[1]+SZ*a0) for p in P];Bq=[(p[0]+SX*a1,p[1]+SZ*a1) for p in P];cv2.fillConvexPoly(sm,cv2.convexHull(T(A+Bq)),255,cv2.LINE_AA,4)
     for z,f,b,a_ in it:
         if f=='ext' and len(a_[0])<30: shq(a_[0],a_[3+0] if 0 else a_[4],a_[1])
-        elif f=='tree': x,z_,ht,k=a_;x,z_=up((x,z_),0);r=ht*.30;cv2.fillPoly(sm,[T(ngon(x+ht*.24,z_+ht*.16,r*1.05,10))],255,cv2.LINE_AA,4)
+        elif f=='tree': x,z_,ht,k=a_;x,z_=up((x,z_),0);r=ht*.30;cv2.fillPoly(sm,[T(ngon(x+ht*(.34 if FLAT else .24),z_+ht*(-.22 if FLAT else .16),r*1.05,10))],255,cv2.LINE_AA,4)
         elif f in('palm','shade'): cv2.circle(sm,tuple(int(v) for v in T([(a_[0]+2,a_[1]+1.4)])[0]),int(2.2*K*16),255,-1,cv2.LINE_AA,4)
         elif f in('boat','hull3'): x,z_=a_[0],a_[1] if f=='boat' else 0;
         elif f=='dome': x,z_,r,y,c=a_;cv2.fillPoly(sm,[T(ngon(x+SX*(y+r*.5),z_+SZ*(y+r*.5),r,18))],255,cv2.LINE_AA,4)
@@ -79,6 +79,7 @@ def tile(a):
     
     for q in J['rb']: shq(rect(q['x'],q['z'],(q['w']+2)*2,q['L']*1.1),q['h'],q['h'])
     sm=cv2.GaussianBlur(sm,(0,0),1.6).astype(np.float32)[...,None]/255;im=(im*(1-sm*C((.44,.40,.30)))).astype(np.uint8).copy()
+    if FLAT: it=[]
     def ext_(P,H_,wc,rc,y0,rf,fl,ridge,rh):
         n_=len(P);A=sum(P[i][0]*P[(i+1)%n_][1]-P[(i+1)%n_][0]*P[i][1] for i in range(n_));wc=[v*.86+30 for v in wc]
         if A<0: P=P[::-1]
@@ -121,7 +122,7 @@ def tile(a):
     TC=[((70,124,70),(118,172,96)),((58,108,72),(96,152,100)),((92,136,64),(148,186,96)),((84,128,84),(134,178,120))]
     done=0
     for z,f,b,a_ in it:
-        if not done and z>-2000: # the long bridge, before anything south of it
+        if not done and z>-2000 and not FLAT: # the long bridge, before anything south of it
             done=1;zz=np.arange(br['z1'],br['z0'],70)
             hy=lambda q:br['h']*min(1,max(0,(q-br['z1'])/120),max(0,(br['z0']-q)/120))
             for q in zz: pl([up((x-9,q),0),up((x+9,q),0),up((x+9,q),hy(q)),up((x-9,q),hy(q))],(168,166,160))
@@ -177,19 +178,19 @@ if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='full':
     from PIL import Image
     nx,nz=math.ceil(WX/TS),math.ceil(WZ/TS);A=[]
     for j in range(nz):
-        for i in range(nx): A.append((X0+i*TS,Z0+j*TS,X0+(i+1)*TS,Z0+(j+1)*TS,S+f'cg/b{i}_{j}.png'))
+        for i in range(nx): A.append((X0+i*TS,Z0+j*TS,X0+(i+1)*TS,Z0+(j+1)*TS,S+f'cg/{"f" if FLAT else "b"}{i}_{j}.png'))
     big=np.zeros((nz*720,nx*720,3),np.uint8);big[:]=(26,84,118)
     with Pool(4) as p:
         for f in p.imap_unordered(tile,A,chunksize=1): i,j=map(int,os.path.basename(f)[1:-4].split('_'));big[j*720:j*720+720,i*720:i*720+720]=cv2.imread(f)[...,::-1]
-    np.save(S+'cg/big.npy',big);print(big.shape)
+    np.save(S+('cg/flat.npy' if FLAT else 'cg/big.npy'),big);print(big.shape)
 def cut(q):
     from PIL import Image
-    k,a,b,name=q;im=np.load(S+'cg/big.npy',mmap_mode='r');T=720*(2 if k=='a' else 1);p=np.array(im[b*T:b*T+T,a*T:a*T+T])
+    k,a,b,name=q;im=np.load(S+'cg/flat.npy',mmap_mode='r');T=720*(2 if k=='a' else 1);p=np.array(im[b*T:b*T+T,a*T:a*T+T])
     if k=='a': p=cv2.resize(p,(p.shape[1]//2,p.shape[0]//2),interpolation=cv2.INTER_AREA)
     Image.fromarray(p).save(name,'WEBP',quality=80,method=5);return os.path.getsize(name)
 def base(q):
     from PIL import Image
-    n,w,h=q;b=np.array(np.load(S+'cg/big.npy',mmap_mode='r')[:5440,:7760]);Image.fromarray(cv2.resize(b,(w,h),interpolation=cv2.INTER_AREA)).save(S+f'g/m/{n}.webp','WEBP',quality=86,method=5);return n,os.path.getsize(S+f'g/m/{n}.webp')
+    n,w,h=q;b=np.array(np.load(S+('cg/flat.npy' if 'flat' in n else 'cg/big.npy'),mmap_mode='r')[:5440,:7760]);Image.fromarray(cv2.resize(b,(w,h),interpolation=cv2.INTER_AREA)).save(S+f'g/m/{n}.webp','WEBP',quality=86,method=5);return n,os.path.getsize(S+f'g/m/{n}.webp')
 if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='cut':
     os.makedirs(S+'g/c',exist_ok=True);DF=far();things=[(x,z) for x,z in TB]+[(s['x'],s['z']) for s in J['sight']]
     jobs=[];tab={}
@@ -203,7 +204,7 @@ if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='cut':
                 if on: jobs.append((k,i,j,S+f'g/c/{k}{i}_{j}.webp'))
             row.append(s)
         tab[k]=row
-    with Pool(4) as p: r1=p.map_async(cut,jobs,chunksize=1);r2=p.map(base,[('wtn_map',2910,2040),('wtn_mapl',2134,1496)]);r=r1.get()
+    with Pool(4) as p: r1=p.map_async(cut,jobs,chunksize=1);r2=p.map(base,[('wtn_map',2134,1496),('wtn_mapl',1746,1224),('wtn_flat',2910,2040),('wtn_flatl',2048,1435)]);r=r1.get()
     json.dump(tab,open(S+'cg/tab.json','w'));print(tab,len(jobs),sum(r)/1e6,max(r),r2)
 
 def one(n):
@@ -226,14 +227,15 @@ def one(n):
     else: inner=Point(X+9e4,Z).buffer(1)
     beach=land;rn=random.Random(77+n);HW=R*1.55+80;X0,Z0,WX,WZ=X-HW,Z-HW,2*HW,2*HW;FD=R*.36+40;LAY=[(land,(234,228,214)),(green,col)]+[(land,(0,0,0))]*0;IT=[];J['ln']=[]
     LAY=[(land,(240,224,178)),(green,col)]
-    GY=lambda x,z:float(E(H(np.float64(x-X),np.float64(z-Z))))
+    GY=lambda x,z:float((np.maximum(H(np.float64(x-X),np.float64(z-Z)),0) if FLAT else E(H(np.float64(x-X),np.float64(z-Z)))))
     def rel(im,w,h,ox,oz):
         if kind not in('volcano','hill','light','village'): return im
-        xx,zz=np.meshgrid(np.arange(w)/K+ox-X,np.arange(h)/K+oz-Z);y=H(xx,zz);v=E(y);gx,gz=np.gradient(v,1/K,axis=1),np.gradient(v,1/K,axis=0);s=np.clip(1+(-.55*-gx*-1+0)*1.0,0,2);s=np.clip(1.0+.62*gx*1+.50*gz*1,.45,1.35)
+        xx,zz=np.meshgrid(np.arange(w)/K+ox-X,np.arange(h)/K+oz-Z);y=H(xx,zz);v=E(y);gx,gz=np.gradient(v,1/K,axis=1),np.gradient(v,1/K,axis=0);s=np.clip(1+(-.55*-gx*-1+0)*1.0,0,2);s=np.clip(1.0+.62*gx*1+(-.50 if FLAT else .50)*gz,.45,1.35)
         # light from the north west: slopes that fall to the south east are dark
         c=im.astype(np.float32)
         if kind=='volcano': q=ss(45,120,y)[...,None];c=c*(1-q)+np.array((112,98,92),np.float32)*q;l=np.hypot(xx,zz);q=ss(74,58,l) if 0 else np.clip((62-l)/12,0,1)[...,None];c=c*(1-q)+np.array((250,110,40),np.float32)*q;q=np.clip((26-l)/18,0,1)[...,None];c=c*(1-q)+np.array((255,214,110),np.float32)*q
         c=np.clip(c*s[...,None],0,255).astype(np.uint8);out=im.copy();mx=float(v.max());st=.9
+        if FLAT: return c
         for i in range(1,int(mx/st)+1):
             L_=i*st;dx,dz=int(round(KX*L_*K)),int(round(KZ*L_*K));M=np.float32([[1,0,dx],[0,1,dz]]);m=cv2.warpAffine((v>=L_).astype(np.uint8),M,(w,h),flags=cv2.INTER_NEAREST);cc=cv2.warpAffine(c,M,(w,h),flags=cv2.INTER_NEAREST);out[m>0]=cc[m>0]
         return out
@@ -264,6 +266,8 @@ def one(n):
     if kind=='space':
         ext(rect(X,Z,90,90),6,(190,190,184),(176,176,172));cyl(X,Z,7,90,W,W,6,key=Z+20);cone(X,Z,7,90,116,(214,70,40),14,Z+21);[cyl(X+e,Z+f,3.4,40,W,(214,70,40),6,key=Z+19+f*.01) for e,f in((-8,-6),(8,-6),(8,7),(-8,7))];ln([(X+26,Z,6),(X+26,Z,128)],(190,80,54),5,Z+22);ln([(X+26,Z,96),(X+6,Z,96)],(190,80,54),2.4,Z+23)
         ext(rect(X-190,Z+60,90,70),46,(214,218,222),(150,170,186));ext(rect(X-150,Z-120,60,30),14,W,(140,160,176));cyl(X+190,Z+110,24,22,(236,238,240),W);dm(X+190,Z+110,24,22,(236,240,244));add(-4e5,'flat',X-200,X+10,Z-20,Z+20,rect(X-95,Z,190,14),(206,204,198));some(160,.6,.9,tr)
-    DF=None;f=S+f'cg/i{n}.png';tile((X0,Z0,X0+WX,Z0+WZ,f));from PIL import Image;b=Image.open(f).convert('RGB');q=min(720,round(2*HW*.5));b.resize((q,q),Image.LANCZOS).save(S+f'g/c/i{n}.webp','WEBP',quality=80,method=5);return n,q,round(HW,1)
+    DF=None
+    if FLAT=='x': return dict(X=X,Z=Z,HW=HW,H=H,IT=IT)
+    f=S+f'cg/i{n}{int(bool(FLAT))}.png';tile((X0,Z0,X0+WX,Z0+WZ,f));from PIL import Image;b=Image.open(f).convert('RGB');q=min(720,round(2*HW*.5));b.resize((q,q),Image.LANCZOS).save(S+f'g/c/{"j" if FLAT else "i"}{n}.webp','WEBP',quality=80,method=5);return n,q,round(HW,1)
 if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='isl':
     with Pool(4) as p: print(p.map(one,range(8),chunksize=1))

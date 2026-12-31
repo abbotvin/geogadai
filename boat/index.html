@@ -50,9 +50,9 @@ kbd{font:700 15px/1 inherit;border:1.5px solid #ffffff70;border-radius:3px;paddi
 .upg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:14px 0;border-top:1px solid #2b5660;align-items:center}.upg b{font-size:23px;font-weight:800;line-height:1.1}.upg i{display:flex;gap:4px}.upg u{width:20px;height:8px;border-radius:2px;background:#ffffff30}.upg u.on{background:var(--buoy)}.upg span{color:var(--dim);grid-column:1/-1}.upg em{font-style:normal;font-weight:700}.upg button{background:var(--sail);color:#06252b;font-weight:800;border-radius:4px;font-size:19px;min-width:104px}.upg button:disabled{background:#37535a;color:#9db4b5}
 /* chart */
 #map{position:fixed;inset:0;z-index:7;background:#1a5476;overflow:hidden}
-#maps{position:absolute;pointer-events:none;backface-visibility:hidden}
-#map3{position:absolute;right:10px;top:72px;width:52px;height:52px;background:#06252be6;border-radius:4px;font-weight:800;font-size:19px;color:#ffd33d}
-#map3[aria-pressed=false]{color:#fff}
+.mp #map{background:none}.mp body>*:not(#c):not(#map):not(#load){visibility:hidden}
+#map3,#mapr{position:absolute;right:70px;top:10px;width:52px;height:52px;background:#06252be6;border-radius:4px;font-weight:800;font-size:19px;color:#ffd33d}
+#map3[aria-pressed=false],#mapr{color:#fff}#mapr{right:130px;font-size:27px}
 #mapi{position:absolute;right:14px;bottom:40px;width:min(350px,calc(100% - 28px));max-height:calc(100% - 190px);overflow-y:auto;touch-action:pan-y;background:#06252bf2;border-radius:4px;padding:12px 16px 14px;box-shadow:0 8px 30px #0008}
 #mapi[hidden],#map.i #mapt{display:none}
 #mapi h3{margin:0;font-size:25px;line-height:1.1;padding-right:44px;text-wrap:balance}
@@ -60,11 +60,12 @@ kbd{font:700 15px/1 inherit;border:1.5px solid #ffffff70;border-radius:3px;paddi
 #mapi p{margin:8px 0 0;font-size:18px;line-height:1.35}
 #mapi p.f{color:var(--dim);font-size:16px}
 #mapi p.q{border-top:1px solid #ffffff2e;padding-top:8px}
+#mapi .ph{position:relative;margin-top:10px;background:#0f3a42;border:4px solid #f6f4ec;border-radius:2px}#mapi .ph canvas{display:block;width:100%;height:auto;opacity:0;transition:opacity .35s}#mapi .ph.ok canvas{opacity:1;cursor:zoom-in}#mapi .ph span{position:absolute;inset:0;display:grid;place-items:center;color:#cfe6e6}
 #mapi img{display:block;width:100%;height:auto;margin-top:10px;cursor:zoom-in}
 #mapi .go{display:block;width:100%;background:var(--buoy);color:#1b0600;font-weight:800;border-radius:4px;margin-top:12px;font-size:19px;min-height:46px}
 #mapi .cx{position:absolute;right:4px;top:4px;width:44px;height:44px;font-size:24px}
 #mapb{position:absolute;inset:0;background:#031418e6;display:grid;place-items:center;cursor:zoom-out;border:0;border-radius:0;padding:12px;width:100%;height:100%}
-#mapb img{max-width:min(96vw,900px);max-height:calc(100vh - 24px);width:auto;height:auto}
+#mapb img,#mapb canvas{max-width:min(96vw,900px);max-height:calc(100vh - 24px);width:auto;height:auto}
 @media(max-width:720px),(max-height:560px){#map.i #mapl{display:none}#mapi{max-height:calc(100% - 140px)}}#mapc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#map .x{position:absolute;right:10px;top:10px;font-size:30px;width:52px;height:52px;background:#06252be6;border-radius:4px}#mapt{position:absolute;right:16px;bottom:10px;margin:0;pointer-events:none;text-shadow:0 1px 6px #000a}
 #mapl{position:absolute;left:max(14px,env(safe-area-inset-left));top:14px;width:min(330px,calc(100% - 90px));background:#06252bed;border-radius:4px;padding:4px 16px 8px;display:grid;max-height:calc(100% - 80px);overflow-y:auto;touch-action:pan-y}#mapl>b{font-size:22px;padding-top:10px;line-height:1.1}#mapl>span{color:var(--dim);padding:3px 0 0}#mapl .go{background:var(--buoy);color:#1b0600;font-weight:800;border-radius:4px;margin:10px 0 4px;font-size:20px}#mapl .lnk{padding:0;text-align:left;color:#ffb49d;font-weight:700}
 .mj{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 8px;text-align:left;padding:9px 0;border-top:1px solid #2b5660;align-items:center}.mj:first-child{border-top:0}.mj i{grid-row:1/3;font-style:normal;font-weight:800;background:#ffd23c;color:#1b0600;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}.mj b{font-size:20px;line-height:1.1}.mj em{font-style:normal;font-weight:800;color:#ffb49d;font-variant-numeric:tabular-nums}.mj span{color:var(--dim);grid-column:2/-1;line-height:1.2}.mj:hover b,.mj.on b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
@@ -117,7 +118,7 @@ kbd{font:700 15px/1 inherit;border:1.5px solid #ffffff70;border-radius:3px;paddi
 <div id="jobs" class="sheet" hidden><button class="x" data-x aria-label="Закрыть">×</button><h3>Заказы</h3><p style="margin:0 0 12px;color:var(--dim)">Просто кататься тоже выгодно: платят за каждый километр, быстрее значит больше.</p><div id="jl"></div></div>
 <div id="from" class="sheet" hidden><button class="x" data-x aria-label="Закрыть">×</button><h3>Откуда плывём</h3><div id="fl"></div></div>
 <div id="up" class="sheet" hidden><button class="x" data-x aria-label="Закрыть">×</button><h3>Прокачка</h3><p id="upn" style="margin:0 0 12px;color:var(--dim)"></p><div id="ul"></div></div>
-<div id="map" hidden><canvas id="maps" width="1" height="1"></canvas><canvas id="mapc"></canvas><div id="mapl"></div><button class="x" data-x aria-label="Закрыть карту">×</button><button id="map3" aria-pressed="true">3D</button><p id="mapt">Нажмите на любое здание, чтобы узнать о нём. На воду, чтобы поставить метку</p><div id="mapi" hidden></div></div>
+<div id="map" hidden><canvas id="mapc"></canvas><div id="mapl"></div><button class="x" data-x aria-label="Закрыть карту">×</button><button id="map3" aria-pressed="true">3D</button><button id="mapr" aria-label="Повернуть карту">↻</button><p id="mapt">Нажмите на любое здание, чтобы узнать о нём. На воду, чтобы поставить метку</p><div id="mapi" hidden></div></div>
 <div id="set" class="sheet" hidden><button class="x" data-x aria-label="Закрыть">×</button><h3>Меню</h3><h4><label for="vol">Громкость</label></h4><input type="range" id="vol" min="0" max="1" step=".05"><button class="rsnd">Перезагрузить звук</button>
  <h4>Море</h4><div class="seg" data-k="sea"></div><h4>Высота волн: <b class="wvt"></b></h4><input type="range" class="wav" min="0" max="15" step=".5" aria-label="Высота волн, метры"><div class="wvs"><i>0</i><i>3</i><i>6</i><i>9</i><i>12</i><i>15 м</i></div><h4>Время</h4><div class="seg" data-k="tod"></div><h4>Небо</h4><div class="seg" data-k="sky"></div><h4>Графика</h4><div class="seg" data-k="q"></div>
  <h4>Руль на экране</h4><div class="seg" data-k="str"></div><h4>Отзывчивость руля</h4><div class="seg" data-k="sen"></div>

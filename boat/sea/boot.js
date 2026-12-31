@@ -5,7 +5,7 @@ const $ = i => document.getElementById(i), LS = (k, v) => { try { if (v === unde
 export const BOOT = {lv:0, ready:false, lost:false};
 const read = () => Math.min(3, Math.max(+LS('wt_g2') || 0, +(/wtgm(\d)/.exec(window.name || '')?.[1] || 0))), write = n => { LS('wt_g2', n); try { window.name = 'wtgm' + n; } catch (e) {} };
 // the mark of this build: a page changed for a newer one was not killed
-const BUILD = '9ba6c9f22d';
+const BUILD = '4371617f05';
 export function start(lite) { BOOT.lv = read(); BOOT.lite = lite;
   // a page that ended without saying goodbye was killed for its memory: next time lighter
   if (lite) { const [t, bd] = (LS('wt_ld') || '0').split('|'); if (+t && bd === BUILD && Date.now() - t < 9e5) { BOOT.killed = true; if (BOOT.lv < 3) write(++BOOT.lv); }
