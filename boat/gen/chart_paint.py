@@ -30,7 +30,7 @@ def tile(a):
     if DF is None: DF=far()
     xs=((np.arange(w)+.5)/K+ox-X0)*.15-.5;zs=((np.arange(h)+.5)/K+oz-Z0)*.15-.5;d=cv2.remap(DF,np.tile(xs.astype('f4'),(h,1)),np.tile(zs.astype('f4')[:,None],(1,w)),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
     L=mask(land);dn=(edt(L[...,0]<.5)/K).astype(np.float32);u=np.clip((dn-14)/6,0,1);d=np.where(dn<20,dn*(1-u)+d*u,d);t=lambda a,b:np.clip((d-a)/(b-a),0,1)[...,None]
-    inn=mask(inner)[...,0];d=np.where(inn>.4,np.minimum(d,30+d*.1),d);n1=fb(w,h,ox,oz,420,1);n2=fb(w,h,ox,oz,26,2);dd=d*(1+.25*n1);t=lambda a,b:np.clip((dd-a)/(b-a),0,1)[...,None]
+    inn=mask(UU([inner,cbox]))[...,0];d=np.where(inn>.4,np.minimum(d,30+d*.1),d);n1=fb(w,h,ox,oz,420,1);n2=fb(w,h,ox,oz,26,2);dd=d*(1+.25*n1);t=lambda a,b:np.clip((dd-a)/(b-a),0,1)[...,None]
     im=C((132,206,208))*(1-t(0,60))+C((84,172,192))*t(0,60);im=im*(1-t(60,320))+C((42,120,154))*t(60,320);im=im*(1-t(320,1400))+C((26,84,118))*t(320,1400)
     # steps of the depth, each with a lit and a dark edge
     for e,q in((60,.10),(170,.09),(340,.08),(620,.06),(1000,.05)): s=np.clip((dd-e)/5,-1,1);l=np.exp(-((dd-e)/2.6)**2)[...,None];sh=(np.exp(-np.clip(dd-e,0,None)/46)*(dd>e))[...,None];im=im*(1-q*sh)+l*255*q*.8*(1)+im*(-l*q*.5)
@@ -54,7 +54,7 @@ def tile(a):
         if wd<10 or not LineString(P).intersects(vb): continue
         l=LineString(P);s=0
         while s<l.length: a_,b_=l.interpolate(s),l.interpolate(min(s+5,l.length));cv2.line(im,tuple(int(v) for v in T([(a_.x,a_.y)])[0]),tuple(int(v) for v in T([(b_.x,b_.y)])[0]),(236,196,92) if wd>12.5 else (214,208,196),2 if wd>12.5 else 1,cv2.LINE_AA,4);s+=11
-    it=sorted([q for q in IT if q[2][0]<ox+w/K and q[2][1]>ox and q[2][2]<oz+h/K+80 and q[2][3]>oz],key=lambda q:q[0]);up=lambda p,y:(lambda e:(p[0]+KX*e,p[1]+KZ*e))(F(y)+(GY(p[0],p[1]) if GY else 0))
+    it=sorted([q for q in IT if q[2][0]<ox+w/K and q[2][1]>ox and q[2][2]<oz+h/K+160 and q[2][3]>oz],key=lambda q:q[0]);up=lambda p,y:(lambda e:(p[0]+KX*e,p[1]+KZ*e))(F(y)+(GY(p[0],p[1]) if GY else 0))
     pl=lambda P,c:cv2.fillPoly(im,[T(P)],tuple(float(max(0,min(255,v))) for v in c),cv2.LINE_AA,4)
     if RELIEF: im=RELIEF(im,w,h,ox,oz)
     # flat things and the shadows of all that stands
@@ -65,7 +65,7 @@ def tile(a):
     # bridges
     sm=np.zeros((h,w),np.uint8)
     def shq(P,h0,h1):
-        a0,a1=min(h0,130)*.9,min(h1,130)*.9;A=[(p[0]+SX*a0,p[1]+SZ*a0) for p in P];Bq=[(p[0]+SX*a1,p[1]+SZ*a1) for p in P];cv2.fillConvexPoly(sm,cv2.convexHull(T(A+Bq)),255,cv2.LINE_AA,4)
+        a0,a1=min(h0,140)*.95,min(h1,140)*.95;A=[(p[0]+SX*a0,p[1]+SZ*a0) for p in P];Bq=[(p[0]+SX*a1,p[1]+SZ*a1) for p in P];cv2.fillConvexPoly(sm,cv2.convexHull(T(A+Bq)),255,cv2.LINE_AA,4)
     for z,f,b,a_ in it:
         if f=='ext' and len(a_[0])<30: shq(a_[0],a_[3+0] if 0 else a_[4],a_[1])
         elif f=='tree': x,z_,ht,k=a_;x,z_=up((x,z_),0);r=ht*.30;cv2.fillPoly(sm,[T(ngon(x+ht*.24,z_+ht*.16,r*1.05,10))],255,cv2.LINE_AA,4)
@@ -76,6 +76,8 @@ def tile(a):
         elif f=='line' and a_[2]>1.5:
             P=[(p[0]+SX*min(p[2],110),p[1]+SZ*min(p[2],110)) for p in a_[0]];cv2.polylines(sm,[T(P)],False,255,max(1,int(a_[2]*K*.8)),cv2.LINE_AA,4)
     br=J['br'];x=br['x'];shq(rect(x,(br['z0']+br['z1'])/2,20,br['z0']-br['z1']-120),br['h'],br['h'])
+    
+    for q in J['rb']: shq(rect(q['x'],q['z'],(q['w']+2)*2,q['L']*1.1),q['h'],q['h'])
     sm=cv2.GaussianBlur(sm,(0,0),1.6).astype(np.float32)[...,None]/255;im=(im*(1-sm*C((.44,.40,.30)))).astype(np.uint8).copy()
     def ext_(P,H_,wc,rc,y0,rf,fl,ridge,rh):
         n_=len(P);A=sum(P[i][0]*P[(i+1)%n_][1]-P[(i+1)%n_][0]*P[i][1] for i in range(n_));wc=[v*.86+30 for v in wc]
@@ -90,6 +92,8 @@ def tile(a):
         for p,q,nx,nz,l in sorted(E,key=lambda e:e[0][1]+e[1][1]):
             s=.74+.20*max(0,nz)-.16*max(0,nx)+.10*max(0,-nx);c=[v*s for v in wc];y1=H_
             pl([up(p,y0),up(q,y0),up(q,y1),up(p,y1)],c)
+            if y1-y0>5:
+                for u_,v_ in((.0,.90),(.30,1.06)) : pl([up(p,y0+(y1-y0)*(0 if v_<1 else .62)),up(q,y0+(y1-y0)*(0 if v_<1 else .62)),up(q,y0+(y1-y0)*(.34 if v_<1 else 1)),up(p,y0+(y1-y0)*(.34 if v_<1 else 1))],[v*v_ for v in c])
             if fl and H_-y0>7:
                 st_=3.3 if H_<26 else 6.6 if H_<90 else 9.9;y=y0+st_*.62;dk=[v*(.80 if fl==1 else .84) for v in c]
                 while y<y1-1.6:
@@ -134,6 +138,11 @@ def tile(a):
         elif f=='boat':
             x_,z_,r,l,c=a_;H0=hull(x_,z_,l,l*.32,r);pl([(p[0]+1,p[1]+1.6) for p in H0],(40,104,124));pl([(p[0],p[1]+.7) for p in H0],c);pl([(p[0],p[1]-.5) for p in H0],(250,250,248));pl([(p[0],p[1]-.9) for p in hull(x_,z_,l*.42,l*.18,r)],(92,132,156))
         elif f=='hull3': H0,y,c,dc=a_;pl([(p[0]+3,p[1]+4) for p in H0],(40,96,116));[pl([up(p,e) for p in H0],c) for e in np.linspace(0,y,8)];pl([up(p,y) for p in H0],dc)
+        elif f=='hump':
+            q_=a_[0];X_,Zc,L_,h_,w_=q_['x'],q_['z'],q_['L'],q_['h'],q_['w']+2.2;hy_=lambda t:h_*math.cos((t-Zc)/L_*math.pi/2)**2;zs_=np.linspace(Zc-L_,Zc+L_,40)
+            pl([(X_+w_+hy_(t)*SX,t+hy_(t)*SZ) for t in zs_]+[(X_-w_,t) for t in zs_[::-1]],(70,110,120)) if 0 else None
+            pl([up((X_-w_,t),hy_(t)) for t in zs_]+[(X_-w_,t) for t in zs_[::-1]],(176,168,152));pl([up((X_+w_,t),hy_(t)) for t in zs_]+[up((X_+w_,t),max(0,hy_(t)-2)) for t in zs_[::-1]],(150,144,132));pl([up((X_-w_,t),hy_(t)) for t in zs_]+[up((X_+w_,t),hy_(t)) for t in zs_[::-1]],(236,228,212));pl([up((X_-q_['w'],t),hy_(t)) for t in zs_]+[up((X_+q_['w'],t),hy_(t)) for t in zs_[::-1]],(255,254,250))
+            for t in np.arange(Zc-L_+4,Zc+L_-4,11): cv2.line(im,tuple(int(v) for v in T([up((X_,t),hy_(t))])[0]),tuple(int(v) for v in T([up((X_,t+5),hy_(t+5))])[0]),(236,190,90),2,cv2.LINE_AA,4)
         elif f=='line': P,c,wd=a_;cv2.polylines(im,[T([up(p,p[2]) for p in P])],False,c,max(1,int(round(wd*K))),cv2.LINE_AA,4)
         elif f=='dome':
             x_,z_,r,y,c=a_;q=up((x_,z_),y);cv2.circle(im,tuple(int(e) for e in T([(q[0],q[1])])[0]),int(r*K*16),tuple(e*.72 for e in c),-1,cv2.LINE_AA,4)

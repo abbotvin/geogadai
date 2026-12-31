@@ -9,8 +9,8 @@ S='/tmp/claude-0/s/474825245842/scratchpad/';J=json.load(open(S+'g/d/wtn.json'))
 wk=lambda v:shapely.from_wkb(v) if isinstance(v,bytes) else {a:shapely.from_wkb(b) for a,b in v.items()} if isinstance(v,dict) else [(a,shapely.from_wkb(b)) for a,b in v]
 g={k:wk(v) for k,v in gp.items()}
 X0,Z0,WX,WZ=-4800,-3500,9700,6800;D=.8;Q=2;K=D*Q;TS=900
-KX,KZ=-.16,-.46;SX,SZ=.50,.30
-F=lambda h:h if h<45 else 45+(h-45)*.36
+KX,KZ=-.20,-.62;SX,SZ=.62,.36
+F=lambda h:h*1.12 if h<45 else 50.4+(h-45)*.46
 def smooth(P,n=3):
     for _ in range(n):
         q=[P[0]]
@@ -18,11 +18,12 @@ def smooth(P,n=3):
         P=q+[P[-1]]
     return P
 brook=UU([LineString(c).buffer(8.8) for c in J['brook']['c']]);pool=Polygon(smooth([(-96,-78),(-70,-52),(-88,-26),(-128,-24),(-150,-50),(-132,-80),(-96,-78)],2)).buffer(0)
-inner=UU([brook,pool,g['pond'].buffer(-3)]).buffer(2).buffer(-2).difference(Point(40,300).buffer(17));land=g['land'].difference(inner)
+inner=UU([brook,pool,g['pond'].buffer(-3)]).buffer(2).buffer(-2).difference(Point(40,300).buffer(17));CN=J['canal'];cbox=box(CN['x0'],CN['z0'],2100,CN['z1']);land=g['land'].difference(inner).difference(cbox);g['rs']=g['rs'].difference(box(566,-7,2070,57));g['rw']=g['rw'].difference(box(568,-1,2070,51))
 main,isl=g['main'],g['isl'];port=UU([box(1500,585,2100,1200),box(480,1030,1500,1150),box(1600,200,2100,600)]).intersection(main)
 beach=UU([main.difference(main.buffer(-46)).intersection(g['beach_zone']),isl['cay'],isl['les'].difference(isl['les'].buffer(-20))]);west=UU([main.intersection(box(-4000,-3000,440,3000)),isl['les']])
 PCOL={'concrete':(216,214,208),'rwy':(104,110,118),'taxi':(146,152,156),'aroad':(250,250,248),'marks':(250,250,250)}
 LAY=[(land,(234,228,214)),(west,(188,211,154)),(port,(212,211,207)),(beach,(245,228,180)),(g['plaza'],(226,219,204)),(g['park'],(146,190,116)),(isl['les'].buffer(-20),(120,170,104)),(isl['mayak'],(172,164,150)),(g['lmp'],(232,223,200)),(g['paths'],(240,229,202)),(g['rw'].buffer(1.2),(214,208,196)),(g['rs'],(255,254,250)),(isl['air'],(190,208,158))]+[(q,PCOL.get(n,(230,200,90))) for n,q in g['air']]
+LAY+=[(box(CN['x0']-9,CN['z0']-6,2058,CN['z0']),(236,228,212)),(box(CN['x0']-9,CN['z1'],2058,CN['z1']+6),(236,228,212)),(box(CN['x0']-9,1,CN['x0'],49),(236,228,212)),(box(*CN['sq']),(240,226,196))]+[(box(x-(8.5 if x==1100 else 5.2),a,x+(8.5 if x==1100 else 5.2),b),(255,254,250)) for x in(740,920,1100,1280,1460,1640,1820,1990) for a,b in((-8,1),(49,58))]
 LAY=[(q.intersection(land) if n<9 else q,c) for n,(q,c) in enumerate(LAY)]
 rnd=random.Random(5)
 rect=lambda x,z,w,d,a=0:[(x+u*math.cos(a)-v*math.sin(a),z+u*math.sin(a)+v*math.cos(a)) for u,v in((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))]
@@ -30,7 +31,7 @@ ngon=lambda x,z,r,n=20,k=1,a=0:[(x+r*math.cos(a+i*TAU/n),z+r*k*math.sin(a+i*TAU/
 TAU=math.tau;IT=[] # (key, kind, bounds, args)
 def add(z,f,x0,x1,z0,z1,*a): IT.append((z,f,(x0,x1,z0,z1),a))
 def ext(P,h,wc,rc,y0=0,rf='flat',fl=1,ridge=None,rh=0,key=None):
-    xs=[p[0] for p in P];zs=[p[1] for p in P];add(key if key is not None else max(zs)*.5+min(zs)*.5+min(8,(max(zs)-min(zs))/4)+y0*.02,'ext',min(xs)-80,max(xs)+150,min(zs)-90,max(zs)+60,P,h,wc,rc,y0,rf,fl,ridge,rh)
+    xs=[p[0] for p in P];zs=[p[1] for p in P];add(key if key is not None else max(zs)*.5+min(zs)*.5+min(8,(max(zs)-min(zs))/4)+y0*.02,'ext',min(xs)-100,max(xs)+170,min(zs)-190,max(zs)+80,P,h,wc,rc,y0,rf,fl,ridge,rh)
 # --- houses of the plan
 R=J['H']['raw'];off=np.concatenate([[0],np.cumsum(R['n'])]);n=len(R['h']);st=np.array(R['st']).reshape(6,n);pal=J['H']['pal'];kn=np.concatenate([[0],np.cumsum(R['kn'])])
 for cx,cz,s,m in J['H']['cells']:
@@ -175,3 +176,13 @@ for s in J['sight']:
 def light(x,z,h): cyl(x,z,9,4,(206,200,188),W);[cyl(x,z,4.2-i*.4,4+(i+1)*h/5,(226,70,56) if i%2 else W,W,4+i*h/5,key=z+10+i) for i in range(5)];dm(x,z,3.4,4+h,(255,226,120),z+20)
 light(1352,1080,30);light(-1170,-2570,34)
 TB=[(-2700,-1900),(-2350,-2080),(-2000,-1900),(-1700,-2120),(-3050,-2100),(-3300,-1850)]
+
+for q in J['rb']: add(q['z']-q['L']*.2,'hump',q['x']-40,q['x']+60,q['z']-q['L']-30,q['z']+q['L']+40,q)
+for i in range(13):
+    for j in range(12):
+        if (i+j)%2: add(-6e5,'flat',CN['sq'][0]+i*12,CN['sq'][0]+12+i*12,49+j*11.6,61+j*11.6,rect(CN['sq'][0]+6+i*12,54.8+j*11.6,12,11.6),(222,206,172))
+cyl(1186,122,15,1.2,(236,230,218),(120,200,222));dm(1186,122,4,1,(236,250,255),160)
+for s_ in(-1,1):
+    for k in range(5): add(-4e5,'flat',1100,1290,40,200,rect(1190+s_*60,65+k*27,6,15),(120,176,96));add(z:=60+k*8,'shade',1100,1290,30,120,1190+s_*(32+k*7),57+(k%2)*6,1)
+for z in(3.6,46.4): ext(rect(2050,z,5,5),26,(224,214,196),(240,236,226),key=z);cone(2050,z,3.4,26,33,(80,150,156),4,z+.5)
+ln([(2050,3.6,22),(2050,46.4,22)],(24,64,100),4,48)
