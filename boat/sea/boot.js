@@ -3,10 +3,14 @@ import {MEM} from '../js/mem.js';
 import {NET} from '../js/net.js';
 const $ = i => document.getElementById(i), LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
 export const BOOT = {lv:0, ready:false, lost:false};
-const read = () => Math.min(3, Math.max(+LS('wt_gl') || 0, +(/wtgl(\d)/.exec(window.name || '')?.[1] || 0))), write = n => { LS('wt_gl', n); try { window.name = 'wtgl' + n; } catch (e) {} };
+const read = () => Math.min(3, Math.max(+LS('wt_g2') || 0, +(/wtgm(\d)/.exec(window.name || '')?.[1] || 0))), write = n => { LS('wt_g2', n); try { window.name = 'wtgm' + n; } catch (e) {} };
+// the mark of this build: a page changed for a newer one was not killed
+const BUILD = '047708f11b';
 export function start(lite) { BOOT.lv = read(); BOOT.lite = lite;
   // a page that ended without saying goodbye was killed for its memory: next time lighter
-  if (lite) { const t = +LS('wt_ld') || 0; if (t && Date.now() - t < 9e5 && BOOT.lv < 3) { write(++BOOT.lv); BOOT.killed = true; } const on = () => LS('wt_ld', Date.now()), off = () => LS('wt_ld', null); on(); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => document.hidden ? off() : on()); setInterval(() => { if (!document.hidden && !BOOT.lost) on(); }, 60000); }
+  if (lite) { const [t, bd] = (LS('wt_ld') || '0').split('|'); if (+t && bd === BUILD && Date.now() - t < 9e5) { BOOT.killed = true; if (BOOT.lv < 3) write(++BOOT.lv); }
+    // twelve quiet minutes: the next start may try a better picture
+    setTimeout(() => { if (!BOOT.lost && BOOT.lv > 0) write(BOOT.lv - 1); }, 72e4); const on = () => LS('wt_ld', Date.now() + '|' + BUILD), off = () => LS('wt_ld', null); on(); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => document.hidden ? off() : on()); setInterval(() => { if (!document.hidden && !BOOT.lost) on(); }, 60000); }
   MEM.lv = Math.min(2, BOOT.lv); MEM.lite = lite; NET.on = () => { moved = performance.now(); if (NET.all && !BOOT.ready) line(); }; watch(); return BOOT.lv; }
 let shown = 0, moved = performance.now(), text = '';
 const mb = n => (n / 1048576).toFixed(1).replace('.', ',');
