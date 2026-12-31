@@ -209,14 +209,15 @@ if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='cut':
 
 def one(n):
     global DF,GY,RELIEF,FD,land,LAY,IT,X0,Z0,WX,WZ,beach,inner,TC
-    name,X,Z,R,kind,col=[('v',-3200,11200,640,'volcano',(148,142,112)),('c',11600,3400,380,'casino',(160,200,126)),('a',9300,-8200,460,'atoll',(168,208,132)),('r',-400,-11200,300,'rocks',(170,176,150)),('l',-11300,-4300,260,'light',(164,200,128)),('f',-9800,6600,420,'village',(160,196,124)),('h',5600,11900,600,'hill',(138,186,108)),('s',13400,-2600,520,'space',(176,190,150))][n]
+    name,X,Z,R,kind,col=[('v',-3200,11200,640,'volcano',(148,142,112)),('c',11600,3400,380,'casino',(160,200,126)),('a',9300,-8200,460,'atoll',(168,208,132)),('r',-400,-11200,300,'rocks',(170,176,150)),('l',-11300,-4300,260,'light',(164,200,128)),('f',-9800,6600,420,'village',(160,196,124)),('h',5600,11900,600,'hill',(138,186,108)),('s',13400,-2600,520,'space',(176,190,150)),('q',11200,9400,430,'farm',(150,198,112)),('o',-8800,11400,420,'old',(158,180,118)),('i',3600,-13400,470,'ice',(240,247,252))][n]
     RA=lambda a:R*(1+.13*np.sin(2*a+n*1.7)+.07*np.sin(3*a+n*2.9));ss=lambda a,b,x:(lambda v:v*v*(3-2*v))(np.clip((x-a)/(b-a),0,1));SL=-1.3
     def H(x,z):
-        l=np.hypot(x,z);e=RA(np.arctan2(z,x))-l;nn=np.sin(x*.021+n)*np.cos(z*.026-n)*.6+np.sin(x*.053+z*.041)*.4;y=np.where(e<0,-3,SL+2.1*ss(0,26,e));u=np.clip(e/R,0,1)
+        l=np.hypot(x,z);e=RA(np.arctan2(z,x))-l;pen=kind in('farm','old');c_=np.maximum(np.where((z>0)|(kind=='farm'),25-np.abs(x),-99),60-l) if pen else 0;e=np.minimum(e,(12-c_)*np.where(c_<12,1.7,1)) if pen else e;nn=np.sin(x*.021+n)*np.cos(z*.026-n)*.6+np.sin(x*.053+z*.041)*.4;y=np.where(e<0,-3,SL+2.1*ss(0,26,e));u=np.clip(e/R,0,1)
         if kind=='volcano': c=1-np.clip(l/(R*.92),0,1);y=y+250*c**1.9*(1+.12*nn)+3*ss(20,80,e);y=np.where(l<70,np.minimum(y,172+l*.55),y)
         elif kind=='hill': y=y+(130*ss(.05,.95,u)**1.3*(1+.25*nn)+3)*ss(15,60,e)
         elif kind=='rocks': y=y+3*ss(10,60,e)*(1+nn)
         elif kind=='atoll': y=np.where(l<R*.6,-3,y+1.2*ss(10,60,e))
+        elif kind=='ice': y=y+(46*ss(.3,.95,u)*(1+.35*nn)+.9)*ss(8,40,e)
         elif kind=='light': y=y+26*ss(.1,.9,u)*(1+.2*nn)
         else: y=y+(16*ss(.3,1,u)*(1+.2*nn) if kind=='village' else 1.5*ss(20,60,e))
         return y
@@ -224,12 +225,13 @@ def one(n):
     A=np.linspace(0,TAU,120,endpoint=False);P=lambda q:Polygon([(X+math.cos(a)*(RA(a)-q),Z+math.sin(a)*(RA(a)-q)) for a in A])
     land=P(0);green=P(30)
     if kind=='atoll': g_=Point(X,Z).buffer(R*.6,64);land=land.difference(g_);green=green.difference(g_.buffer(20));inner=g_
+    elif kind in('farm','old'): g_=Point(X,Z).buffer(51,64).union(box(X-16,Z-(900 if kind=='farm' else 0),X+16,Z+900));land=land.difference(g_);green=green.difference(g_.buffer(17));inner=g_.intersection(P(-4))
     else: inner=Point(X+9e4,Z).buffer(1)
     beach=land;rn=random.Random(77+n);HW=R*1.55+80;X0,Z0,WX,WZ=X-HW,Z-HW,2*HW,2*HW;FD=R*.36+40;LAY=[(land,(234,228,214)),(green,col)]+[(land,(0,0,0))]*0;IT=[];J['ln']=[]
-    LAY=[(land,(240,224,178)),(green,col)]
+    LAY=[(land,(214,234,244) if kind=='ice' else (240,224,178)),(green,col)]
     GY=lambda x,z:float((np.maximum(H(np.float64(x-X),np.float64(z-Z)),0) if FLAT else E(H(np.float64(x-X),np.float64(z-Z)))))
     def rel(im,w,h,ox,oz):
-        if kind not in('volcano','hill','light','village'): return im
+        if kind not in('volcano','hill','light','village','ice'): return im
         xx,zz=np.meshgrid(np.arange(w)/K+ox-X,np.arange(h)/K+oz-Z);y=H(xx,zz);v=E(y);gx,gz=np.gradient(v,1/K,axis=1),np.gradient(v,1/K,axis=0);s=np.clip(1+(-.55*-gx*-1+0)*1.0,0,2);s=np.clip(1.0+.62*gx*1+(-.50 if FLAT else .50)*gz,.45,1.35)
         # light from the north west: slopes that fall to the south east are dark
         c=im.astype(np.float32)
@@ -266,8 +268,49 @@ def one(n):
     if kind=='space':
         ext(rect(X,Z,90,90),6,(190,190,184),(176,176,172));cyl(X,Z,7,90,W,W,6,key=Z+20);cone(X,Z,7,90,116,(214,70,40),14,Z+21);[cyl(X+e,Z+f,3.4,40,W,(214,70,40),6,key=Z+19+f*.01) for e,f in((-8,-6),(8,-6),(8,7),(-8,7))];ln([(X+26,Z,6),(X+26,Z,128)],(190,80,54),5,Z+22);ln([(X+26,Z,96),(X+6,Z,96)],(190,80,54),2.4,Z+23)
         ext(rect(X-190,Z+60,90,70),46,(214,218,222),(150,170,186));ext(rect(X-150,Z-120,60,30),14,W,(140,160,176));cyl(X+190,Z+110,24,22,(236,238,240),W);dm(X+190,Z+110,24,22,(236,240,244));add(-4e5,'flat',X-200,X+10,Z-20,Z+20,rect(X-95,Z,190,14),(206,204,198));some(160,.6,.9,tr)
+    if kind=='farm':
+        G_=(96,164,76);GD=(66,124,56);T_=(250,248,236);A3=lambda s,f:(X+s,Z+275+f)
+        # the gate: cheeks, snout over the channel, eyes, teeth
+        for s in(-1,1): ext(rect(X+s*27,Z+278,10,30),17,GD,GD,key=Z+279);ext(rect(X+s*23,Z+322,6,56),3.4,G_,(224,110,104),key=Z+322);[cone(X+s*23,Z+300+k*8,1.6,3.4,7,T_,6,Z+330+k*8) for k in range(6)]
+        ext(rect(X,Z+282,46,24),32,G_,G_,y0=15,key=Z+300);ext(rect(X,Z+311,31,36),24,G_,GD,y0=16.4,key=Z+301);ext(rect(X,Z+334,25,14),26,G_,G_,y0=17.4,key=Z+302)
+        for s in(-1,1): cyl(X+s*13,Z+286,5,40,(252,210,60),GD,y0=32,key=Z+303)
+        ext(rect(X,Z+276,44,1.4),54,(255,226,80),(20,90,44),y0=44,key=Z+304)
+        # stands, dome, cafe, pools, bridge
+        for t in range(6):
+            a=[(X+math.cos(q)*(84+t*3.4),Z+math.sin(q)*(84+t*3.4)) for q in np.linspace(-.6,.6,12)];b_=[(X+math.cos(q)*(87.4+t*3.4),Z+math.sin(q)*(87.4+t*3.4)) for q in np.linspace(.6,-.6,12)];ext(a+b_,3.4+t*1.6,(214,208,196),(70,150,104) if t%2 else (240,240,236),key=Z-90+t*.1)
+        dm(X-110,Z+58,15,2,(150,206,206));ext(rect(X-138,Z+58,34,20),7,W,(130,180,140));ext(rect(X-124,Z-58,28,34),6.4,(238,216,172),(206,80,58));[cone(X-98-k%2*7,Z-44-(k>>1)*8,2.4,2.2,3.4,(238,200,80) if k%3 else (214,80,60),8) for k in range(8)]
+        for k in range(8): x,z=X-(188 if k<4 else 242),Z+96-k%4*48;ext(rect(x,z,44,34),1.4,(220,212,196),(116,170,130))
+        for u in range(-36,37,8): ext(rect(X+u,Z-222,8,3.4),13.4,(176,134,90),(196,154,108),y0=12.6,key=Z-222)
+        for s in(-1,1): ext(rect(X+s*40,Z-222,3,5),25,(130,96,66),(150,112,80))
+        for k in range(26): q=k/26*TAU;x,z=X+math.cos(q)*57,Z+math.sin(q)*57;(abs(x-X)>24) and ext(rect(x,z,5,1.3,q+k),1.2,(70,84,50),(84,100,58))
+        fr=lambda f:(lambda x,z:f(x,z) if abs(x-X)>34 and math.hypot(x-X,z-Z)>112 and not(X-268<x<X-84 and abs(z-Z)<120) else None);some(230,.36,.92,fr(pm));some(150,.34,.86,fr(tr))
+    if kind=='old':
+        G_=(150,158,132);GD=(116,126,104);BR=(178,96,76)
+        for s in(-1,1): ext(rect(X+s*27,Z+264,10,30),17,GD,GD,key=Z+265);ext(rect(X+s*23,Z+308,6,56),3.4,G_,(156,128,118),key=Z+308)
+        ext(rect(X,Z+268,46,24),32,G_,G_,y0=15,key=Z+286);ext(rect(X,Z+297,31,36),24,G_,GD,y0=16.4,key=Z+287);ext(rect(X,Z+320,25,14),26,G_,G_,y0=17.4,key=Z+288)
+        for s in(-1,1): cyl(X+s*13,Z+272,5,40,(170,150,90),GD,y0=32,key=Z+289)
+        ext(rect(X,Z+262,44,1.4),54,(216,206,168),(90,88,72),y0=44,key=Z+290)
+        ext(rect(X,Z-106,66,30),12,BR,(160,82,62),ridge=[(X-33,Z-106),(X+33,Z-106)],rh=5);[ext(rect(X+s*42,Z-109,20,22),8,BR,(160,82,62)) for s in(-1,1)];ext(rect(X,Z-88,35,8),12,W,W);ext(rect(X,Z-70,27,6),2.6,(110,106,98),(236,228,204))
+        for k in range(6): ext(rect(X+98+k%2*24,Z+64-(k>>1)*30,16,13),4.6,(170,104,70),(150,140,120))
+        for k in range(4): ext(rect(X-104-k%2*40,Z+10-(k>>1)*38,34,28),1.2,(178,176,162),(170,160,138))
+        cyl(X-80,Z+66,1,20,(150,90,60),(150,90,60));cyl(X-80,Z+66,7,29,(170,120,90),(150,90,60),y0=20);ext(rect(X+100,Z-52,28,18),6,(140,124,104),(150,96,66),ridge=[(X+86,Z-52),(X+114,Z-52)],rh=5)
+        fr=lambda f:(lambda x,z:f(x,z) if abs(x-X)>34 and math.hypot(x-X,z-Z)>92 and not(abs(z-Z)<80 and abs(x-X)<150) and not(Z-130<z<Z and abs(x-X)<60) else None);some(80,.42,.93,fr(pm));some(330,.34,.92,fr(tr))
+    if kind=='ice':
+        IC=(196,226,240);SN=(250,253,255)
+        for k in range(64):
+            a=k/64*TAU;d=abs(math.atan2(math.sin(a-1.45),math.cos(a-1.45)))
+            if d<.85: continue
+            m=float(RA(a))-20;w_=20+rn.random()*8;ext(ngon(X+math.cos(a)*m,Z+math.sin(a)*m,w_,7,1,rn.random()),(12+rn.random()*20)*min(1,max(.35,(d-.8)*2)),IC,SN)
+        for x,z,q_,h_ in((-250,655,34,38),(330,700,42,52),(560,420,36,44),(-560,330,40,47),(-430,-560,46,58),(470,-480,38,36)):
+            if abs(x)+q_<HW and abs(z)+q_<HW: [ext(ngon(X+x,Z+z,q_*(1-.26*j),8,1,x+j),h_*(j+1)/3,IC,SN,y0=h_*j/3,key=Z+z+j) for j in range(3)]
+        for k in range(20): q=.55+2.2*rn.random();l=575+190*rn.random();add(-4e5,'flat',X-HW,X+HW,Z+l*math.sin(q)-12,Z+l*math.sin(q)+12,ngon(X+math.cos(q)*l,Z+math.sin(q)*l,6+rn.random()*5,8),SN)
+        ext(rect(X+70,Z+418,40,11),8,(214,76,58),W);ext(rect(X+38,Z+404,14,22),8,(240,166,60),W);ext(rect(X+102,Z+402,14,26),8,(240,166,60),W);dm(X+102,Z+398,5.4,9,W);ln([(X+38,Z+398,8),(X+38,Z+398,31)],(206,70,50),1.4,Z+430)
+        for x,z,q_ in((-92,452,5),(-112,440,4.4),(-76,436,4),(-104,466,4)): dm(X+x,Z+z,q_,.4,(226,240,248))
+        for j in range(5): cone(X-34,Z+466,8.6-j*1.5,3+j*4.2,11+j*4.2,(48,134,80),12,Z+466+j*.1)
+        dm(X-34,Z+466,1.4,27,(255,210,60),Z+470);ext(rect(X-34,Z+479,20,.8),6.4,(196,40,40),(196,40,40),y0=2.6)
+        for k in range(50): q=1.45+(rn.random()-.5)*1.5;m=float(RA(q))-5-36*rn.random();ext(rect(X+math.cos(q)*m,Z+math.sin(q)*m,2.6,1,rn.random()*6),1,(118,124,132),(132,138,146),fl=0)
     DF=None
     if FLAT=='x': return dict(X=X,Z=Z,HW=HW,H=H,IT=IT)
     f=S+f'cg/i{n}{int(bool(FLAT))}.png';tile((X0,Z0,X0+WX,Z0+WZ,f));from PIL import Image;b=Image.open(f).convert('RGB');q=min(720,round(2*HW*.5));b.resize((q,q),Image.LANCZOS).save(S+f'g/c/{"j" if FLAT else "i"}{n}.webp','WEBP',quality=80,method=5);return n,q,round(HW,1)
 if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='isl':
-    with Pool(4) as p: print(p.map(one,range(8),chunksize=1))
+    with Pool(4) as p: print(p.map(one,[int(v) for v in sys.argv[2:]] or range(11),chunksize=1))
