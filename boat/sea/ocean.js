@@ -62,6 +62,8 @@ void main(){float az=vUv.x*6.2831853,v=(vUv.y-.5/128.)*128./127.,el=max(v*v*1.57
       vR=r;vec2 w=uCam+r;float am=calm(shore(w)),ld=log2(uG.x*uTN)+m;vec3 D=(textureLod(tD0,(uCM[0]+r)/uLs.x,max(0.,ld-log2(uLs.x))).xyz*1.+textureLod(tD1,(uCM[1]+r)/uLs.y,max(0.,ld-log2(uLs.y))).xyz)*am+textureLod(tD2,(uCM[2]+r)/uLs.z,max(0.,ld-log2(uLs.z))).xyz*mix(.5,1.,am);
       if(uG.x<3.){vec2 k=(r-uWk.xy)/uWk.z+.5;if(k.x>0.&&k.y>0.&&k.x<1.&&k.y<1.)D.y+=texture(tWk,k).r;}
       vH=D.y;vP=vec3(r.x+D.x,uSL+D.y-dot(r,r)/(2.*6371000.),r.y+D.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP+uOff,1.);}`;
+    // the Azure-Western river is really blue: a pale floor under clear water, and a little of it drifts out of both mouths
+    { const a = o.city.J.azur; this.az = a ? `{float az=step(abs(w.x-${((a.x0 + a.x1) / 2).toFixed(1)}),${((a.x1 - a.x0) / 2 + 9).toFixed(1)})*smoothstep(${(a.z0 - 26).toFixed(1)},${(a.z0 + 4).toFixed(1)},w.y)*(1.-smoothstep(${(a.z1 - 4).toFixed(1)},${(a.z1 + 16).toFixed(1)},w.y));up=mix(up,vec3(.03,.235,.45)*(.86+.28*texture(tNz,w/23.).r)*(1.-.9*uDk),.86*az);}` : ''; }
     this.mat = new T.ShaderMaterial({glslVersion:T.GLSL3, side:T.DoubleSide, uniforms:U, vertexShader:vs, fragmentShader:LIT + ENV + VTX.replace('uniform vec4 uG;', '') + /* glsl */`in vec3 vP;in vec2 vR;in float vH;out vec4 o;uniform sampler2D tS0,tS1,tS2,tFo,tRC,tNz;uniform mat4 uVP;uniform vec3 uDeep;uniform float uTm,uRn,uDbg,uCT,uGale;uniform float uDk;uniform vec4 uLa;uniform vec3 uLd;uniform vec4 uBt,uBh;uniform vec3 uHc,uGw;
 float Ph(float x){return .5+.5*tanh(x*.82+x*x*x*.045);}float ph(float x){return .39894*exp(-.5*x*x);}
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -97,7 +99,7 @@ void main(){vec2 w=uCam+vR;float dist=length(vP);vec3 V=-vP/dist;float sd=shore(
   vec3 H=normalize(V+uSun);vec2 zh=-H.xz/H.y-s;vec2 vg=va+vec2(.00035);float pz=exp(-.5*dot(zh*zh,1./vg))/(6.2831853*sqrt(vg.x*vg.y)),h2=H.y*H.y;float Fh=.02+.98*pow(1.-max(dot(V,H),0.),5.);float ar=max(sv*sg*pa,.012);vec3 gl=sun*Fh*pz/(4.*ar*h2*h2);gl=min(gl,vec3(900.))*smoothstep(-.01,.02,uSun.y);
   // light coming back out of the water
   float dp=.35+min(sd*.045,16.)+smoothstep(300.,1500.,sd)*14.;float path=dp*(1.+1./max(sqrt(1.-pow(length(V.xz)*.75,2.)),.6));vec3 T=exp(-vec3(.36,.062,.047)*path);float cst=0.;if(dp<7.&&dist<90.){vec2 b=w+vh*dp*.7;float c1=texture(tFo,b/5.1+uTm*.021).r,c2=texture(tFo,b/4.3-uTm*.017).r;cst=pow(min(c1,c2)*1.9,3.)*exp(-dp*.35)*csh;}
-  vec3 sand=vec3(.36,.31,.225)*(.8+.4*texture(tNz,w/37.).r)*(1.+cst*1.6)*(1.-.93*uDk);vec3 up=mix(uDeep*(1.+.35*(gz.x-.5)),sand,T*.85);up=mix(up,vec3(.02,.115,.13)*(1.-.9*uDk),.35*smoothstep(900.,60.,sd)*(1.-T.g));
+  vec3 sand=vec3(.36,.31,.225)*(.8+.4*texture(tNz,w/37.).r)*(1.+cst*1.6)*(1.-.93*uDk);vec3 up=mix(uDeep*(1.+.35*(gz.x-.5)),sand,T*.85);up=mix(up,vec3(.02,.115,.13)*(1.-.9*uDk),.35*smoothstep(900.,60.,sd)*(1.-T.g));${this.az}
   up=mix(up,vec3(.12,.36,.38),clamp(bub*.75+fm*.10,0.,.85));float fl=max(dot(n,uSun),0.)/max(uSun.y,.12);fl=mix(1.,fl,.75);fl*=mix(1.,.55+.45*nm.y*nm.y+.9*(dot(s,vh)),.8);vec3 Lw=(sun*max(uSun.y,0.)*.9*max(fl,.15)+skyE*.93)*up/PI*.54;
   if(near>.5){vec2 f=uBt.zw,e=vec2(dot(bq,f),dot(bq,vec2(-f.y,f.x)))/uBh.xy;Lw*=mix(.38,1.,smoothstep(.95,1.7,length(e)));
     // light of the hull in the water
