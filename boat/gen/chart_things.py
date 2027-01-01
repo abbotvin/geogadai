@@ -18,12 +18,13 @@ def smooth(P,n=3):
         P=q+[P[-1]]
     return P
 brook=UU([LineString(c).buffer(8.8) for c in J['brook']['c']]);pool=Polygon(smooth([(-96,-78),(-70,-52),(-88,-26),(-128,-24),(-150,-50),(-132,-80),(-96,-78)],2)).buffer(0)
-inner=UU([brook,pool,g['pond'].buffer(-3)]).buffer(2).buffer(-2).difference(Point(40,300).buffer(17));CN=J['canal'];cbox=box(CN['x0'],CN['z0'],2100,CN['z1']);land=g['land'].difference(inner).difference(cbox);g['rs']=g['rs'].difference(box(566,-7,2070,57));g['rw']=g['rw'].difference(box(568,-1,2070,51))
+inner=UU([brook,pool,g['pond'].buffer(-3)]).buffer(2).buffer(-2).difference(Point(40,300).buffer(17));CN=J['canal'];cbox=box(CN['x0'],CN['z0'],2100,CN['z1']);RV=J['river'];rbox=box(RV['x0'],RV['z0']-1,RV['x1'],RV['z1']+1);land=g['land'].difference(inner).difference(cbox).difference(rbox);g['rs']=g['rs'].difference(box(566,-7,2070,57));g['rw']=g['rw'].difference(box(568,-1,2070,51))
 main,isl=g['main'],g['isl'];port=UU([box(1500,585,2100,1200),box(480,1030,1500,1150),box(1600,200,2100,600)]).intersection(main)
 beach=UU([main.difference(main.buffer(-46)).intersection(g['beach_zone']),isl['cay'],isl['les'].difference(isl['les'].buffer(-20))]);west=UU([main.intersection(box(-4000,-3000,440,3000)),isl['les']])
 PCOL={'concrete':(216,214,208),'rwy':(104,110,118),'taxi':(146,152,156),'aroad':(250,250,248),'marks':(250,250,250)}
 LAY=[(land,(234,228,214)),(west,(188,211,154)),(port,(212,211,207)),(beach,(245,228,180)),(g['plaza'],(226,219,204)),(g['park'],(146,190,116)),(isl['les'].buffer(-20),(120,170,104)),(isl['mayak'],(172,164,150)),(g['lmp'],(232,223,200)),(g['paths'],(240,229,202)),(g['rw'].buffer(1.2),(214,208,196)),(g['rs'],(255,254,250)),(isl['air'],(190,208,158))]+[(q,PCOL.get(n,(230,200,90))) for n,q in g['air']]
 LAY+=[(box(CN['x0']-9,CN['z0']-6,2058,CN['z0']),(236,228,212)),(box(CN['x0']-9,CN['z1'],2058,CN['z1']+6),(236,228,212)),(box(CN['x0']-9,1,CN['x0'],49),(236,228,212)),(box(*CN['sq']),(240,226,196))]+[(box(x-(8.5 if x==1100 else 5.2),a,x+(8.5 if x==1100 else 5.2),b),(255,254,250)) for x in(740,920,1100,1280,1460,1640,1820,1990) for a,b in((-8,1),(49,58))]
+LAY+=[(box(RV['x0']-7,49,RV['x0'],571),(236,228,212)),(box(RV['x1'],49,RV['x1']+7,571),(236,228,212))]+[(box(RV['x0']-8,z-5.2,RV['x1']+15.5,z+5.2),(255,254,250)) for z,_ in RV['br']]+[(box(RV['x0']-1,z-2.6,RV['x1']+1,z+2.6),(214,178,128)) for z in RV['fb']]
 LAY=[(q.intersection(land) if n<9 else q,c) for n,(q,c) in enumerate(LAY)]
 rnd=random.Random(5)
 rect=lambda x,z,w,d,a=0:[(x+u*math.cos(a)-v*math.sin(a),z+u*math.sin(a)+v*math.cos(a)) for u,v in((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))]
@@ -50,7 +51,7 @@ for x_,z_,w_,d_,h_ in((466,905,30,92,61),(594,-1090,84,24,52),(822,-1090,90,24,7
 SC=[(236,228,212),(218,194,164),(210,218,220),(230,210,180),(200,124,96)];AW=[(214,70,60),(40,120,160),(236,176,60),(70,140,90),(200,90,150),(60,70,90)]
 SH=[];x_=516.0
 while x_<1450:
-    if abs(x_-1100)>=17: SH.append((x_,585.0,15+(len(SH)*7%3)*1.1))
+    if not 1052<x_<1117: SH.append((x_,585.0,15+(len(SH)*7%3)*1.1))
     x_+=19.5
 SH+=[(x_,-1088.0,17) for x_ in(470,492,514,672,694,716,738,905,927,949,1060,1082)]
 for i,(x_,z_,w_) in enumerate(SH): ext(rect(x_,z_,w_,13),9 if i%5==2 else 5.4,SC[i%5],(196,192,184),fl=0);e=8.2 if z_>0 else -8.2;ext(rect(x_,z_+e,w_-1,3.4),3.3,AW[i%6],AW[i%6],y0=2.9,fl=0,key=z_+9)
