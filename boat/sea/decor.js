@@ -2,7 +2,8 @@
 import * as T from '../three.module.min.js';
 import {crowd, man, Signs} from './life.js';
 import {xmas} from './xmas.js';
-const SL = -1.3, TAU = Math.PI * 2, GL = Array(8).fill(120), U0 = Array(8).fill(.33), W = [240, 243, 246], mix = (a, b, t) => a + (b - a) * t;
+const SL = -1.3, TAU = Math.PI * 2, U0 = Array(8).fill(.33), W = [240, 243, 246], mix = (a, b, t) => a + (b - a) * t;
+export const GL = Array(8).fill(120);
 export const TREE = [1101, 603], CAKE = [905, 815], STAGE = [960, 600];
 const rnd = s => () => (s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0, ((s ^ s >>> 14) >>> 0) / 4294967296);
 let X = null; // transform of the thing being built: [x, y, z, yaw]
