@@ -1,7 +1,7 @@
 // Walking on the islands: the real shapes near the walker are read back from the graphics memory, so walls stop, piers carry and slopes lift.
 import {ISL, half} from './life.js';
 import {PALMS} from './green.js';
-const SL = -1.3, WIN = 64, C = 4, R = .32, STEP = .55, HEAD = 1.5, UP = 1.66, DEEP = .75, WALK = 4.2, FAST = 8.4, RUN = 1.55;
+const SL = -1.3, WIN = 64, C = 4, R = .42, STEP = .55, HEAD = 1.5, UP = 1.66, DEEP = .75, WALK = 4.2, FAST = 8.4, RUN = 1.55;
 // the islands of the town map that are not the town itself: name, middle, half sides
 export const NEAR = [['Аэропорт', 2016, -2272, 1400, 312], ['Остров обсерватории', -3264, 1568, 320, 320], ['Песчаный остров', 2936, 2140, 300, 240], ['Маяк Чаячий', -1164, -2572, 190, 190], ['Статуя Воды', 1250, 1335, 50, 50], ['Мост Аэропорта', 1280, -1570, 13, 430]];
 export class Foot { constructor(town, O) { this.t = town; this.O = O; this.on = false; this.x = this.y = this.z = this.vx = this.vz = this.vy = this.ph = this.amp = this.w = this.dip = 0; this.cx = this.cz = 1e9; this.kept = new Map(); }

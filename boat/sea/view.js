@@ -3,7 +3,7 @@ import * as T from '../three.module.min.js';
 import {Renderer} from '../js/render.js';
 import {Pass} from '../js/atmo.js';
 export class View extends Renderer {
-  frame(s, dt) { const r = this.r, c = this.cam, A = this.atmo, O = this.ocean, G = this.ground, P = this.plane; c.quaternion.copy(s.quat); c.fov = s.fov; c.near = Math.max(.25, Math.min(3, (s.camW.y + 1.3) * .22)); c.far = 400000; c.updateProjectionMatrix(); c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); this.iv.copy(c.matrixWorld).multiply(c.projectionMatrixInverse);
+  frame(s, dt) { const r = this.r, c = this.cam, A = this.atmo, O = this.ocean, G = this.ground, P = this.plane; c.quaternion.copy(s.quat); c.fov = s.fov; /* on foot a wall may be half a metre away, on a hill as well */ c.near = s.foot ? .2 : Math.max(.25, Math.min(3, (s.camW.y + 1.3) * .22)); c.far = 400000; c.updateProjectionMatrix(); c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); this.iv.copy(c.matrixWorld).multiply(c.projectionMatrixInverse);
     A.u.uCamH.value = Math.max(.002, s.camW.y / 1000); { const q = this.clouds.u.uC.value, k = Math.min(1, Math.max(0, (q.z - .8) / .2)) * .85; if (Math.abs(k - A.u.uOv.value) > .02) { A.u.uOv.value = k; A.n = -1; } } A.update(this.iv);
     const rel = new T.Vector3().subVectors(s.pos, s.camW); G.update(c, s.camW, dt, 2 * Math.tan(c.fov * Math.PI / 360) / this.H, Math.max(2, s.camW.y));
     const vis = this.clouds.probe[4] === undefined || this.clouds.frame < 8 ? 1 : this.clouds.probe[4]; P.h = .01; P.update(rel, s.pq, vis, s.time, this.night || 0);

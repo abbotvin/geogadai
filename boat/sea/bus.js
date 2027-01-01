@@ -17,7 +17,7 @@ export const LINES = [
   {n:'10', t:'Тропический', d:'Белый песок Пальмового атолла', s:['port', 'sand', 'atoll', 'air']},
   {n:'11', t:'Лесной', d:'Зелёные острова: лес, дюны и гора', s:['port', 'wood', 'dunes', 'hill']},
   {n:'12', t:'Кругосветный', d:'Самый длинный: почти все дальние острова подряд', s:['port', 'hill', 'casino', 'space', 'atoll', 'ice', 'rocks', 'light', 'dacha', 'volcano']},
-  {n:'13', t:'Экспедиция', d:'К Супер Дальнему: пятьдесят километров открытого океана', s:['port', 'super']},
+  {n:'13', t:'Экспедиция', d:'К лагерю учёных на Супер Дальнем: пятьдесят километров открытого океана', s:['port', 'super']},
   {n:'14', t:'Сквозной', d:'Через весь Центральный канал к таунхаусам', s:['port', 'canal', 'town']},
   {n:'15', t:'Песочный', d:'Короткий: с Песчаной косы на Песчаную линию', s:['port', 'sand', 'dunes']},
   {n:'16', t:'Звёздный', d:'Из аэропорта прямо на Космодром', s:['port', 'air', 'space']},
@@ -29,7 +29,9 @@ export const LINES = [
   {n:'22', t:'Огородный', d:'С рассадой: пляж, лес и СНТ «Дача»', s:['port', 'south', 'wood', 'dacha']},
   {n:'23', t:'Западный океан', d:'Маяк, дача и вулкан по большому кругу', s:['port', 'light', 'dacha', 'volcano']},
   {n:'24', t:'Восточный океан', d:'Гора, казино, ракеты и пальмы', s:['port', 'hill', 'casino', 'space', 'atoll']},
-  {n:'25', t:'Вся карта', d:'Для самых терпеливых: восемнадцать остановок, от порта до Супер Дальнего и обратно', s:['port', 'sand', 'south', 'wood', 'town', 'north', 'air', 'ice', 'rocks', 'light', 'super', 'dacha', 'volcano', 'dunes', 'hill', 'casino', 'space', 'atoll']}];
+  {n:'25', t:'Вся карта', d:'Для самых терпеливых: девятнадцать остановок, от порта до Супер Дальнего и обратно', s:['port', 'sand', 'south', 'wood', 'town', 'north', 'air', 'ice', 'rocks', 'light', 'super', 'wise', 'dacha', 'volcano', 'dunes', 'hill', 'casino', 'space', 'atoll']},
+  {n:'26', t:'Легенда', d:'По следам смотрителя: остров аборигенов и Супер Дальний', s:['port', 'wise', 'super']},
+  {n:'27', t:'Два берега', d:'Между островом аборигенов и лагерем экспедиции, с заходом на маяк', s:['port', 'light', 'wise', 'super', 'wise']}];
 // three shelves of the list: round the town, the islands, the far ocean
 const NEAR = ['port', 'south', 'north', 'town', 'air', 'wood', 'sand', 'canal'];
 export const shelves = [['Рядом с городом', l => l.s.every(k => NEAR.includes(k))], ['По островам', l => !l.s.every(k => NEAR.includes(k)) && l.s.length < 5 && !l.s.includes('super')], ['Дальние и самые длинные', l => l.s.length > 4 && !l.s.every(k => NEAR.includes(k)) || l.s.includes('super')]];
