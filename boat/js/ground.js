@@ -2,7 +2,7 @@
 // World frame: x = metres east of 13.5E, z = metres south of 52.27N, y = metres above sea level.
 import {get,json} from './net.js';
 import * as T from '../three.module.min.js';
-import {by,reuse,giveBack,dropFree} from './mem.js';
+import {MEM,by,reuse,giveBack,dropFree} from './mem.js';
 import {ATMO} from './atmo.js';
 import {GLOW} from './glow.js';
 export const K = 6371000*Math.PI/180, KX = K*Math.cos(52.27*Math.PI/180);
@@ -21,7 +21,7 @@ let wk=null; const waits=new Map();
 async function local(k) { const w=waits.get(k); waits.delete(k); if (!w) return; try { w[0](await (await import('./tiles-worker.js')).decode(k)); } catch(e) { w[1](e); } }
 function noWorker() { wk='off'; for (const k of [...waits.keys()]) local(k); }
 export function tileImage(k) { if (!wk) try { wk=new Worker(new URL('./tiles-worker.js',import.meta.url),{type:'module'}); wk.onerror=noWorker; wk.onmessage=({data:[k,im]})=>{ const w=waits.get(k); waits.delete(k); if (w) im?w[0](im):w[1](new Error(k)); }; } catch(e) { wk='off'; }
-  return new Promise((ok,no)=>{ waits.set(k,[ok,no]); if (wk==='off') local(k); else wk.postMessage(k); }); }
+  return new Promise((ok,no)=>{ waits.set(k,[ok,no]); if (wk==='off') local(k); else wk.postMessage([k,MEM.lite&&MEM.lv?704:0]); }); }
 export const LIT = ATMO+/* glsl */`
 uniform sampler2D tCS,tPS; uniform vec4 uShO,uBm; uniform float uSnow; uniform mat4 uPSM; uniform float uPSon;
 float unpk(vec4 v){return dot(v,vec4(255./256./16777216.,255./256./65536.,255./65536.,255./256.));}
@@ -133,7 +133,7 @@ export function noiseTex() { if (nTex) return nTex;
       const t=new T.DataTexture(d,n,n,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;nTex=t; }
   return nTex; }
 export const TREE=`void tree(float w,out float s,out float h,out float sp){sp=floor(w/1000.);h=mod(floor(w),1000.)*.1;s=fract(w)*8./(sp>2.5?.5:sp>1.5?.376:sp>.5?.238:.353);}`;
-export function numbers(L) { const c=document.createElement('canvas');c.width=256;c.height=3072;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,256,3072);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';L.forEach((s,i)=>{g.save();g.translate(128,i*256+128);g.scale(1,-1);g.font='bold 215px Arial';g.scale(.92,1.12);g.fillText(s,0,8);g.restore();});const t=new T.CanvasTexture(c);t.flipY=false;t.anisotropy=8;return t; }
+export function numbers(L) { const c=document.createElement('canvas');c.width=256;c.height=L.length?3072:1;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,256,3072);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';L.forEach((s,i)=>{g.save();g.translate(128,i*256+128);g.scale(1,-1);g.font='bold 215px Arial';g.scale(.92,1.12);g.fillText(s,0,8);g.restore();});const t=new T.CanvasTexture(c);t.flipY=false;t.anisotropy=8;return t; }
 export class Ground {
   constructor(r, atmo, clouds, base) { this.r=r; this.base=base; this.scene=new T.Scene(); this.sky=atmo; this.tex=new Map(); this.q=[]; this.loading=0; this.maxTex=56; this.lodK=1; this.pool=[]; this.fade=new Map(); this.frame=0; this.chunks=new Map(); this.cells=new Map();
     this.U = {...atmo.u, tCS:{value:clouds.sh.texture}, uShO:clouds.uShO, tPS:{value:(()=>{const t=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);t.needsUpdate=true;return t;})()}, uPSM:{value:new T.Matrix4()}, uPSon:{value:0}, uTime:{value:0}, uCamY:{value:0}, uNight:{value:0}, uBm:{value:new T.Vector4()}, uLL:{value:new T.Vector4()}, uLD:{value:new T.Vector3(0,0,-1)}, uBc:{value:new T.Vector4()}, uBd:{value:new T.Vector4()}, uSnow:{value:0}, uWet:{value:0}, uRf:{value:new T.Vector3()}, tRf:{value:null} };this.U.tRf.value=this.U.tPS.value;
@@ -197,7 +197,7 @@ export class Ground {
     return k>0?F*(1-k)+s(this.hc,a,b)*k:F; }
   tile(k) { let e=this.tex.get(k); if(e){e.f=this.frame;return e.t?e:null;} e={f:this.frame,t:null};this.tex.set(k,e);this.q.push(k);return null; }
   pump() { if(this.q.length>1)this.q.sort((a,b)=>(this.pr?.get(a)||1e9)-(this.pr?.get(b)||1e9));
-    while(this.loading<5&&this.q.length){const k=this.q.shift(),e=this.tex.get(k);if(!e)continue;if(this.frame-e.f>90){this.tex.delete(k);continue;}this.loading++;
+    while(this.loading<(this.lite?2:5)&&this.q.length&&!(this.lite&&this.up?.length>1)){const k=this.q.shift(),e=this.tex.get(k);if(!e)continue;if(this.frame-e.f>90){this.tex.delete(k);continue;}this.loading++;
       tileImage(k).then(i=>{this.up=this.up||[];this.up.push([k,i]);}).catch(()=>{e.f=1e12;e.bad=1;}).finally(()=>this.loading--);}
     if(this.up?.length){const[k,i]=this.up.shift(),e=this.tex.get(k);if(e){e.t=reuse(i)||this.mk(i);this.r.initTexture(e.t);if(i.data){e.t.image={width:i.width,height:i.height,data:null};i.data=null;}i.close?.();e.f=this.frame;}}
     if(this.tex.size>this.maxTex){const use=new Set();for(const m of this.pool)if(m.visible&&m.q){if(m.q.A){use.add(m.q.A[1]);use.add(m.q.B[1]);}else use.add(m.q.t);}const l=[...this.tex].filter(([,e])=>e.t&&this.frame-e.f>30&&!use.has(e.t)).sort((a,b)=>a[1].f-b[1].f);for(const[k,e]of l.slice(0,this.tex.size-this.maxTex)){for(const[n,f]of this.fade)if(f.A[1]===e.t||f.B[1]===e.t)this.fade.delete(n);giveBack(e.t);e.t=null;this.tex.delete(k);}} }
