@@ -209,7 +209,7 @@ if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='cut':
 
 def one(n):
     global DF,GY,RELIEF,FD,land,LAY,IT,X0,Z0,WX,WZ,beach,inner,TC
-    name,X,Z,R,kind,col=[('v',-3200,11200,640,'volcano',(148,142,112)),('c',11600,3400,380,'casino',(160,200,126)),('a',9300,-8200,460,'atoll',(168,208,132)),('r',-400,-11200,300,'rocks',(170,176,150)),('l',-11300,-4300,260,'light',(164,200,128)),('f',-9800,6600,420,'village',(160,196,124)),('h',5600,11900,600,'hill',(138,186,108)),('s',13400,-2600,520,'space',(176,190,150)),('q',11200,9400,430,'farm',(150,198,112)),('o',-8800,11400,420,'old',(158,180,118)),('i',3600,-13400,470,'ice',(240,247,252)),('p',1930,-3150,1180,'strip',(168,204,130)),('d',1200,8300,1500,'dunes',(240,212,152)),('t',-8600,-10400,540,'taiga',(104,146,96)),('u',-27000,-9500,380,'dark',(112,122,108))][n];LONG=kind in('strip','dunes')
+    name,X,Z,R,kind,col=[('v',-3200,11200,640,'volcano',(148,142,112)),('c',11600,3400,380,'casino',(160,200,126)),('a',9300,-8200,460,'atoll',(168,208,132)),('r',-400,-11200,300,'rocks',(170,176,150)),('l',-11300,-4300,260,'light',(164,200,128)),('f',-9800,6600,420,'village',(160,196,124)),('h',5600,11900,600,'hill',(138,186,108)),('s',13400,-2600,520,'space',(176,190,150)),('q',11200,9400,430,'farm',(150,198,112)),('o',-8800,11400,420,'old',(158,180,118)),('i',3600,-13400,470,'ice',(240,247,252)),('p',1930,-3150,1180,'strip',(168,204,130)),('d',1200,8300,1500,'dunes',(240,212,152)),('t',-8600,-10400,540,'taiga',(104,146,96)),('u',-27000,-9500,380,'dark',(112,122,108)),('y',-16400,1800,350,'dacha',(164,180,104))][n];LONG=kind in('strip','dunes')
     RA=lambda a:R*(1+.13*np.sin(2*a+n*1.7)+.07*np.sin(3*a+n*2.9));ss=lambda a,b,x:(lambda v:v*v*(3-2*v))(np.clip((x-a)/(b-a),0,1));SL=-1.3
     MID=lambda x:70*np.sin(x*.0021+.6);WID=lambda x:(150+26*np.sin(x*.0057+1)+14*np.sin(x*.013))*(1-.55*(x/1500)**4)
     def inn_(x,z):
@@ -219,7 +219,7 @@ def one(n):
     def dune(x,z):
         p=(x*.94+z*.34)/104+.16*np.sin(z*.023+x*.005)+.1*np.sin(z*.051+1.3+x*.011);k=np.floor(p);t=p-k;q=t/.75;h=np.sin(k*127.1+3.7)*43758.5453;h=h-np.floor(h);return np.where(t<.75,.55*q*q*(3-2*q)+.45*q,((1-np.minimum(t,1))/.25)**1.12)*(.52+.48*h)*(.72+.28*np.sin(z*.031+k*2.1))
     def H(x,z):
-        l=np.hypot(x,z);e=inn_(x,z);pen=kind in('farm','old');c_=np.maximum(np.where((z>0)|(kind=='farm'),25-np.abs(x),-99),60-l) if pen else 0;e=np.minimum(e,(12-c_)*np.where(c_<12,1.7,1)) if pen else e;nn=np.sin(x*.021+n)*np.cos(z*.026-n)*.6+np.sin(x*.053+z*.041)*.4;y=np.where(e<0,-3,SL+2.1*ss(0,26,e));u=np.clip(e/R,0,1)
+        l=np.hypot(x,z);e=inn_(x,z);pen=kind in('farm','old','dacha');c_=np.maximum(np.where((z>0)|(kind=='farm'),25-np.abs(x),-99),(95 if kind=='dacha' else 60)-l) if pen else 0;e=np.minimum(e,(12-c_)*np.where(c_<12,1.7,1)) if pen else e;nn=np.sin(x*.021+n)*np.cos(z*.026-n)*.6+np.sin(x*.053+z*.041)*.4;y=np.where(e<0,-3,SL+2.1*ss(0,26,e));u=np.clip(e/R,0,1)
         if kind=='volcano': c=1-np.clip(l/(R*.92),0,1);y=y+250*c**1.9*(1+.12*nn)+3*ss(20,80,e);y=np.where(l<70,np.minimum(y,172+l*.55),y)
         elif kind=='hill': y=y+(130*ss(.05,.95,u)**1.3*(1+.25*nn)+3)*ss(15,60,e)
         elif kind=='rocks': y=y+3*ss(10,60,e)*(1+nn)
@@ -238,7 +238,7 @@ def one(n):
     if kind=='dunes': P=lambda q:Polygon([(X+u,Z+MID(u)-max(4,WID(u)-q)) for u in np.arange(-1500,1501,20.)]+[(X+u,Z+MID(u)+max(4,WID(u)-q)) for u in np.arange(1500,-1501,-20.)]).union(UU([Point(X+u,Z+MID(u)).buffer(max(4,WID(u)-q),32) for u in(-1500.,1500.)]))
     land=P(0);green=P(30)
     if kind=='atoll': g_=Point(X,Z).buffer(R*.6,64);land=land.difference(g_);green=green.difference(g_.buffer(20));inner=g_
-    elif kind in('farm','old'): g_=Point(X,Z).buffer(51,64).union(box(X-16,Z-(900 if kind=='farm' else 0),X+16,Z+900));land=land.difference(g_);green=green.difference(g_.buffer(17));inner=g_.intersection(P(-4))
+    elif kind in('farm','old','dacha'): g_=Point(X,Z).buffer(86 if kind=='dacha' else 51,64).union(box(X-16,Z-(900 if kind=='farm' else 0),X+16,Z+900));land=land.difference(g_);green=P(12).difference(g_.buffer(6)) if kind=='dacha' else green.difference(g_.buffer(17));inner=g_.intersection(P(-4))
     else: inner=Point(X+9e4,Z).buffer(1)
     beach=land;rn=random.Random(77+n);HW={'strip':1290,'dunes':1700}.get(kind,R*1.55+80);X0,Z0,WX,WZ=X-HW,Z-HW,2*HW,2*HW;FD=R*.36+40;LAY=[(land,(234,228,214)),(green,col)]+[(land,(0,0,0))]*0;IT=[];J['ln']=[]
     LAY=[(land,(214,234,244) if kind=='ice' else (120,118,120) if kind=='dark' else (206,198,178) if kind=='taiga' else (240,224,178)),(green,col)]
@@ -344,6 +344,33 @@ def one(n):
         for k in range(4): ext(rect(X-104-k%2*40,Z+10-(k>>1)*38,34,28),1.2,(178,176,162),(170,160,138))
         cyl(X-80,Z+66,1,20,(150,90,60),(150,90,60));cyl(X-80,Z+66,7,29,(170,120,90),(150,90,60),y0=20);ext(rect(X+100,Z-52,28,18),6,(140,124,104),(150,96,66),ridge=[(X+86,Z-52),(X+114,Z-52)],rh=5)
         fr=lambda f:(lambda x,z:f(x,z) if abs(x-X)>34 and math.hypot(x-X,z-Z)>92 and not(abs(z-Z)<80 and abs(x-X)<150) and not(Z-130<z<Z and abs(x-X)<60) else None);some(80,.42,.93,fr(pm));some(330,.34,.92,fr(tr))
+    if kind=='dacha':
+        D=json.load(open(S+'cg/dacha.json'));RC=[(150,152,148),(140,143,140),(150,98,74),(160,160,152),(112,126,110),(146,148,142),(132,92,78)];WC=[(140,118,90),(156,128,92),(122,108,94),(120,134,106),(112,132,142),(164,142,98),(134,98,80)];T_=[]
+        for k_,w_,P_ in D['roads']:
+            l=LineString([(X+a,Z+b) for a,b in P_]).buffer(w_+1.2);add(-4e5,'flat',X-400,X+400,Z-400,Z+400,list(l.exterior.coords),(158,134,102));[add(-4e5+1,'flat',X-400,X+400,Z-400,Z+400,list(i.coords),(164,180,104)) for i in l.interiors]
+        for k,x,z,fx,fz,dry,sh,tip in D['homes']:
+            l=math.hypot(fx,fz);fx/=l;fz/=l;q_=lambda u,v:(X+x+u*fz+v*fx,Z+z-u*fx+v*fz);an=math.atan2(fz,fx);rr=random.Random(k*7)
+            g1=[q_(u,v) for u,v in((-12,-26),(12,-26),(12,20),(-12,20))];add(-3.9e5,'flat',X-400,X+400,Z-400,Z+400,g1,[(150,170,92),(172,178,106),(158,166,98)][k%3])
+            for a_,b_ in((g1[0],g1[1]),(g1[1],g1[2])): ln([(*a_,.6),(*b_,.6)],[(150,140,122),(132,118,100),(140,142,138)][k%3],1,(a_[1]+b_[1])/2-3)
+            b0=q_(-6,-20);add(-3.8e5,'flat',X-400,X+400,Z-400,Z+400,rect(*b0,7,8,an),(132,104,76))
+            e0=(q_(0,-4.4),q_(0,4.4));ext(rect(X+x,Z+z,8.6,6.2,an),3.4,WC[k%7],RC[(k*3)%7],ridge=list(e0),rh=3)
+            if k%3!=2: p_=q_(-8.3,12.6);ext(rect(*p_,3.4,4.6,an),2.4,(150,124,90),RC[(k+2)%7],fl=0)
+            if k%4!=2: p_=q_(9.7,-7.4);ext(rect(*p_,3,2.4,an),2.2,(140,130,114),(146,148,142),fl=0)
+            if not dry and k%11!=7: p_=[q_(u,v) for u,v in((.4,sh-13),(2.8,sh-13),(2.8,sh+tip),(.4,sh+tip))];add(-3.7e5,'plank',X-400,X+400,Z-400,Z+400,p_)
+            T_+=[q_(0,0),q_(0,-15),q_(0,12)]
+        for x,z,a,l in D['jet']: m=(X+x+math.cos(a)*l/2,Z+z+math.sin(a)*l/2);add(-3.6e5,'plank',X-400,X+400,Z-400,Z+400,rect(*m,l,4,a))
+        for x,z,c in((24,-186,(190,188,174)),(-26,-186,(140,118,90))): ext(rect(X+x,Z+z,8,12),3.6,c,(150,152,148) if x>0 else (150,98,74),ridge=[(X+x,Z+z-6),(X+x,Z+z+6)],rh=2.4)
+        cyl(X-60,Z-214,1.6,14,(188,194,196),(188,194,196));cyl(X-60,Z-214,3,20,(196,200,202),(150,98,74),y0=14)
+        fl_(-247,-217,-44,4,(140,176,92));fl_(203,233,26,70,(136,106,78))
+        for u,v in((-206,108),(-190,126),(-182,104),(-210,130)): cone(X+u,Z+v,2.8,0,3.6,(222,190,104),8)
+        for u,v in D['fr']: add(Z+v,'tree',X+u-60,X+u+14,Z+v-60,Z+v+14,X+u,Z+v,6+rn.random()*2,rn.randrange(4))
+        RD=[LineString([(X+a,Z+b) for a,b in P_]) for _,_,P_ in D['roads']]
+        def tb(x,z):
+            u,v=x-X,z-Z
+            if GY(x,z)<1.2 or any(math.hypot(x-a,z-b)<15 for a,b in T_) or any(q.distance(Point(x,z))<5 for q in RD) or abs(u+232)<22 and abs(v+20)<30 or abs(u-218)<22 and abs(v-48)<30 or abs(u)<36 and -210<v<-160: return
+            if rn.random()<.2: cone(x,z,2.6,1,15+rn.random()*5,(52,106,66),7)
+            else: tr(x,z)
+        some(620,.3,.96,tb)
     if kind=='ice':
         IC=(196,226,240);SN=(250,253,255)
         for k in range(64):
@@ -365,4 +392,4 @@ def one(n):
         t=(np.arange(q)+.5)/q*2*HW-HW;xx,zz=np.meshgrid(t,t);A_=(ss(-95,-20,inn_(xx,zz))*255).astype(np.uint8);b.putalpha(Image.fromarray(A_))
     b.save(S+f'g/c/{"j" if FLAT else "i"}{n}.webp','WEBP',quality=80,method=5);return n,q,round(HW,1)
 if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='isl':
-    with Pool(1 if len(sys.argv)==3 else 3) as p: print(p.map(one,[int(v) for v in sys.argv[2:]] or range(15),chunksize=1))
+    with Pool(1 if len(sys.argv)==3 else 3) as p: print(p.map(one,[int(v) for v in sys.argv[2:]] or range(16),chunksize=1))

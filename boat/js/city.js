@@ -86,7 +86,7 @@ const VERY=/* glsl */`int L=vM.x,K=vM.y;vec3 n=normalize(vN+vec3(0.,1e-5,0.)),V=
       if(uNight>0.){float lt=.1;if(uNt>.5){vec2 cv=vU*vec2(cw||L==6?4.:L==21?1.:2.,2.),kq=exp2(ceil(log2(max(fwidth(cv)*.8,1.))));float b=.10+.3*fract(vR*23.7)*fract(vR*41.3)+(cw?.04:.03),hq=hh(floor(cv/kq)+vR*57.),kk=1./sqrt(kq.x*kq.y);float fz=fract(hq*77.),rw=hh(vec2(floor(cv.y/kq.y)*7.3,vR*131.)),bay=hh(vec2(floor(cv.x/kq.x/5.),floor(cv.y/kq.y))+vR*19.);lt=mix(b*.5,step(1.-b*mix(.7,1.,kk),hq)*(.09+fz*fz*1.1)+(cw?step(.90,rw)*(.09+.20*step(.35,bay))*(.7+.6*fz)+step(.93,bay)*.28*(.6+.8*fz):0.),kk);}gl+=mix(vec3(1.,.62,.28),mix(vec3(1.,.66,.34),vec3(.95,.95,.9),.28*uNt),uNt)*lt*uNight*mix(.5,.85,uNt);}
       if(cw)gl*=.94*mix(.62,1.08,smoothstep(-2.,34.,vY));c=mix(c,gl,glass);}}
   c+=a*(1.-met)/PI*sun*max(uSun.y,0.)*.05*exp(-max(vY,0.)/26.)*(1.-abs(g.y));
-  if(uNt>.5){c+=a*(1.-met)*vec3(1.,.68,.38)*.2*exp(-max(vY,0.)/7.)*(1.-.6*abs(g.y))*(1.-glass);if(K==1||K==2||K==7||(L==14&&vC.r>vC.g*3.))c+=(vC*.5+.12)*vec3(1.,.66,.3)*.5;}
+  if(uNt>.5){c+=a*(1.-met)*vec3(1.,.68,.38)*.2*exp(-max(vY,0.)/7.)*(1.-.6*abs(g.y))*(1.-glass);if(K==1||K==2||K==7||(L==14&&vU.x>-15.&&vC.r>vC.g*3.))c+=(vC*.5+.12)*vec3(1.,.66,.3)*.5;}
   if(K==6)c+=vec3(.55,.012,.01)*(.35+uNight*2.2);if(K==3){float id=floor(hh(vec2(floor(uTime/7.+vR*9.),vR*91.))*16.);c=textureLod(tAd,(vec2(mod(id,4.),floor(id/4.))+.02+.96*vec2(fract(vU.x),1.-fract(vU.y)))/4.,2.).rgb*(1.1+max(uSun.y,0.)*1.7);}
   o=vec4(c.r+c.g+c.b<4e3&&c.r+c.g+c.b>=0.?c:vec3(.04,.05,.06),1.);}`;
 export class City extends Ground {
@@ -301,7 +301,7 @@ out vec3 vP,vN,vC;out vec2 vU,vQ;out float vY;flat out ivec2 vM;flat out float v
         else{float al=.5,D=al*al/(PI*pow(nh*nh*(al*al-1.)+1.,2.));c+=(1.-glass)*(.04+.5*f5)*D*.12*nl*sun*sh;}
         // light bounced up from the sunny street
         c+=a*(1.-met)/PI*sun*max(uSun.y,0.)*.05*exp(-max(vY,0.)/26.)*(1.-abs(g.y));
-        if(uNt>.5){c+=a*(1.-met)*vec3(1.,.68,.38)*.2*exp(-max(vY,0.)/7.)*(1.-.6*abs(g.y))*(1.-glass);if(K==1||K==2||K==7||(L==14&&vC.r>vC.g*3.))c+=(vC*.5+.12)*vec3(1.,.66,.3)*.5;}
+        if(uNt>.5){c+=a*(1.-met)*vec3(1.,.68,.38)*.2*exp(-max(vY,0.)/7.)*(1.-.6*abs(g.y))*(1.-glass);if(K==1||K==2||K==7||(L==14&&vU.x>-15.&&vC.r>vC.g*3.))c+=(vC*.5+.12)*vec3(1.,.66,.3)*.5;}
         c+=em+fire;o=vec4(c.r+c.g+c.b<4e3&&c.r+c.g+c.b>=0.?c:vec3(.04,.05,.06),1.);}`});
     // near houses with rooms and relief, the part with holes, and a light version for houses too far away to show any of that
     const L=this.lite,Q=(room,rl,rs,t,hole,gap)=>`#define ROOM ${room}\n#define RLF ${rl}\n#define RLS ${rs}\n#define TAPS ${t}\n#define HOLE ${hole}\n#define GAP ${gap}\n`,F=once(this.cM.fragmentShader),dark='o=vec4(.004,.004,.005,1.);return',mk=f=>new T.ShaderMaterial({glslVersion:T.GLSL3,side:T.DoubleSide,uniforms:S,vertexShader:this.cM.vertexShader,fragmentShader:f});
