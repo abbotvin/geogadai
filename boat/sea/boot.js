@@ -5,7 +5,7 @@ const $ = i => document.getElementById(i), LS = (k, v) => { try { if (v === unde
 export const BOOT = {lv:0, ready:false, lost:false};
 const read = () => Math.min(3, Math.max(+LS('wt_g2') || 0, +(/wtgm(\d)/.exec(window.name || '')?.[1] || 0))), write = n => { LS('wt_g2', n); try { window.name = 'wtgm' + n; } catch (e) {} };
 // the mark of this build: a page changed for a newer one was not killed
-const BUILD = '5edc993f66';
+const BUILD = '45c8af0689';
 export function start(lite) { BOOT.lv = read(); BOOT.lite = lite;
   // a page that ended without saying goodbye was killed for its memory: next time lighter
   if (lite) { const [t, bd, wh] = (LS('wt_ld') || '0').split('|'); if (LS('wt_bd') !== BUILD) { LS('wt_bd', BUILD); LS('wt_kn', null); BOOT.lv = Math.min(BOOT.lv, 1); write(BOOT.lv); } if (+t && bd === BUILD && Date.now() - t < 9e5) { BOOT.killed = true; BOOT.at = wh || ''; LS('wt_kn', (+LS('wt_kn') || 0) + 1); LS('wt_kw', wh || ''); if (BOOT.lv < 3) write(++BOOT.lv); } BOOT.kills = +LS('wt_kn') || 0; BOOT.last = LS('wt_kw') || '';

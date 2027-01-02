@@ -7,6 +7,7 @@ import {bushes} from './bush.js';
 import {glow} from './more.js';
 import {canal} from './canal.js';
 import {shelter, stopSign, at4} from './bus.js';
+import {cabs} from './cabs.js';
 import {river} from './port.js';
 import {ICE, beasts, farm, museum, north} from './wild.js';
 import {GLS, birch, edgeOf, line, mine, outer, pine, rise, soilOf, spruce, stir, strip} from './outer.js';
@@ -141,6 +142,7 @@ export function life(town, at, solid, board) { for (const [x, z, a, k] of town.J
   for (const x of [574.5, 749.5, 905.5, 1217.5, 1373.5]) at(x, 587, 'l', (b, u, v) => { b.box(u, v, 1, 0, 15, .7, 8.6, 7.7, [44, 48, 54], 14, [44, 48, 54], 14); for (const e of [-6, -2, 2, 6]) b.beam([u + e, 5.4, v], [u + e, 9, v], .3, .3, [78, 84, 90]); AD.add(x, 12.45, 587.5, 0, 1, 14.4, ...AD.next()); });
   for (const q of J.start || []) { const [x, z] = q.b; at(x, z, 'l', (b, u, v) => { for (const s of [-1, 1]) b.beam([u + q.nz * s * 3, 0, v + q.nx * s * 3], [u + q.nz * s * 3, 4.6, v + q.nx * s * 3], .2, .2, W); }); S.add(q.n.toUpperCase(), x + q.nx * .15, 4, z + q.nz * .15, q.nx, q.nz, 8, '#143a5c', '#fff', 1); S.add(q.n.toUpperCase(), x - q.nx * .15, 4, z - q.nz * .15, -q.nx, -q.nz, 8, '#143a5c', '#fff', 1); LP.push([x, 5, z]); }
   for (const q of [{k:'port', x:1112, z:703.5, nx:0, nz:1}, ...(J.start || [])]) { if (q.k === 'lake') continue; const o = q.k === 'port' ? 12 : -8; at(q.x, q.z, 'l', (b, u, v) => shelter(b, u, v, q, S, o)); stopSign(S, q, at4(q.k), o); }
+  cabs(at, S);
   // signs on the houses of downtown: letters on the roofs, boards over the pavements
   { const R = J.H.raw, off = [0]; for (const n of R.n) off.push(off[off.length - 1] + n); const has = []; let k = 0, q = 0; for (const [cx, cz, s, n] of J.H.cells) for (let j = s; j < s + n; j++) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, A = 0; const m = R.n[j], o = off[j]; for (let e = 0; e < m; e++) { const x = R.X[(o + e) * 2] / 10, z = R.X[(o + e) * 2 + 1] / 10, f = (e + 1) % m; A += x * R.X[(o + f) * 2 + 1] / 10 - R.X[(o + f) * 2] / 10 * z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } const w = x1 - x0, d = z1 - z0; if (Math.abs(A) / 2 < w * d * .94 || w < 14 || d < 14) continue; x0 += cx * 256; x1 += cx * 256; { const t = z0; z0 = -(cz * 256 + z1); z1 = -(cz * 256 + t); } if (x0 < 425 || x1 > 1640 || z0 < -1050 || z1 > 560) continue; const h = R.h[j], mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
       if (h > 24 && h < 240 && !has.some(p => Math.hypot(p[0] - mx, p[1] - mz) < 105)) { has.push([mx, mz]); (town.nm || (town.nm = [])).push([mx, mz, roofs[k % 12]]); const t = roofs[k % 12], f = RF[k % 6], L = Math.min(w * .86, 44), south = mz > -260; S.add(t, mx, h + L * .094 + 1.4, south ? z1 - 1 : z0 + 1, 0, south ? 1 : -1, L, null, f, 1.2); if (k % 2) S.add(t, x1 - 1, h + L * .094 + 1.4, mz, 1, 0, Math.min(d * .86, 44), null, f, 1.2); if (k % 2 && h > 34) { const y = Math.min(h * .72, 40); AD.add(mx, y, south ? z1 + .5 : z0 - .5, 0, south ? 1 : -1, Math.min(w * .8, 26), ...AD.next()); AD.add(x1 + .5, y, mz, 1, 0, Math.min(d * .8, 26), ...AD.next()); } k++; }
