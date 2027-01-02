@@ -35,3 +35,4 @@
 - Большие суда (`huge`): яхта «Левиафан 92» (`giga`, `sea/giga.js`) и баржа «Атлант 110» (`barge`, `sea/barge.js`). Свой причал `QUAY` и своя сетка путей в `sea/game.js`, палубы на нескольких этажах `fl` в `sea/deck.js` (закрытые комнаты `no`). Грузовые рейсы баржи `TRIPS` и плавучий кран в `sea/cargo.js`. Водное такси «Такси 800» (`taxi`, `sea/cab.js`), вызовы и чаевые в `sea/bus.js`.
 - `sea/bush.js`: кусты, цветущие кусты и агавы вокруг глаза на островах (ячейки 6,5 м); `sea/grass.js`: луговые цветы, тень деревьев на траве (`vSh`), `uK` темнее под елями.
 - `sea/deck.js`: `S.gap` открытые двери рубки, `S.wt` наименьшая площадь, где ставится пешеход. `near()` в `sea/game.js`: из открытого моря путь входит в карту через лучшую клетку края.
+- Night check, part 4: no dark outline round distant things against the sky, clean mirror of the coast, no black drops on rails, windows in the end walls of the island hotels, roads of the islands on the map.
