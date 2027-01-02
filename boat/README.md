@@ -36,3 +36,4 @@
 - `sea/bush.js`: кусты, цветущие кусты и агавы вокруг глаза на островах (ячейки 6,5 м); `sea/grass.js`: луговые цветы, тень деревьев на траве (`vSh`), `uK` темнее под елями.
 - `sea/deck.js`: `S.gap` открытые двери рубки, `S.wt` наименьшая площадь, где ставится пешеход. `near()` в `sea/game.js`: из открытого моря путь входит в карту через лучшую клетку края.
 - Night check, part 4: no dark outline round distant things against the sky, clean mirror of the coast, no black drops on rails, windows in the end walls of the island hotels, roads of the islands on the map.
+- Night check, part 5: broken ice cliffs and icebergs on the northern island, no dark line along ridges, grey light on the boats under storm clouds.
