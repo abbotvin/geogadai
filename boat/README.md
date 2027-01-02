@@ -39,3 +39,4 @@
 - Night check, part 5: broken ice cliffs and icebergs on the northern island, no dark line along ridges, grey light on the boats under storm clouds.
 - Night check, part 6: the crocodile farm has real stands with benches and aisles, people with arms and legs, chairs in the cafe, round eggs, no grass on the boardwalk.
 - Super long train: small things are hidden by the distance from the eye (the first and the last car were half empty), people sit the right way after a change of boat, mirrors, dry display case, end wall with a door, fins that carry the wing.
+- Speed: people, passengers, boat parts and sea behind the camera are not drawn, far people are simple figures, wave FFT in 12 passes instead of 48, instruments and minimap redrawn only when needed, shadows of long boats less often.

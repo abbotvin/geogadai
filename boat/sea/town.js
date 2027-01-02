@@ -104,7 +104,7 @@ export class Town extends City {
   // shadows of the town are painted in small helpings, so that no frame has to wait for them
   portion(W, s, left) { super.portion(W, s, left > 1e8 ? left : left * .38); }
   begin(q, W, s, k) { for (const c of this.mov) c.show = false; super.begin(q, W, s, k); for (const c of this.mov) c.show = undefined; }
-  updC(W, alt, fr) { const k = this.lite ? .6 : 1; for (const c of this.pc || []) c.show = Math.hypot(c.x - W.x, c.z - W.z) - 280 < c.lim * k; super.updC(W, alt, fr); lifeStep(this, W); for (const c of this.pc || []) c.show = undefined;
+  updC(W, alt, fr) { const k = this.lite ? .6 : 1; for (const c of this.pc || []) c.show = Math.hypot(c.x - W.x, c.z - W.z) - 280 < c.lim * k; super.updC(W, alt, fr); lifeStep(this, W, fr); for (const c of this.pc || []) c.show = undefined;
     const t = this.U.uTime.value, sp = this.sph || (this.sph = new T.Sphere()); for (const c of this.mov || []) { c.step(c, t); const x = c.x - W.x, y = c.y - W.y, z = c.z - W.z, d = Math.hypot(x, z), R = c.R, e = c.m.matrixWorld.elements; e[0] = R[0]; e[1] = R[1]; e[2] = R[2]; e[4] = R[3]; e[5] = R[4]; e[6] = R[5]; e[8] = R[6]; e[9] = R[7]; e[10] = R[8]; e[12] = x; e[13] = y; e[14] = z; sp.center.set(x, y, z); sp.radius = c.r; c.m.visible = c.v = d < c.lim * k && fr.intersectsSphere(sp); c.m.renderOrder = d; c.m.material = d > this.fd ? this.cF : this.cM; } }
   // the picture of the sea is on the card: the unpacked copy in memory goes
   lean() { if (!this.seaImg) return; this.edge(0, 0, 0, 1); this.r.initTexture(this.sea); this.sea.image = {width:2048, height:2048}; this.seaImg.close?.(); this.seaImg = null; }
