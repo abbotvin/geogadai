@@ -14,7 +14,7 @@ import {FUN, FPARTS} from './fun.js';
 import {DUO, DPARTS} from './duo.js';
 import {NEO, NPARTS} from './neo.js';
 import {TOUR, TPARTS} from './tour.js'; import {DECK2, D2PARTS} from './deck2.js';
-import {PARTY, YPARTS} from './party.js';
+import {PARTY, YPARTS} from './party.js'; import {GIGA, GPARTS} from './giga.js'; import {BARGE, BGPARTS} from './barge.js'; import {CAB, CPARTS} from './cab.js';
 const TAU = Math.PI * 2, two = f => { f(-1); f(1); };
 // box whose top is narrower and leans: a wheelhouse, a cabin
 const house = (k, m, x0, y0, y1, z0, z1, w, r, o = {}) => { const h = y1 - y0, d = z1 - z0; k.box(m, 0, (y0 + y1) / 2, (z0 + z1) / 2, w, h, d, r, {n:o.n || 14, f:p => { const t = p[1] / h + .5, u = p[2] / d + .5; return [p[0] * (1 - (o.tum || 0) * t) * (1 - (o.nose || 0) * (1 - u) ** (o.np || 2)) + x0, p[1], p[2] + (o.fr || 0) * t * (1 - u) - (o.br || 0) * t * u]; }}); };
@@ -110,4 +110,4 @@ export const PARTS = {
     const yt = 6.42; two(s => { k.tube('white', [[s * 1.90, yf + .3, 3.9], [s * 1.80, yf + 1.7, 3.3], [s * 1.55, yt, 2.9]], .085, {n:26, s:12, flat:1.8}); k.tube('white', [[s * 1.88, yf + .4, .9], [s * 1.78, yf + 1.7, 1.1], [s * 1.55, yt, 1.3]], .055, {n:26, s:12, flat:1.5}); k.tube('plast', [[s * 1.3, yt + .1, 3.2], [s * 1.36, yt + 2.6, 3.7]], u => mix(.016, .005, u), {n:10, s:6}); }); k.box('white', 0, yt + .03, 1.55, 3.55, .13, 4.5, .06, {n:20, f:p => [p[0] * (1 - .16 * clamp(-p[2] / 2.25) ** 2), p[1] - .05 * (p[0] / 1.8) ** 2, p[2]]}); for (const x of [-.9, 0, .9]) for (const z of [.4, 2.4]) k.box('ledW', x, yt - .045, z, .14, .012, .06, .004, {n:2}); k.at(place(0, yt + .09, 2.7), () => k.lathe('white', [[.36, 0], [.38, .08], [.34, .42], [.2, .58], [0, .62]], 36, {soft:1})); k.at(place(-.95, yt + .09, 2.5), () => k.lathe('white', [[.22, 0], [.24, .06], [.2, .3], [0, .38]], 30, {soft:1})); k.box('white', .95, yt + .24, 2.4, .9, .09, .13, .04, {n:6, ry:.4}); k.box('white', .95, yt + .14, 2.4, .12, .14, .12, .03, {n:4});
     this.badge('ИМПЕРИАЛ', '#10243f'); two(s => this.name(k, H, 'ИМПЕРИАЛ', s, .07, .27, .42, .74)); b.floor = yf; b.H = H; b.water = {L:S.L / 2, W:S.B / 2}; b.tall = 9; }
 };
-MORE.push(...FUN, ...DUO, ...NEO, ...TOUR, ...DECK2, ...PARTY); Object.assign(PARTS, D2PARTS, FPARTS, DPARTS, NPARTS, TPARTS, YPARTS);
+MORE.push(...FUN, ...DUO, ...NEO, ...TOUR, ...DECK2, ...PARTY, ...CAB, ...BARGE, ...GIGA); Object.assign(PARTS, D2PARTS, FPARTS, DPARTS, NPARTS, TPARTS, YPARTS, CPARTS, BGPARTS, GPARTS);
