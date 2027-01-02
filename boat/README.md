@@ -42,3 +42,4 @@
 - Speed: people, passengers, boat parts and sea behind the camera are not drawn, far people are simple figures, wave FFT in 12 passes instead of 48, instruments and minimap redrawn only when needed, shadows of long boats less often.
 - Taxi: 35 small stops on the bank without a pier (sea/cabs.js), yellow marks on the chart, plain clients (sea/fares.js).
 - Long trains: soft suspension at every joint, the hull keeps the crests away from the windows, lining inside the bellows, mooring car after car round piers.
+- Taxi and short buses come alongside in a curve; the way for a new call is counted in small pieces, no hitch at a stop.
