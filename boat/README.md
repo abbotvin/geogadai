@@ -43,3 +43,4 @@
 - Taxi: 35 small stops on the bank without a pier (sea/cabs.js), yellow marks on the chart, plain clients (sea/fares.js).
 - Long trains: soft suspension at every joint, the hull keeps the crests away from the windows, lining inside the bellows, mooring car after car round piers.
 - Taxi and short buses come alongside in a curve; the way for a new call is counted in small pieces, no hitch at a stop.
+- Microdistrict Parusny (sea/homes.js, gen/homes.py): land north of the city with an arch bridge, 64 houses, yards, school, pier, 3 bus lines; long trains follow one arc in a turn; the town is drawn from farther away.

@@ -31,11 +31,14 @@ export const LINES = [
   {n:'22', t:'Огородный', d:'С рассадой: пляж, лес и СНТ «Дача»', s:['port', 'south', 'wood', 'dacha']},
   {n:'23', t:'Западный океан', d:'Маяк, дача и вулкан по большому кругу', s:['port', 'light', 'dacha', 'volcano']},
   {n:'24', t:'Восточный океан', d:'Гора, казино, ракеты и пальмы', s:['port', 'hill', 'casino', 'space', 'atoll']},
-  {n:'25', t:'Вся карта', d:'Для самых терпеливых: девятнадцать остановок, от порта до Супер Дальнего и обратно', s:['port', 'sand', 'south', 'wood', 'town', 'north', 'air', 'ice', 'rocks', 'light', 'super', 'wise', 'dacha', 'volcano', 'dunes', 'hill', 'casino', 'space', 'atoll']},
+  {n:'25', t:'Вся карта', d:'Для самых терпеливых: двадцать остановок, от порта до Супер Дальнего и обратно', s:['port', 'sand', 'south', 'wood', 'town', 'north', 'homes', 'air', 'ice', 'rocks', 'light', 'super', 'wise', 'dacha', 'volcano', 'dunes', 'hill', 'casino', 'space', 'atoll']},
   {n:'26', t:'Легенда', d:'По следам смотрителя: остров аборигенов и Супер Дальний', s:['port', 'wise', 'super']},
-  {n:'27', t:'Два берега', d:'Между островом аборигенов и лагерем экспедиции, с заходом на маяк', s:['port', 'light', 'wise', 'super', 'wise']}];
+  {n:'27', t:'Два берега', d:'Между островом аборигенов и лагерем экспедиции, с заходом на маяк', s:['port', 'light', 'wise', 'super', 'wise']},
+  {n:'28', t:'Парусный', d:'Домой с работы: из порта в новый микрорайон через северный пляж', s:['port', 'north', 'homes']},
+  {n:'29', t:'Северный', d:'Парусный, аэропорт и северный пляж', s:['port', 'air', 'homes', 'north']},
+  {n:'30', t:'Дачники', d:'Из микрорайона прямо на огород: Парусный, таунхаусы, СНТ «Дача»', s:['port', 'homes', 'town', 'dacha']}];
 // three shelves of the list: round the town, the islands, the far ocean
-const NEAR = ['port', 'south', 'north', 'town', 'air', 'wood', 'sand', 'canal'];
+const NEAR = ['homes', 'port', 'south', 'north', 'town', 'air', 'wood', 'sand', 'canal'];
 export const shelves = [['Рядом с городом', l => l.s.every(k => NEAR.includes(k))], ['По островам', l => !l.s.every(k => NEAR.includes(k)) && l.s.length < 5 && !l.s.includes('super')], ['Дальние и самые длинные', l => l.s.length > 4 && !l.s.every(k => NEAR.includes(k)) || l.s.includes('super')]];
 // the super long one lies a little to the side in the port, else its tail would be over the next pier
 export const aside = (S, q) => S.xl && q.k === 'port' ? -24 : 0;

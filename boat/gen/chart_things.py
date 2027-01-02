@@ -19,6 +19,7 @@ def smooth(P,n=3):
     return P
 brook=UU([LineString(c).buffer(8.8) for c in J['brook']['c']]);pool=Polygon(smooth([(-96,-78),(-70,-52),(-88,-26),(-128,-24),(-150,-50),(-132,-80),(-96,-78)],2)).buffer(0)
 inner=UU([brook,pool,g['pond'].buffer(-3)]).buffer(2).buffer(-2).difference(Point(40,300).buffer(17));CN=J['canal'];cbox=box(CN['x0'],CN['z0'],2100,CN['z1']);RV=J['river'];RE=J['east'];RA=J['azur'];RW=J['verf'];RL=UU([Polygon(q) for q in json.load(open(S+'cg/rill.json'))['rill']]).buffer(0);rbox=UU([box(RV['x0'],RV['z0']-1,RV['x1'],RV['z1']+1),box(RE['x0'],RE['z0']-16,RE['x1'],RE['z1']+1),box(RA['x0'],RA['z0']-16,RA['x1'],RA['z1']+1),box(RW['z0'],-RW['x1'],RW['z1'],-RW['x0']),RL]);land=g['land'].difference(inner).difference(cbox).difference(rbox);g['rs']=g['rs'].difference(box(566,-7,2070,57));g['rw']=g['rw'].difference(box(568,-1,2070,51))
+HM={k:shapely.from_wkb(v) for k,v in pickle.load(open(S+'cg/homes.pkl','rb')).items()};land=UU([land,HM['new']])
 main,isl=g['main'],g['isl'];port=UU([box(1500,585,2100,1200),box(480,1030,1500,1150),box(1600,200,2100,600)]).intersection(main)
 beach=UU([main.difference(main.buffer(-46)).intersection(g['beach_zone']),isl['cay'],isl['les'].difference(isl['les'].buffer(-20))]);west=UU([main.intersection(box(-4000,-3000,440,3000)),isl['les']])
 PCOL={'concrete':(216,214,208),'rwy':(104,110,118),'taxi':(146,152,156),'aroad':(250,250,248),'marks':(250,250,250)}
@@ -33,6 +34,7 @@ LAY+=[(q.difference(box(RV['x0'],380,RV['x1'],410)),c) for q,c in [(box(RW['z0']
 LAY+=[(box(x-5,z-9,x+5,z+9),(150,146,138)) for x,z in((2055,340),(1505,395.5),(568,395.5),(-448,384))]
 _c=Point(1068,395.5);LAY+=[(_c.buffer(15.6).difference(_c.buffer(11.6)),(250,250,250)),(_c.buffer(14.6).difference(_c.buffer(12.6)),(196,160,116))]
 LAY=[(q.intersection(land) if n<9 else q,c) for n,(q,c) in enumerate(LAY)]
+_z=box(360,-1160,400,-1040);LAY+=[(HM['land'],(190,212,158)),(HM['cape'],(190,212,158)),(HM['beach'],(245,228,180)),(HM['plaza'],(230,224,212)),(HM['way'],(240,229,202)),(HM['drv'],(222,220,214)),(HM['rw'].intersection(HM['new'].union(_z)),(214,208,196)),(HM['rs'].intersection(HM['new'].union(_z)),(255,254,250)),(HM['play'],(244,214,150)),(HM['court'],(206,112,84)),(HM['trk'],(206,112,84)),(HM['pit'],(128,190,104))]
 rnd=random.Random(5)
 rect=lambda x,z,w,d,a=0:[(x+u*math.cos(a)-v*math.sin(a),z+u*math.sin(a)+v*math.cos(a)) for u,v in((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))]
 ngon=lambda x,z,r,n=20,k=1,a=0:[(x+r*math.cos(a+i*TAU/n),z+r*k*math.sin(a+i*TAU/n)) for i in range(n)]
