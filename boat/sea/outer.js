@@ -1,6 +1,6 @@
 // The second runway next to the airport, the line of dunes, the taiga island and the far unknown one.
 import {face, tube, plane, north as nose} from './sights.js';
-import {plant, round, made, PL, ROCK, LEAF} from './isle.js';
+import {plant, round, made, mat, PL, ROCK, LEAF} from './isle.js';
 import {now} from './trail.js';
 import {riseS, soilS, superb} from './super.js';
 import {riseW, soilW, wise} from './wise.js';
@@ -59,7 +59,7 @@ function runway(b, S, X, Z, H, r, palm) { const cuts = (L, a, z, d) => { const s
     // the number of the runway, to be read from the approach: 09 in the west, 27 in the east
     [...(s < 0 ? '09' : '27')].forEach((q, n) => { const D = {0:'abcdef', 9:'abcdfg', 2:'abged', 7:'abc'}[q], G = {a:[0, 8, 1], g:[0, 0, 1], d:[0, -8, 1], f:[-2.8, 4, 0], b:[2.8, 4, 0], e:[-2.8, -4, 0], c:[2.8, -4, 0]}; for (const o of D) { const [u, v, w] = G[o]; mark(s * (RX - 74) - s * v, RZ - s * (u + (n - .5) * 10), w ? 1.7 : 9.6, w ? 7.3 : 1.7); } }); }
   mark(0, TZ, 2000, .4, [236, 190, 50]); for (const c of con) mark(c, (RZ + TZ) / 2 - 2, .5, TZ - RZ - 10, [236, 190, 50]); for (let k = 0; k < 6; k++) mark(-236 + k * 94, 50, .5, 44, [236, 190, 50]);
-  for (let x = -RX; x <= RX; x += 60) for (const s of [-1, 1]) b.box(x, RZ + s * 25, 1, 0, .4, .4, Y, .55, Math.abs(x) > 700 ? [255, 210, 90] : [250, 250, 240], 14); for (const s of [-1, 1]) for (let k = -5; k <= 5; k++) b.box(s * (RX + 4), RZ + k * 4, 1, 0, .4, .4, Y, .5, [60, 210, 110], 14); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) b.box(s * (RX - 300), RZ - 34 - k * 4, 1, 0, 1.4, 1.8, Y, .9, k < 2 ? [220, 40, 30] : W, 14);
+  made(b, mat(2), () => { for (let x = -RX; x <= RX; x += 60) for (const s of [-1, 1]) b.box(x, RZ + s * 25, 1, 0, .4, .4, Y, .55, Math.abs(x) > 700 ? [255, 210, 90] : [250, 250, 240], 14); for (const s of [-1, 1]) for (let k = -5; k <= 5; k++) b.box(s * (RX + 4), RZ + k * 4, 1, 0, .4, .4, Y, .5, [60, 210, 110], 14); }); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) b.box(s * (RX - 300), RZ - 34 - k * 4, 1, 0, 1.4, 1.8, Y, .9, k < 2 ? [220, 40, 30] : W, 14);
   // terminal, tower, hangars, fuel
   const T = 16; b.box(T, 93, 1, 0, 104, 13, Y, 8.4, [176, 206, 218], 3, W, 14); b.box(T, 93, 1, 0, 116, 21, Y + 8.4, .9, W, 14); b.box(T, 93, 1, 0, 60, 15, Y + 9.3, 3.4, [150, 186, 204], 3, W, 14); b.box(T, 93, 1, 0, 70, 20, Y + 12.7, .7, [228, 96, 48], 14, W, 14); for (let k = -5; k <= 5; k++) for (const s of [-1, 1]) b.beam([T + k * 11, Y, 93 + s * 10], [T + k * 11, Y + 8.5, 93 + s * 10], .5, .5, W); S.add('ВТОРАЯ ПОЛОСА', X + T, Y + 16.9, Z + 103, 0, 1, 40, '#e8622c', '#ffffff', 1.4); S.add('ВТОРАЯ ПОЛОСА', X + T, Y + 16.9, Z + 83, 0, -1, 40, '#e8622c', '#ffffff', 1.4); for (const s of [-16, 16]) b.box(T + s, 93, 1, 0, .6, 20, Y + 13.4, 7, [90, 96, 104], 14);
   { const x = -110, z = 97; b.prism(ring(x, z, 5, 12), Y - 1, ring(x, z, 3.4, 12), Y + 26, W, 14, null); b.prism(ring(x, z, 3.4, 12), Y + 26, ring(x, z, 6.4, 12), Y + 29, [228, 96, 48], 14, W); b.prism(ring(x, z, 5.4, 12), Y + 29, ring(x, z, 6.4, 12), Y + 33, [70, 110, 130], 3, null); b.prism(ring(x, z, 7, 12), Y + 33, ring(x, z, 6.4, 12), Y + 34, W, 14, W); b.beam([x, Y + 34, z], [x, Y + 43, z], .25, .25, [220, 60, 40]); }

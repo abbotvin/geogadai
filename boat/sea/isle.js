@@ -5,7 +5,7 @@ export const PL = mat(4), SO = mat(8);
 // without this every plain surface would get the concrete slabs, belts and rain pipes of a town house
 export function coat(b) { const q = b.quad; b.quad = function (p, nx, ny, nz, t, c, L, K = 0) { if (L === 12 && K === 0 && this.code) { L = 14; t = this.code; } q.call(this, p, nx, ny, nz, L === 14 && K === 0 && t[0] > -15 && t[0] < 90 ? this.code || PL : t, c, L, K); }; return b; }
 // 13 water of a pool or a stream, 14 living rock (v: how much moss on top), 15 leaves (v: how thin)
-export const POND = mat(12.7, 0), ROCK = (moss = .7) => mat(12.7, 10 + moss), LEAF = (thin = .44) => mat(12.7, 20 + thin); /* the numbers are kept in 16 bits, -128 is the end */
+export const POND = mat(12.7, 0), ROCK = (moss = .7) => mat(12.7, 10 + moss), LEAF = (thin = .44) => mat(12.7, 20 + thin), GEL = mat(12.7, 40); /* the numbers are kept in 16 bits, -128 is the end */
 // everything that f draws is made of this
 export const made = (b, m, f) => { const o = b.code; b.code = m; const q = f(); b.code = o; return q; };
 // what f draws gets round shading: corners that meet share their normal, unless the edge between them is sharp
