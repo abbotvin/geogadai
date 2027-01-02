@@ -41,3 +41,4 @@
 - Super long train: small things are hidden by the distance from the eye (the first and the last car were half empty), people sit the right way after a change of boat, mirrors, dry display case, end wall with a door, fins that carry the wing.
 - Speed: people, passengers, boat parts and sea behind the camera are not drawn, far people are simple figures, wave FFT in 12 passes instead of 48, instruments and minimap redrawn only when needed, shadows of long boats less often.
 - Taxi: 35 small stops on the bank without a pier (sea/cabs.js), yellow marks on the chart, plain clients (sea/fares.js).
+- Long trains: soft suspension at every joint, the hull keeps the crests away from the windows, lining inside the bellows, mooring car after car round piers.
